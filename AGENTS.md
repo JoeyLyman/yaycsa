@@ -96,7 +96,19 @@ Import via the barrel file: `import { Button } from '#lib/components/bits-shadcn
 - **`bits-shadcn/`** — stock shadcn-svelte components, added with `npx shadcn-svelte@latest add <name>` (run in `apps/storefront`; `components.json` points `ui` here). **Never edit these files.** They're excluded from Prettier and ESLint so they stay byte-identical to the registry, and updating one is just re-adding it with `--overwrite`. Change the look through the theme (CSS variables in `src/routes/layout.css`), and change behavior by wrapping the component in a `blocks/` component. `src/lib/components/utils.ts` (`cn()`) is shadcn's stock helper too. The CLI may pin package versions it needs (e.g. it set `tailwind-variants` to `^3`); go with them.
 - **`bits/`** — Joe's own atomic primitives, built from scratch (no shadcn component inside).
 - **`blocks/`** — reusable composed components made from multiple bits, **including any component that wraps a `bits-shadcn/` or `bits/` component**, even a thin wrapper. Use this for shared UI chunks that are reused across features, such as reusable row field editors like `product-list-row-fields`.
-- **`bundles/`** — app-specific composed implementations with feature or page-level behavior. These may still be reusable, but they are typically higher-level pieces such as forms, navbars, feature tables, and other concrete implementations.
+- **`bundles/`** — app-specific composed implementations with feature or page-level behavior. These may still be reusable, but they are typically higher-level pieces such as forms, navs (e.g. the Sell-mode tab list), feature tables, and other concrete implementations. Bundles are **what fills** a layout.
+- **`layouts/`** — frames that decide **where things go**: positioning and narrow/wide behavior, with slots (snippets) for the content. No data and no app-specific links or tabs. Examples: `app-shell` (narrow: top search bar + page + bottom tab bar; wide: left sidebar + page), `explore` / a list-plus-map frame (narrow: full-screen map + results in a bottom sheet; wide: results panel beside the map). Layouts may use `bits-shadcn/`, `bits/` and `blocks/` (e.g. shadcn's Sidebar), but **never import bundles**: the route's `+layout.svelte` / `+page.svelte` plugs bundles into the layout's slots. That's how Buy and Sell mode share one shell with different tabs.
+
+Don't confuse `layouts/` components with SvelteKit's `+layout.svelte` route files. Route layouts stay in `src/routes/`, stay thin, and only pick a layout component and fill its slots:
+
+```svelte
+<!-- src/routes/sell/+layout.svelte -->
+<AppShell>
+	{#snippet nav()}<SellNav />{/snippet}
+	{#snippet search()}<SearchBar />{/snippet}
+	{@render children()}
+</AppShell>
+```
 
 ### Multi-file block convention
 
@@ -108,7 +120,8 @@ Import via the barrel file: `import { Button } from '#lib/components/bits-shadcn
 Rule of thumb:
 - If shadcn-svelte has it, add it to `bits-shadcn/` with the CLI first (check https://shadcn-svelte.com/docs/components before hand-rolling anything).
 - If it is a small primitive of our own, it belongs in `bits/`.
-- If it wraps or combines bits, it belongs in `blocks/`.
+- If it wraps or combines bits, it belongs in `blocks/`. (A wrapper never goes in `bits/` or `bits-shadcn/`.)
+- If it is a page frame that arranges slots (shells, panes, sheets), it belongs in `layouts/`.
 - If it is a specific feature implementation or higher-level composed UI, it belongs in `bundles/`.
 
 ## Code Style
@@ -119,6 +132,13 @@ Rule of thumb:
 ## Design Conventions
 
 - **Mobile-first design.** No native apps planned — the webapp must be fully functional on mobile. Design for small screens first, enhance for desktop.
+- **Narrowing a desktop browser must behave exactly like a phone** (Joe, 2026-11-21). How:
+  - **One component, one URL, both arrangements.** Switch on the viewport width, never on device or user agent. The narrow arrangement is the default; wider screens add to it (Tailwind `md:` / `lg:`).
+  - **One shell breakpoint everywhere: `md` (768px)** for narrow vs wide. shadcn's Sidebar switches at the same width.
+  - **Prefer CSS** (breakpoint classes) when content only moves. It renders correctly from the server with no JS and no flicker.
+  - **When the interaction differs** (a bottom sheet on narrow vs a side panel on wide), swap the *container* with Svelte's `MediaQuery` (`svelte/reactivity`) but render the *same content snippet* in both. The server can't know the width, so it renders the narrow version first; use this only where CSS can't do the job.
+  - **Narrow-screen gestures must also work with a mouse** (a narrowed desktop window has no touch): e.g. a draggable sheet is also click-to-expand.
+  - **Check every layout at both widths** (e.g. 390px and 1280px) in smoke tests and Playwright, including resizing across the breakpoint.
 - **Table-based UI everywhere.** Wholesale is NOT image-grid e-commerce. Buyers buy from tables, sellers manage from tables. Inline editing, bulk edits, no navigating to detail pages for common ops. Think spreadsheet, not Shopify. Tables must be responsive (horizontal scroll or stacked cards on mobile).
 - **No unnecessary UI chrome.** Minimize clicks. Common operations should be inline, not behind modals or detail pages.
 
