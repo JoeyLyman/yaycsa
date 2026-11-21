@@ -110,6 +110,14 @@ Don't confuse `layouts/` components with SvelteKit's `+layout.svelte` route file
 </AppShell>
 ```
 
+**Layers:** the `app-shell` is just the outermost layout (nav + search + a page area, on every page that has nav). Page layouts like `explore` arrange the inside of that page area. Each layer handles its own narrow/wide switch.
+
+**Pages without the nav** (full-screen, like an order form) use a different route group whose `+layout.svelte` uses a different layout, e.g. a `focus` layout (title + ✕, no nav). Route groups don't change URLs, so `(app)/sell/orders` (with nav) and `(focus)/sell/orders/new` (full screen) can sit side by side. A single page can also skip its parent layouts with `+page@.svelte`. Two flavors:
+- **Full-screen page with its own URL** (order sheet from an email link, "+ New order", offer editor): shareable, survives refresh, back button closes it. Use the focus-style layout.
+- **Overlay on the current page** (quick edit, confirm): a shadcn Dialog / Sheet / Drawer over everything, nav included. Use shallow routing (`goto(url, { shallow: true, state })`) if the back button should close it.
+
+Which pages go full-screen is Joe's design call; this only describes the pattern.
+
 ### Multi-file block convention
 
 - A block folder may contain **multiple related component files**, not just one large `.svelte` file.
