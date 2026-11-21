@@ -14,6 +14,9 @@ const gitignorePath = fileURLToPath(new URL('../../.gitignore', import.meta.url)
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	// Stock shadcn-svelte components are never edited (re-pulled from the registry
+	// instead), so our app-level lint rules don't apply to them.
+	{ ignores: ['src/lib/components/bits-shadcn/'] },
 	js.configs.recommended,
 	...ts.configs.recommended,
 	...svelte.configs.recommended,
