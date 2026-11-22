@@ -198,9 +198,11 @@ Follow this sequence for **every feature implementation**, automatically — no 
    - **Design:** mobile-first, table-based UI, no unnecessary chrome or extra navigation (see Design Conventions)
    - **Svelte:** run `svelte-autofixer` on any new `.svelte` files
 
-4. **Regression suite** — run `cd apps/storefront && npx playwright test` to catch regressions in existing flows. Fix failures before continuing.
+4. **Targeted tests** — in `apps/storefront`, run `npm run check`, then only the specs that cover what changed (`npm run test -- app-shell`). If no spec covers the change, skip Playwright here. Fix failures before continuing.
+   - Run the **full suite** (`npx playwright test`) once a chunk of work is finished, before handing the branch to Joe, and whenever a change touches shared code: hooks, `src/lib/api`, `src/lib/utils`, auth, or the app shell.
+   - The archived old-design specs (`tests/old/`) are left out by default. Run them with `npm run test:old` only when you need to check the old pages still work.
 
-5. **Smoke test** — use MCP Playwright tools to test the specific changed pages interactively:
+5. **Smoke test** — for changes to what a page shows or how it behaves, use MCP Playwright tools to test the specific changed pages interactively:
    - Check `git diff` first to know exactly what changed, then focus testing on those areas
    - Test the happy path end-to-end and at least one error case
    - Check console for errors (`browser_console_messages`)
@@ -215,7 +217,7 @@ Follow this sequence for **every feature implementation**, automatically — no 
 cd apps/storefront && npx playwright test
 ```
 
-The suite self-manages test users (creates via Admin API, deletes after). No credentials needed. Optionally set `TEST_SELLER_SLUG` in `apps/storefront/.env.test` to override the default (`gathering-together-farm`). Both servers must be running (`npm run dev`).
+Run one spec with `npm run test -- <name>` (e.g. `npm run test -- app-shell`). The archived old-design specs in `tests/old/` only run with `npm run test:old`; that run also creates a test user via the Admin API and deletes it afterward. No credentials needed. Optionally set `TEST_SELLER_SLUG` in `apps/storefront/.env.test` to override the default (`gathering-together-farm`). Both servers must be running (`npm run dev`).
 
 **Smoke tests** (MCP tools) are used for interactive testing of the specific pages changed in a given implementation. These complement the regression suite — they're fast and context-aware, while the suite catches regressions.
 
