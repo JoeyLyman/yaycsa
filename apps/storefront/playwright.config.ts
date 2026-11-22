@@ -5,6 +5,45 @@ import { resolve } from 'path';
 // Load .env.test if present (TEST_SELLER_SLUG override; no credentials needed)
 dotenv.config({ path: resolve(import.meta.dirname, '.env.test'), quiet: true });
 
+/**
+ * True when the archived old-design specs (`tests/old/`) should run too.
+ * Off by default so everyday runs stay fast; turn it on with
+ * `npm run test:old` (which sets OLD_TESTS=1).
+ */
+const includeOldSpecs = process.env.OLD_TESTS === '1';
+
+/**
+ * Projects for the archived old design. `products.spec.ts` is the only spec
+ * that needs a logged-in user, so the setup → authenticated → teardown chain
+ * (create a test user via the Admin API, log in, delete the user) only runs
+ * with them.
+ */
+const oldProjects = [
+	// Old-design tests that don't require auth
+	{
+		name: 'old-public',
+		testMatch: ['**/old/seller-page.spec.ts']
+	},
+	// 1. Create test user via Admin API + log in via browser → saves storageState
+	{
+		name: 'setup',
+		testMatch: '**/setup/auth.setup.ts'
+	},
+	// 2. Tests that require a logged-in user — wait for setup to finish first
+	{
+		name: 'authenticated',
+		dependencies: ['setup'],
+		use: { storageState: '.playwright/user.json' },
+		testMatch: ['**/old/products.spec.ts']
+	},
+	// 3. Delete the test user after all authenticated tests finish
+	{
+		name: 'teardown',
+		dependencies: ['authenticated'],
+		testMatch: '**/setup/auth.teardown.ts'
+	}
+];
+
 export default defineConfig({
 	testDir: './tests',
 	fullyParallel: false,
@@ -14,33 +53,11 @@ export default defineConfig({
 		trace: 'on-first-retry'
 	},
 	projects: [
-		// 1. Create test user via Admin API + log in via browser → saves storageState
-		{
-			name: 'setup',
-			testMatch: '**/setup/auth.setup.ts'
-		},
-		// 2. Tests that don't require auth (login form, public pages, redirects)
+		// Current-design tests (none of them need a logged-in user)
 		{
 			name: 'public',
-			testMatch: [
-				'**/auth.spec.ts',
-				'**/seller-page.spec.ts',
-				'**/offer-parity.spec.ts',
-				'**/app-shell.spec.ts'
-			]
+			testMatch: ['**/auth.spec.ts', '**/offer-parity.spec.ts', '**/app-shell.spec.ts']
 		},
-		// 3. Tests that require a logged-in user — wait for setup to finish first
-		{
-			name: 'authenticated',
-			dependencies: ['setup'],
-			use: { storageState: '.playwright/user.json' },
-			testMatch: ['**/products.spec.ts']
-		},
-		// 4. Delete the test user after all authenticated tests finish
-		{
-			name: 'teardown',
-			dependencies: ['authenticated'],
-			testMatch: '**/setup/auth.teardown.ts'
-		}
+		...(includeOldSpecs ? oldProjects : [])
 	]
 });
