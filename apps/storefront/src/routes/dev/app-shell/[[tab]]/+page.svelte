@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
+	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 	import { SidePanel } from '#lib/components/layouts/side-panel/index.ts';
 	import { previewTabs } from '../preview-tabs.ts';
 
@@ -23,11 +24,13 @@
 
 <SidePanel bind:open={panelOpen} title="Panel">
 	{#snippet panel()}
-		<p class="text-sm text-muted-foreground">Secondary sidebar content goes here.</p>
+		<p class="text-muted-foreground">Secondary sidebar content goes here.</p>
 	{/snippet}
 
-	<div class="flex flex-col items-start gap-3 p-6">
-		<h1 class="text-2xl font-bold">{tabLabel}</h1>
+	<PaneHeader>
+		<h1 class="truncate">{tabLabel}</h1>
+	</PaneHeader>
+	<div class="flex flex-col items-start gap-3 px-4 pb-4 text-sm">
 		<p class="text-muted-foreground">Placeholder page.</p>
 		{#if !panelOpen}
 			<Button variant="outline" onclick={() => (panelOpen = true)}>Open panel</Button>

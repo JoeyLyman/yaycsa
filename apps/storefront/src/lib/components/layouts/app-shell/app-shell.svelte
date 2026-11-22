@@ -18,6 +18,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
+	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 
 	let {
 		sidebarOpen = true,
@@ -39,12 +40,15 @@
 <!-- Width roughly matches Apple Maps' primary sidebar (~205px); collapsed, it's shadcn's 3rem rail. -->
 <Sidebar.Provider open={sidebarOpen} style="--sidebar-width: 13rem;">
 	<Sidebar.Root collapsible="icon">
-		<Sidebar.Header class="flex-row items-center justify-between">
-			<div class="min-w-0 truncate ps-2 group-data-[collapsible=icon]:hidden">
+		<!-- PaneHeader brings its own padding, so the shadcn header's p-2 is dropped. -->
+		<Sidebar.Header class="p-0">
+			<PaneHeader titleClass="group-data-[collapsible=icon]:hidden">
 				{@render brand()}
-			</div>
-			<!-- size-8 lines the toggle up with the nav icons when collapsed -->
-			<Sidebar.Trigger class="size-8" />
+				{#snippet actions()}
+					<!-- size-8 matches PaneHeader's other icon buttons and the collapsed nav icons -->
+					<Sidebar.Trigger class="size-8" />
+				{/snippet}
+			</PaneHeader>
 		</Sidebar.Header>
 		<Sidebar.Content>
 			{@render nav()}

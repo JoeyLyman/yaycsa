@@ -15,6 +15,7 @@
 	import type { Snippet } from 'svelte';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
+	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 
 	let {
 		open = $bindable(false),
@@ -37,19 +38,21 @@
 			aria-label={title}
 			class="fixed inset-0 z-40 flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:z-auto md:h-svh md:w-[26rem] md:shrink-0 md:self-start md:border-e"
 		>
-			<div class="flex items-center justify-between gap-2 p-4">
-				<h2 class="truncate text-xl font-semibold">{title}</h2>
-				<Button
-					variant="secondary"
-					size="icon"
-					class="shrink-0 rounded-full"
-					aria-label="Close {title}"
-					onclick={() => (open = false)}
-				>
-					<XIcon />
-				</Button>
-			</div>
-			<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+			<PaneHeader>
+				<h2 class="truncate">{title}</h2>
+				{#snippet actions()}
+					<Button
+						variant="ghost"
+						size="icon"
+						class="size-8"
+						aria-label="Close {title}"
+						onclick={() => (open = false)}
+					>
+						<XIcon />
+					</Button>
+				{/snippet}
+			</PaneHeader>
+			<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 text-sm">
 				{@render panel()}
 			</div>
 		</aside>
