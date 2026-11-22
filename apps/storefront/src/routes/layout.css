@@ -98,6 +98,16 @@
 	html {
 		@apply font-sans;
 	}
+
+	/* The preset only puts the heading font on shadcn's own titles; this covers our h1–h6 too. */
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		@apply font-heading;
+	}
 }
 
 @theme inline {
