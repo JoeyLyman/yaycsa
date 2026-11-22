@@ -7,23 +7,30 @@
 	state in the "sidebar_state" cookie; pass it back in as `sidebarOpen` from a server
 	load so a reload renders the same state without a flash.
 
-	Narrow: the primary sidebar is hidden. On phones, navigation moves to a bottom tab
-	bar (not built yet: the next piece).
+	Narrow: no sidebar. The nav floats at the bottom of the screen instead (`bottomNav`),
+	over the page.
+
+	The shell also owns the secondary panel's open/closed state (see app-shell-panel.svelte.ts):
+	the nav toggles it with `usePanel()`, and each page's SidePanel shows it.
 
 	Slots:
-	- brand:    the name/logo at the top of the sidebar (hidden when collapsed)
-	- nav:      the sidebar's nav sections, e.g. a SidebarNav with the mode's tabs
-	- children: the page
+	- brand:     the name/logo at the top of the sidebar (hidden when collapsed)
+	- nav:       the sidebar's contents under the header, e.g. the mode's tabs (and later,
+	             filters below them). Wide only.
+	- bottomNav: the floating nav at the bottom of the screen. Narrow only.
+	- children:  the page
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
+	import { PanelState, setPanel } from './app-shell-panel.svelte.ts';
 
 	let {
 		sidebarOpen = true,
 		brand,
 		nav,
+		bottomNav,
 		children
 	}: {
 		/**
@@ -33,8 +40,12 @@
 		sidebarOpen?: boolean;
 		brand: Snippet;
 		nav: Snippet;
+		bottomNav: Snippet;
 		children: Snippet;
 	} = $props();
+
+	/** The secondary panel's open/closed state, shared with the nav and the pages' SidePanels. */
+	setPanel(new PanelState());
 </script>
 
 <!-- Width roughly matches Apple Maps' primary sidebar (~205px); collapsed, it's shadcn's 3rem rail. -->
@@ -54,7 +65,21 @@
 			{@render nav()}
 		</Sidebar.Content>
 	</Sidebar.Root>
-	<Sidebar.Inset>
+	<!-- On narrow screens, room at the bottom so the floating nav doesn't cover the end of the page. -->
+	<Sidebar.Inset class="max-md:pb-24">
 		{@render children()}
 	</Sidebar.Inset>
+
+	<!--
+		Narrow only: the floating nav, centered near the bottom edge (above the iPhone home
+		indicator). The full-width strip lets clicks through; only the nav itself catches them.
+		z-50 keeps it above the narrow full-screen panel, so you can always switch tabs.
+	-->
+	<div
+		class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(--spacing(4),env(safe-area-inset-bottom))] md:hidden"
+	>
+		<div class="pointer-events-auto max-w-full">
+			{@render bottomNav()}
+		</div>
+	</div>
 </Sidebar.Provider>
