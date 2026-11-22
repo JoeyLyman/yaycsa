@@ -108,6 +108,23 @@
 	h6 {
 		@apply font-heading;
 	}
+
+	/*
+		All text renders lowercase (brand style). This is display only: the real text
+		underneath keeps its case for screen readers, search and the data itself.
+		Browsers reset text-transform on buttons and selects, so they're listed too.
+		Inputs and textareas are left alone so what people type (emails, product names)
+		shows exactly as typed, but their placeholders still go lowercase.
+		Opt a spot out with Tailwind's `normal-case` class.
+	*/
+	body,
+	button,
+	select {
+		text-transform: lowercase;
+	}
+	::placeholder {
+		text-transform: lowercase;
+	}
 }
 
 @theme inline {
