@@ -43,6 +43,49 @@ test.describe('app shell, wide', () => {
 		await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 	});
 
+	test('all three columns share one header line: titles and buttons line up', async ({ page }) => {
+		await openPreview(page);
+		const titles = await page.locator('[data-slot="pane-header-title"]').evaluateAll((els) =>
+			els.map((el) => {
+				const box = el.getBoundingClientRect();
+				const style = getComputedStyle(el);
+				return { top: box.top, height: box.height, font: style.font };
+			})
+		);
+		// brand, panel title, page title
+		expect(titles).toHaveLength(3);
+		expect(new Set(titles.map((title) => title.top)).size).toBe(1);
+		expect(new Set(titles.map((title) => title.height)).size).toBe(1);
+		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
+
+		const toggle = await page.getByRole('button', { name: 'Toggle Sidebar' }).boundingBox();
+		const close = await page.getByRole('button', { name: 'Close Panel' }).boundingBox();
+		expect(close?.y).toBe(toggle?.y);
+		expect(close?.height).toBe(toggle?.height);
+		expect(close?.width).toBe(toggle?.width);
+	});
+
+	test("the current tab's icon takes the theme color", async ({ page }) => {
+		await openPreview(page);
+		const iconColor = (name: string) =>
+			page
+				.getByRole('link', { name })
+				.locator('svg')
+				.evaluate((el) => getComputedStyle(el).color);
+		/** The resolved color of the sidebar's theme color token. */
+		const themeColor = await page.evaluate(() => {
+			const probe = document.createElement('span');
+			probe.className = 'text-sidebar-primary';
+			document.body.append(probe);
+			const color = getComputedStyle(probe).color;
+			probe.remove();
+			return color;
+		});
+
+		expect(await iconColor('Offers')).toBe(themeColor);
+		expect(await iconColor('Sales')).not.toBe(themeColor);
+	});
+
 	test('secondary panel closes with ✕ and opens again', async ({ page }) => {
 		await openPreview(page);
 		const panel = page.getByRole('complementary', { name: 'Panel' });
