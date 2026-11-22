@@ -1,8 +1,13 @@
 import { createContext } from 'svelte';
 
 /**
- * Whether the secondary panel (SidePanel) is open, shared through context: the nav opens,
- * closes or toggles it (like Apple Maps' sidebar items) and every page's SidePanel shows it.
+ * The secondary panel's state, shared through context: the nav opens and closes it (like
+ * Apple Maps' sidebar items) and every page's SidePanel shows it. There are two separate
+ * states, because the panel is a different thing on each screen size:
+ * - wide screens: a side panel, open or closed (`open`);
+ * - narrow screens: a bottom sheet, pulled up or peeking (`sheetExpanded`).
+ * Each starts the way that screen should first look, and resizing across the breakpoint
+ * keeps both as they were.
  *
  * AppShell creates one and keeps it for as long as you stay inside the shell, so the panel
  * stays the way you left it as you move between pages. Read it with `usePanel()` anywhere
@@ -10,24 +15,45 @@ import { createContext } from 'svelte';
  */
 export class PanelState {
 	/**
-	 * True while the panel is showing. Starts open (like Apple Maps); a full page reload
-	 * opens it again, since this lives in memory only.
+	 * Wide screens: true while the side panel is showing. Starts open (like Apple Maps); a
+	 * full page reload opens it again, since this lives in memory only.
 	 */
 	open = $state(true);
 
-	/** Open the panel (no-op if it's already open). */
+	/**
+	 * Narrow screens: true while the bottom sheet is pulled up to full height, false while
+	 * it only peeks above the nav. Starts peeking, so the page (Explore's map) shows first.
+	 */
+	sheetExpanded = $state(false);
+
+	/** Open the side panel (no-op if it's already open). */
 	show() {
 		this.open = true;
 	}
 
-	/** Close the panel. */
+	/** Close the side panel. */
 	close() {
 		this.open = false;
 	}
 
-	/** Close it if it's open, open it if it's closed: what clicking the current nav item does. */
+	/** Close the side panel if it's open, open it if closed: clicking the current tab or its chevron. */
 	toggle() {
 		this.open = !this.open;
+	}
+
+	/** Pull the bottom sheet up to full height. */
+	expandSheet() {
+		this.sheetExpanded = true;
+	}
+
+	/** Let the bottom sheet drop back to peeking. */
+	collapseSheet() {
+		this.sheetExpanded = false;
+	}
+
+	/** Switch the bottom sheet between full height and peeking: tapping the current tab or the handle. */
+	toggleSheet() {
+		this.sheetExpanded = !this.sheetExpanded;
 	}
 }
 

@@ -4,10 +4,12 @@
 
 	Tabs whose page has a secondary panel (`hasPanel`, e.g. Explore) work like Apple Maps'
 	sidebar:
-	- clicking the tab you're on opens or closes the panel (no page load); on a wide screen
-	  the chevron on it does the same;
-	- clicking it from another page goes there with the panel open. If the panel was
-	  closed, it slides open once the page is showing.
+	- in the sidebar (wide): clicking the tab you're on, or the chevron on it, opens or
+	  closes the side panel (no page load). Clicking it from another page goes there with
+	  the panel open; if the panel was closed, it slides open once the page is showing.
+	- in the bottom bar (narrow): tapping the tab you're on pulls the bottom sheet up or
+	  lets it drop to its peek. Arriving from another page leaves the sheet as it was (it
+	  starts peeking, so the map shows first).
 	Tabs without a panel are plain links.
 
 	Must be rendered inside AppShell (it uses the shell's panel state).
@@ -43,6 +45,14 @@
 		}
 		// A page without a panel: just a link.
 		if (!item.hasPanel) return;
+
+		if (placement === 'bottom') {
+			if (current) {
+				event.preventDefault();
+				panel.toggleSheet();
+			}
+			return;
+		}
 
 		if (current) {
 			event.preventDefault();
