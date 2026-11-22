@@ -3,11 +3,13 @@
 	search bar opens a separate search screen instead of typing in place (e.g. the phone's
 	Explore map). Shows the current search, or the placeholder when there's none.
 
-	- Tapping the bar (or its magnifying glass) calls `onopen`.
-	- While there's a search, a ✕ before the magnifying glass calls `onclear`.
+	- Tapping the bar calls `onopen`.
+	- While there's a search, a ✕ at the right end calls `onclear`.
+	- No magnifying glass: that only appears on the search screen, where it submits.
+	- The text starts where the search screen's text does (after its ‹ back button), so it
+	  doesn't move when the screen fades in over the bar.
 -->
 <script lang="ts">
-	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 
@@ -33,41 +35,37 @@
 
 <!--
 	The whole bar is one button that opens the search screen. The ✕ can't sit inside it (a
-	button can't hold another button), so it's laid over the bar, in a gap the bar leaves
-	for it: 40px from the right (4px edge + 32px magnifying glass + 4px gap), 4px from the top.
+	button can't hold another button), so it's laid over the bar's right end, 5px in like
+	SearchField's buttons; the bar keeps that end clear (pe-10) while there's a search.
 -->
 <div class="relative h-10 w-full">
 	<!--
 		Same height, shape and border as SearchField's outline look, but always opaque (it
-		floats over the page). The search text keeps its case (normal-case), like text typed
-		in a box; the placeholder goes lowercase like the rest.
+		floats over the page).
+		ps-[2.625rem]: 1px border + 42px = 43px to the text, where SearchField's text starts
+		after its back button (5px to the button + 32px button + 6px).
+		The search text keeps its case (normal-case), like text typed in a box; the
+		placeholder goes lowercase like the rest.
 	-->
 	<button
 		type="button"
 		aria-label={value ? `${label}: ${value}` : label}
 		aria-haspopup="dialog"
-		class="flex size-full items-center gap-1 rounded-full border border-input bg-background ps-4 pe-1 text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+		class={[
+			'flex size-full items-center rounded-full border border-input bg-background ps-[2.625rem] text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
+			value ? 'pe-10' : 'pe-4'
+		]}
 		onclick={onopen}
 	>
 		<span class={['min-w-0 flex-1 truncate', value ? 'normal-case' : 'text-muted-foreground']}>
 			{value || placeholder}
-		</span>
-		{#if value}
-			<span aria-hidden="true" class="size-8 shrink-0"></span>
-		{/if}
-		<!-- Looks like SearchField's amber submit button; here it's part of the bar. -->
-		<span
-			aria-hidden="true"
-			class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-		>
-			<MagnifyingGlassIcon class="size-4" />
 		</span>
 	</button>
 	{#if value}
 		<Button
 			variant="ghost"
 			size="icon"
-			class="absolute end-10 top-1 rounded-full text-muted-foreground"
+			class="absolute end-[5px] top-1 rounded-full text-muted-foreground"
 			aria-label="Clear search"
 			onclick={onclear}
 		>

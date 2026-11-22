@@ -485,8 +485,13 @@ test.describe('app shell, narrow', () => {
 	test('the search screen fades in, with a plain gray box right where the map bar was', async ({
 		page
 	}) => {
-		await open(page, '/');
-		const mapBar = await page.getByRole('button', { name: 'Search', exact: true }).boundingBox();
+		await open(page, '/?q=Leeks');
+		const mapBarButton = page.getByRole('button', { name: 'Search: Leeks' });
+		const mapBar = await mapBarButton.boundingBox();
+		/** Where the map bar's text starts. */
+		const mapBarTextLeft = await mapBarButton
+			.locator('span')
+			.evaluate((el) => el.getBoundingClientRect().left);
 
 		// Watch the screen's left edge while it opens: a fade never moves it.
 		const lefts = await page.evaluate(async () => {
@@ -506,6 +511,15 @@ test.describe('app shell, narrow', () => {
 		const box = dialog.locator('[data-slot="input-group"]');
 		expect(await box.boundingBox()).toEqual(mapBar);
 
+		// The text starts at the same spot as on the map bar, after the ‹ inside the box.
+		const searchbox = dialog.getByRole('searchbox', { name: 'Search' });
+		const screenTextLeft = await searchbox.evaluate(
+			(el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)
+		);
+		expect(screenTextLeft).toBe(mapBarTextLeft);
+		const back = await dialog.getByRole('button', { name: 'Back' }).boundingBox();
+		expect(back!.x + back!.width).toBeLessThan(screenTextLeft);
+
 		// Focused, and still no border or ring around it.
 		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
 		const look = await box.evaluate((el) => {
@@ -517,9 +531,19 @@ test.describe('app shell, narrow', () => {
 		expect(look.shadow).not.toMatch(/[1-9]\d*(\.\d+)?px/);
 	});
 
-	test('✕ on the map bar drops the search', async ({ page }) => {
+	test('the map bar has no magnifying glass; its ✕ (at the right end) drops the search', async ({
+		page
+	}) => {
 		await open(page, '/?q=Leeks');
-		await expect(page.getByRole('button', { name: 'Search: Leeks' })).toBeVisible();
+		const mapBar = page.getByRole('button', { name: 'Search: Leeks' });
+		await expect(mapBar).toBeVisible();
+		await expect(mapBar.locator('svg')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Submit search' })).toHaveCount(0);
+
+		const bar = (await mapBar.boundingBox())!;
+		const clear = (await page.getByRole('button', { name: 'Clear search' }).boundingBox())!;
+		expect(bar.x + bar.width - (clear.x + clear.width)).toBe(5);
+
 		await page.getByRole('button', { name: 'Clear search' }).click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();

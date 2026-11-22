@@ -81,8 +81,13 @@
 		)}
 	>
 		{#if onback}
-			<!-- 4px from the box's left edge, like the magnifying glass on the right. -->
-			<InputGroup.Addon align="inline-start" class="ps-1 has-[>button]:ms-0">
+			<!--
+				4px inside the box's left edge, like the magnifying glass on the right. (pl/ml, the
+				same properties the stock addon sets, so these replace its pl-2 and -0.3rem margin.)
+				The text then starts 6px after the button: 43px from the box's outer edge, which
+				SearchFieldTrigger copies so the text doesn't move when the search screen opens.
+			-->
+			<InputGroup.Addon align="inline-start" class="pl-1 has-[>button]:ml-0">
 				<InputGroup.Button
 					size="icon-sm"
 					class="rounded-full text-foreground"
@@ -95,7 +100,7 @@
 		{/if}
 		<!--
 			enterkeyhint: phone keyboards label their Enter key "search".
-			ps-4: text starts 16px in, clear of the rounded end (when there's no back button).
+			pl-4: text starts 16px in, clear of the rounded end (when there's no back button).
 			The browser's own ✕ for search boxes is hidden; ours below works everywhere.
 		-->
 		<InputGroup.Input
@@ -107,10 +112,13 @@
 			aria-label={label}
 			autocomplete="off"
 			enterkeyhint="search"
-			class={cn('[&::-webkit-search-cancel-button]:appearance-none', !onback && 'ps-4')}
+			class={cn('[&::-webkit-search-cancel-button]:appearance-none', !onback && 'pl-4')}
 		/>
-		<!-- 4px from the box's right edge: the same as above and below the 32px buttons. -->
-		<InputGroup.Addon align="inline-end" class="gap-1 pe-1 has-[>button]:me-0">
+		<!--
+			4px inside the box's right edge: about the same as above and below the 32px buttons.
+			(pr/mr replace the stock addon's pr-2 and -0.3rem margin.)
+		-->
+		<InputGroup.Addon align="inline-end" class="gap-1 pr-1 has-[>button]:mr-0">
 			{#if draft}
 				<InputGroup.Button
 					size="icon-sm"
