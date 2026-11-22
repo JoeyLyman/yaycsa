@@ -5,39 +5,73 @@
 	  label in a tooltip (shadcn's MenuButton does this).
 	- The link for the current page (or a page under it) is highlighted, its icon turns
 	  the theme color, and it's marked aria-current="page".
+	- An optional `action` link sits below the others, set apart by a line (e.g. the
+	  Buy/Sell switch). It's never highlighted.
+	- `onselect` runs on every click, so the caller can do more than navigate (e.g. clicking
+	  the current tab toggles the secondary panel).
 
 	Must be rendered inside a Sidebar.Root (e.g. AppShell's `nav` slot).
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
+	import { isCurrentNavItem, resolveNavHref } from './sidebar-nav-links.ts';
 	import type { SidebarNavItem } from './sidebar-nav-types.ts';
 
 	let {
 		items,
-		label
+		action,
+		label,
+		onselect
 	}: {
 		/** The links, in order. */
 		items: SidebarNavItem[];
+		/** Optional extra link after the others, set apart by a line, never highlighted. */
+		action?: SidebarNavItem;
 		/** Optional small heading above the links (e.g. "Recents"). Hidden when collapsed. */
 		label?: string;
+		/**
+		 * Called when a link is clicked, before the browser follows it. `current` is true when
+		 * it's the link for the page you're on (or a page under it). Call
+		 * `event.preventDefault()` to stay on the page.
+		 */
+		onselect?: (event: MouseEvent, item: SidebarNavItem, current: boolean) => void;
 	} = $props();
-
-	/**
-	 * True when `href` is the current page or a page under it, so a tab stays highlighted
-	 * inside its own section (e.g. "Offers" stays active on /sell/offers/123).
-	 *
-	 * During server rendering `resolve()` returns a relative link ("../../sell/offers"),
-	 * so it's made absolute against the current URL before comparing; otherwise no tab
-	 * would be highlighted until the page hydrates.
-	 */
-	function isCurrent(href: SidebarNavItem['href']): boolean {
-		const linkPath = new URL(resolve(href), page.url.href).pathname;
-		const currentPath = page.url.pathname;
-		return currentPath === linkPath || currentPath.startsWith(`${linkPath}/`);
-	}
 </script>
+
+{#snippet link(item: SidebarNavItem, current: boolean)}
+	<Sidebar.MenuItem>
+		<Sidebar.MenuButton
+			isActive={current}
+			tooltipContent={item.label}
+			onclick={(event) => onselect?.(event, item, current)}
+		>
+			{#snippet child({ props })}
+				<!--
+					data-active comes after the spread on purpose: the stock MenuButton sets
+					data-active="false" on inactive items, but its styles match the attribute
+					being present at all, so every item looked active. Leave it off instead.
+				-->
+				<!--
+					The href is resolved, by resolveNavHref() (resolve() with a wider type, see
+					sidebar-nav-links.ts); the lint rule only recognizes resolve() by name.
+				-->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					href={resolveNavHref(item.href)}
+					aria-current={current ? 'page' : undefined}
+					{...props}
+					data-active={current || undefined}
+				>
+					<!-- The current tab's icon takes the theme color (sidebar-primary). -->
+					<item.icon class={current ? 'text-sidebar-primary' : undefined} />
+					<span>{item.label}</span>
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{/snippet}
+		</Sidebar.MenuButton>
+	</Sidebar.MenuItem>
+{/snippet}
 
 <Sidebar.Group>
 	{#if label}
@@ -45,28 +79,17 @@
 	{/if}
 	<Sidebar.Menu>
 		{#each items as item (item.href)}
-			{@const current = isCurrent(item.href)}
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton isActive={current} tooltipContent={item.label}>
-					{#snippet child({ props })}
-						<!--
-							data-active comes after the spread on purpose: the stock MenuButton sets
-							data-active="false" on inactive items, but its styles match the attribute
-							being present at all, so every item looked active. Leave it off instead.
-						-->
-						<a
-							href={resolve(item.href)}
-							aria-current={current ? 'page' : undefined}
-							{...props}
-							data-active={current || undefined}
-						>
-							<!-- The current tab's icon takes the theme color (sidebar-primary). -->
-							<item.icon class={current ? 'text-sidebar-primary' : undefined} />
-							<span>{item.label}</span>
-						</a>
-					{/snippet}
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
+			{@render link(item, isCurrentNavItem(item.href, page.url))}
 		{/each}
 	</Sidebar.Menu>
+	{#if action}
+		<!--
+			data-horizontal:w-auto: the stock Separator's data-horizontal:w-full beats the
+			sidebar separator's w-auto, so with its side margin the line overflowed the sidebar.
+		-->
+		<Sidebar.Separator class="my-2 data-horizontal:w-auto" />
+		<Sidebar.Menu>
+			{@render link(action, false)}
+		</Sidebar.Menu>
+	{/if}
 </Sidebar.Group>
