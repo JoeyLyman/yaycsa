@@ -3,12 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * The app shell on the real routes (pages are placeholders for now):
  * - nav: Buy tabs (Explore, Cart, Orders, Account) or Sell tabs (Products, Availability,
- *   Offers, Sales, Account) plus a Buy/Sell switch. The address decides the mode.
- *   Wide: in the primary sidebar, which collapses to icons and is remembered across
- *   reloads. Narrow: a floating bar at the bottom.
- * - secondary panel: clicking the current tab opens/closes it (Apple Maps style); it
- *   slides in and out from behind the primary sidebar. Wide: beside the page. Narrow: full
- *   screen for now.
+ *   Offers, Sales, Account) plus a Buy/Sell switch. The address decides the mode; Account
+ *   is shared and keeps the mode you came from. Wide: in the primary sidebar, which
+ *   collapses to icons and is remembered across reloads. Narrow: a floating pill at the
+ *   bottom.
+ * - secondary panel, only on pages that have one (Explore): clicking the current tab, or
+ *   the chevron on it, opens/closes it (Apple Maps style). Wide: a column that slides out
+ *   from behind the primary sidebar. Narrow: a bottom sheet with two heights.
  */
 const WIDE = { width: 1280, height: 800 };
 const NARROW = { width: 390, height: 844 };
@@ -26,7 +27,7 @@ function navLink(page: Page, name: string) {
 	return page.getByRole('link', { name, exact: true });
 }
 
-/** The panel's sliding wrapper, which carries data-state="open" | "closed". */
+/** The panel's sliding wrapper (wide) / the sheet (narrow), with data-state="open" | "closed". */
 function panel(page: Page) {
 	return page.locator('[data-slot="side-panel"]');
 }
@@ -36,8 +37,18 @@ async function panelWidth(page: Page) {
 	return (await panel(page).boundingBox())?.width ?? 0;
 }
 
+/** The narrow sheet's top edge, in px from the top of the screen. */
+async function sheetTop(page: Page) {
+	return (await panel(page).boundingBox())?.y ?? 0;
+}
+
+/** The chevron on the current nav item (wide only). */
+function chevron(page: Page) {
+	return page.locator('[data-sidebar="menu-action"]');
+}
+
 /**
- * Count the panel's width transitions from now on (the listener sits on the document, so
+ * Count the panel's slide animations from now on (the listener sits on the document, so
  * it survives client-side navigation to another page).
  */
 async function countPanelSlides(page: Page) {
@@ -82,6 +93,24 @@ test.describe('app shell, wide', () => {
 		await expect(page).toHaveURL(/\/sell\/products$/);
 	});
 
+	test('Account is one page for both modes and keeps the mode, even after a reload', async ({
+		page
+	}) => {
+		await open(page, '/sell/offers');
+		await navLink(page, 'Account').click();
+		await expect(page).toHaveURL(/\/account$/);
+		await expect(navLink(page, 'Products')).toBeVisible();
+		await expect(navLink(page, 'Account')).toHaveAttribute('aria-current', 'page');
+
+		await page.reload();
+		await expect(navLink(page, 'Products')).toBeVisible();
+
+		await navLink(page, 'Buy').click();
+		await navLink(page, 'Account').click();
+		await expect(page).toHaveURL(/\/account$/);
+		await expect(navLink(page, 'Explore')).toBeVisible();
+	});
+
 	test('primary sidebar collapses to icons and stays collapsed after a reload', async ({
 		page
 	}) => {
@@ -96,7 +125,7 @@ test.describe('app shell, wide', () => {
 		await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 	});
 
-	test('all three columns share one header line: titles and buttons line up', async ({ page }) => {
+	test('all three columns share one header line', async ({ page }) => {
 		await open(page, '/');
 		const titles = await page.locator('[data-slot="pane-header-title"]').evaluateAll((els) =>
 			els.map((el) => {
@@ -110,12 +139,6 @@ test.describe('app shell, wide', () => {
 		expect(new Set(titles.map((title) => title.top)).size).toBe(1);
 		expect(new Set(titles.map((title) => title.height)).size).toBe(1);
 		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
-
-		const toggle = await page.getByRole('button', { name: 'Toggle Sidebar' }).boundingBox();
-		const close = await page.getByRole('button', { name: 'Close Explore' }).boundingBox();
-		expect(close?.y).toBe(toggle?.y);
-		expect(close?.height).toBe(toggle?.height);
-		expect(close?.width).toBe(toggle?.width);
 	});
 
 	test("the current tab's icon takes the theme color", async ({ page }) => {
@@ -138,6 +161,25 @@ test.describe('app shell, wide', () => {
 		expect(await iconColor('Cart')).not.toBe(themeColor);
 	});
 
+	test('the panel has no close button; the chevron on the current tab closes and opens it', async ({
+		page
+	}) => {
+		await open(page, '/');
+		await expect(panel(page).getByRole('button')).toHaveCount(0);
+		await expect(chevron(page)).toHaveCount(1);
+		await expect(chevron(page)).toHaveAccessibleName('Close Explore panel');
+		await expect(chevron(page)).toHaveAttribute('aria-expanded', 'true');
+
+		await chevron(page).click();
+		await expect(panel(page)).toHaveAttribute('data-state', 'closed');
+		await expect.poll(() => panelWidth(page)).toBe(0);
+		await expect(chevron(page)).toHaveAccessibleName('Open Explore panel');
+		await expect(chevron(page)).toHaveAttribute('aria-expanded', 'false');
+
+		await chevron(page).click();
+		await expect.poll(() => panelWidth(page)).toBe(PANEL_WIDTH);
+	});
+
 	test('clicking the current tab slides the panel closed, and open again', async ({ page }) => {
 		await open(page, '/');
 		await expect(panel(page)).toHaveAttribute('data-state', 'open');
@@ -155,35 +197,38 @@ test.describe('app shell, wide', () => {
 		expect(await slides()).toBe(2);
 	});
 
-	test('✕ closes the panel', async ({ page }) => {
+	test('pages without a panel: no panel, no chevron', async ({ page }) => {
 		await open(page, '/cart');
-		await page.getByRole('button', { name: 'Close Cart' }).click();
-		await expect(panel(page)).toHaveAttribute('data-state', 'closed');
-		await expect.poll(() => panelWidth(page)).toBe(0);
+		await expect(page.getByRole('heading', { name: 'Cart', level: 1 })).toBeVisible();
+		await expect(panel(page)).toHaveCount(0);
+		await expect(chevron(page)).toHaveCount(0);
 	});
 
-	test('another tab, with the panel closed: goes there and slides the panel open', async ({
-		page
-	}) => {
+	test('back to Explore with the panel closed: it slides open', async ({ page }) => {
 		await open(page, '/');
 		await navLink(page, 'Explore').click();
 		await expect.poll(() => panelWidth(page)).toBe(0);
-		const slides = await countPanelSlides(page);
-
 		await navLink(page, 'Cart').click();
 		await expect(page).toHaveURL(/\/cart$/);
-		await expect(page.getByRole('heading', { name: 'Cart', level: 1 })).toBeVisible();
+		const slides = await countPanelSlides(page);
+
+		await navLink(page, 'Explore').click();
+		await expect(page).toHaveURL(/\/$/);
 		await expect(panel(page)).toHaveAttribute('data-state', 'open');
 		await expect.poll(() => panelWidth(page)).toBe(PANEL_WIDTH);
 		expect(await slides()).toBe(1);
 	});
 
-	test('another tab, with the panel open: the panel stays open', async ({ page }) => {
+	test('back to Explore with the panel open: it is already open, no slide', async ({ page }) => {
 		await open(page, '/');
 		await navLink(page, 'Orders').click();
 		await expect(page).toHaveURL(/\/orders$/);
-		await expect(page.getByRole('heading', { name: 'Orders', level: 2 })).toBeVisible();
+		const slides = await countPanelSlides(page);
+
+		await navLink(page, 'Explore').click();
+		await expect(page).toHaveURL(/\/$/);
 		expect(await panelWidth(page)).toBe(PANEL_WIDTH);
+		expect(await slides()).toBe(0);
 	});
 
 	test('the Buy/Sell switch returns to the last page used in each mode', async ({ page }) => {
@@ -203,9 +248,7 @@ test.describe('app shell, wide', () => {
 test.describe('app shell, narrow', () => {
 	test.use({ viewport: NARROW });
 
-	test('the nav floats at the bottom, inside the screen, with the sidebar gone', async ({
-		page
-	}) => {
+	test('the nav is a floating pill inside the screen, with the sidebar gone', async ({ page }) => {
 		await open(page, '/sell/products');
 		await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
 		const bar = page.getByRole('navigation', { name: 'Main' });
@@ -213,10 +256,23 @@ test.describe('app shell, narrow', () => {
 
 		const box = await bar.boundingBox();
 		expect(box).not.toBeNull();
-		// Floating: a gap below it and on both sides (16px gutters).
+		// Floating: a gap below it and 16px gutters on both sides.
 		expect(box!.y + box!.height).toBeLessThan(NARROW.height);
 		expect(box!.x).toBeGreaterThanOrEqual(16);
 		expect(box!.x + box!.width).toBeLessThanOrEqual(NARROW.width - 16);
+
+		// Fully rounded pills, and no visible lines between the buttons.
+		const pills = await bar.locator(':scope > div').evaluateAll((els) =>
+			els.map((el) => ({
+				radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
+				height: el.getBoundingClientRect().height
+			}))
+		);
+		for (const pill of pills) expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
+		const buttonBorders = await bar
+			.locator('a')
+			.evaluateAll((links) => links.map((link) => getComputedStyle(link).borderLeftColor));
+		for (const color of buttonBorders) expect(color).toBe('rgba(0, 0, 0, 0)');
 
 		// Every label shows in full (the longest is "availability").
 		const clipped = await bar
@@ -225,19 +281,81 @@ test.describe('app shell, narrow', () => {
 		expect(clipped).toBe(0);
 	});
 
-	test('the panel covers the screen; the bar stays on top and closes it', async ({ page }) => {
+	test('the pill grows a bit on a bigger phone', async ({ page }) => {
 		await open(page, '/');
-		await expect(panel(page)).toHaveAttribute('data-state', 'open');
-		expect(await panelWidth(page)).toBe(NARROW.width);
+		const bar = page.getByRole('navigation', { name: 'Main' });
+		const small = (await bar.boundingBox())!.width;
+		await page.setViewportSize({ width: 600, height: 900 });
+		const big = (await bar.boundingBox())!.width;
+		expect(big).toBeGreaterThan(small);
+		expect(big).toBeLessThanOrEqual(28 * 16);
+	});
 
-		// The bar sits above the full-screen panel, so its current tab can close it.
+	test('Explore: the sheet opens below the search bar and peeks above the nav', async ({
+		page
+	}) => {
+		await open(page, '/');
+		const search = page.getByRole('searchbox', { name: 'Search' });
+		await expect(search).toBeVisible();
+		const handle = panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
+		await expect(handle).toHaveAttribute('aria-expanded', 'true');
+
+		// Open: the sheet starts just below the search bar.
+		const searchBottom = (await search.boundingBox())!.y + (await search.boundingBox())!.height;
+		const openTop = await sheetTop(page);
+		expect(openTop).toBeGreaterThanOrEqual(searchBottom);
+		expect(openTop).toBeLessThan(searchBottom + 16);
+
+		// Tap the current tab: down to the peek, with the handle row just above the nav.
 		await navLink(page, 'Explore').click();
-		await expect(panel(page)).toBeHidden();
-		await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+		await expect(handle).toHaveAttribute('aria-expanded', 'false');
+		const nav = page.getByRole('navigation', { name: 'Main' });
+		await expect
+			.poll(async () => (await handle.boundingBox())!.y + (await handle.boundingBox())!.height)
+			.toBeLessThanOrEqual((await nav.boundingBox())!.y);
+		await expect(handle).toBeVisible();
+		await expect(page.getByText('The Explore list goes here.')).toBeHidden();
 
-		await navLink(page, 'Orders').click();
-		await expect(page).toHaveURL(/\/orders$/);
-		await expect(panel(page)).toBeVisible();
+		// Tap the handle: back up.
+		await handle.click();
+		await expect(handle).toHaveAttribute('aria-expanded', 'true');
+		await expect.poll(() => sheetTop(page)).toBe(openTop);
+	});
+
+	test('the sheet can be dragged with a mouse, and a short drag springs back', async ({ page }) => {
+		await open(page, '/');
+		const handle = panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
+		const openTop = await sheetTop(page);
+
+		/** Press the handle, move it `distance` px (down is positive) and let go. */
+		async function drag(distance: number) {
+			const box = (await handle.boundingBox())!;
+			const x = box.x + box.width / 2;
+			const y = box.y + box.height / 2;
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			await page.mouse.move(x, y + distance, { steps: 10 });
+			await page.mouse.up();
+		}
+
+		await drag(30);
+		await expect(handle).toHaveAttribute('aria-expanded', 'true');
+		await expect.poll(() => sheetTop(page)).toBe(openTop);
+
+		await drag(250);
+		await expect(handle).toHaveAttribute('aria-expanded', 'false');
+		await expect.poll(() => sheetTop(page)).toBeGreaterThan(NARROW.height / 2);
+
+		await drag(-250);
+		await expect(handle).toHaveAttribute('aria-expanded', 'true');
+		await expect.poll(() => sheetTop(page)).toBe(openTop);
+	});
+
+	test('pages without a panel have no sheet and no search bar', async ({ page }) => {
+		await open(page, '/orders');
+		await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
+		await expect(panel(page)).toHaveCount(0);
+		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 });
 

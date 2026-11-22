@@ -5,6 +5,9 @@
 	  label in a tooltip (shadcn's MenuButton does this).
 	- The link for the current page (or a page under it) is highlighted, its icon turns
 	  the theme color, and it's marked aria-current="page".
+	- If the current page has a secondary panel (`hasPanel`), a chevron at the right of its
+	  link opens and closes it: › when the panel is closed (click to open), ‹ when it's open
+	  (click to close). Hidden when the sidebar is collapsed to icons.
 	- An optional `action` link sits below the others, set apart by a line (e.g. the
 	  Buy/Sell switch). It's never highlighted.
 	- `onselect` runs on every click, so the caller can do more than navigate (e.g. clicking
@@ -14,6 +17,8 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
+	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
 	import { isCurrentNavItem, resolveNavHref } from './sidebar-nav-links.ts';
 	import type { SidebarNavItem } from './sidebar-nav-types.ts';
@@ -22,7 +27,9 @@
 		items,
 		action,
 		label,
-		onselect
+		panelOpen = false,
+		onselect,
+		onpaneltoggle
 	}: {
 		/** The links, in order. */
 		items: SidebarNavItem[];
@@ -30,12 +37,16 @@
 		action?: SidebarNavItem;
 		/** Optional small heading above the links (e.g. "Recents"). Hidden when collapsed. */
 		label?: string;
+		/** Whether the secondary panel is open: decides which way the chevron points. */
+		panelOpen?: boolean;
 		/**
 		 * Called when a link is clicked, before the browser follows it. `current` is true when
 		 * it's the link for the page you're on (or a page under it). Call
 		 * `event.preventDefault()` to stay on the page.
 		 */
 		onselect?: (event: MouseEvent, item: SidebarNavItem, current: boolean) => void;
+		/** Called when the chevron on the current item is clicked. */
+		onpaneltoggle?: (item: SidebarNavItem) => void;
 	} = $props();
 </script>
 
@@ -70,6 +81,19 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/snippet}
 		</Sidebar.MenuButton>
+		{#if current && item.hasPanel}
+			<Sidebar.MenuAction
+				aria-label="{panelOpen ? 'Close' : 'Open'} {item.label} panel"
+				aria-expanded={panelOpen}
+				onclick={() => onpaneltoggle?.(item)}
+			>
+				{#if panelOpen}
+					<CaretLeftIcon />
+				{:else}
+					<CaretRightIcon />
+				{/if}
+			</Sidebar.MenuAction>
+		{/if}
 	</Sidebar.MenuItem>
 {/snippet}
 

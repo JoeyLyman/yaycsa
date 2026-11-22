@@ -2,10 +2,13 @@
 	AppNav: the app's tabs for the current mode plus the Buy/Sell switch, drawn either in the
 	wide screen's sidebar or as the phone's floating bottom bar.
 
-	Clicking works like Apple Maps' sidebar:
-	- the tab you're on opens or closes the secondary panel (no page load);
-	- any other tab, or the Buy/Sell switch, goes to that page with the panel open. If the
-	  panel was closed, it slides open once the new page is showing.
+	Tabs whose page has a secondary panel (`hasPanel`, e.g. Explore) work like Apple Maps'
+	sidebar:
+	- clicking the tab you're on opens or closes the panel (no page load); on a wide screen
+	  the chevron on it does the same;
+	- clicking it from another page goes there with the panel open. If the panel was
+	  closed, it slides open once the page is showing.
+	Tabs without a panel are plain links.
 
 	Must be rendered inside AppShell (it uses the shell's panel state).
 -->
@@ -38,6 +41,9 @@
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
 			return;
 		}
+		// A page without a panel: just a link.
+		if (!item.hasPanel) return;
+
 		if (current) {
 			event.preventDefault();
 			panel.toggle();
@@ -50,12 +56,18 @@
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			goto(resolveNavHref(item.href)).then(() => panel.show());
 		}
-		// Otherwise the panel is already open: the link just goes to the other page.
+		// Otherwise the panel is already open: the link just goes to the page.
 	}
 </script>
 
 {#if placement === 'sidebar'}
-	<SidebarNav items={nav.tabs} action={nav.modeSwitch} onselect={select} />
+	<SidebarNav
+		items={nav.tabs}
+		action={nav.modeSwitch}
+		panelOpen={panel.open}
+		onselect={select}
+		onpaneltoggle={() => panel.toggle()}
+	/>
 {:else}
 	<BottomNav items={nav.tabs} action={nav.modeSwitch} onselect={select} />
 {/if}
