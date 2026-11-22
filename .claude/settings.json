@@ -14,7 +14,8 @@
       "Bash(npx shadcn-svelte@latest apply --help)",
       "Bash(npm --version)",
       "Bash(npx shadcn-svelte@latest add --help)",
-      "Bash(npx prettier *)"
+      "Bash(npx prettier *)",
+      "Bash(npx shadcn-svelte@latest add button-group --yes)"
     ]
   }
 }
