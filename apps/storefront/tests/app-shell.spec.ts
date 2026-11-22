@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * The app shell on the real routes (pages are placeholders for now):
@@ -12,11 +12,16 @@ import { expect, test, type Page } from '@playwright/test';
  *   open. Narrow: a bottom sheet with two heights; starts peeking (map first).
  * - Explore's search: wide, a box at the top of the panel; narrow, a bar on the map that
  *   opens a full-screen search screen. The search goes in the address (?q=).
+ * - Explore's map fills the page: wide, everything right of the panel at full height;
+ *   narrow, the whole screen behind the search bar, sheet and nav. Its data credit stays
+ *   in view.
  */
 const WIDE = { width: 1280, height: 800 };
 const NARROW = { width: 390, height: 844 };
 /** The open panel's width: 28rem. */
 const PANEL_WIDTH = 28 * 16;
+/** The expanded primary sidebar's width: 13rem. */
+const SIDEBAR_WIDTH = 13 * 16;
 
 /** Load a page and wait for hydration, so clicks reach Svelte's handlers. */
 async function open(page: Page, path: string) {
@@ -52,6 +57,28 @@ function sheetHandle(page: Page) {
 /** The chevron on the current nav item (wide only). */
 function chevron(page: Page) {
 	return page.locator('[data-sidebar="menu-action"]');
+}
+
+/** Explore's map box (there from the first render, before the map library loads). */
+function mapView(page: Page) {
+	return page.locator('[data-slot="map-view"]');
+}
+
+/** The map's data credit (© OpenStreetMap), drawn by MapLibre once the map starts. */
+function mapCredit(page: Page) {
+	return page.locator('.maplibregl-ctrl-attrib');
+}
+
+/** An element's box in whole px, for exact comparisons. */
+async function roundedBox(locator: Locator) {
+	const box = await locator.boundingBox();
+	if (!box) return null;
+	return {
+		x: Math.round(box.x),
+		y: Math.round(box.y),
+		width: Math.round(box.width),
+		height: Math.round(box.height)
+	};
 }
 
 /**
@@ -134,7 +161,7 @@ test.describe('app shell, wide', () => {
 		await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 	});
 
-	test('the three columns share one header line; the search sits under the panel title', async ({
+	test('the sidebar and the panel share one header line; the search sits under the panel title', async ({
 		page
 	}) => {
 		await open(page, '/');
@@ -145,8 +172,8 @@ test.describe('app shell, wide', () => {
 				return { top: box.top, height: box.height, font: style.font };
 			})
 		);
-		// brand, panel title, page title
-		expect(titles).toHaveLength(3);
+		// brand and panel title; the page itself is the map, with no header over it
+		expect(titles).toHaveLength(2);
 		expect(new Set(titles.map((title) => title.top)).size).toBe(1);
 		expect(new Set(titles.map((title) => title.height)).size).toBe(1);
 		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
@@ -154,6 +181,26 @@ test.describe('app shell, wide', () => {
 		const panelTitle = await panel(page).getByRole('heading', { name: 'Explore' }).boundingBox();
 		const searchBox = await panel(page).getByRole('searchbox', { name: 'Search' }).boundingBox();
 		expect(searchBox!.y).toBeGreaterThan(panelTitle!.y + panelTitle!.height);
+	});
+
+	test('the map fills everything right of the panel, and widens when the panel closes', async ({
+		page
+	}) => {
+		await open(page, '/');
+		await expect
+			.poll(() => roundedBox(mapView(page)))
+			.toEqual({
+				x: SIDEBAR_WIDTH + PANEL_WIDTH,
+				y: 0,
+				width: WIDE.width - SIDEBAR_WIDTH - PANEL_WIDTH,
+				height: WIDE.height
+			});
+		await expect(mapCredit(page)).toBeVisible();
+
+		await chevron(page).click();
+		await expect
+			.poll(() => roundedBox(mapView(page)))
+			.toEqual({ x: SIDEBAR_WIDTH, y: 0, width: WIDE.width - SIDEBAR_WIDTH, height: WIDE.height });
 	});
 
 	test("the first tab sits 1px below the center of the panel's search bar", async ({ page }) => {
@@ -354,16 +401,36 @@ test.describe('app shell, narrow', () => {
 		expect(big).toBeLessThanOrEqual(28 * 16);
 	});
 
-	test('Explore shows the map first: the sheet peeks just above the nav', async ({ page }) => {
+	test('Explore shows the map first: it fills the screen, and the sheet peeks just above the nav', async ({
+		page
+	}) => {
 		await open(page, '/');
 		const handle = sheetHandle(page);
 		await expect(handle).toHaveAttribute('aria-expanded', 'false');
-		await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+		await expect
+			.poll(() => roundedBox(mapView(page)))
+			.toEqual({ x: 0, y: 0, width: NARROW.width, height: NARROW.height });
+		// The page heading is for screen readers only, so nothing covers the map.
+		await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toHaveClass(/sr-only/);
 		await expect(page.getByText('The Explore list goes here.')).toBeHidden();
 
 		const nav = page.getByRole('navigation', { name: 'Main' });
 		const handleBottom = (await handle.boundingBox())!.y + (await handle.boundingBox())!.height;
 		expect(handleBottom).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+	});
+
+	test("the map's data credit sits between the search bar and the peeking sheet", async ({
+		page
+	}) => {
+		await open(page, '/');
+		const credit = mapCredit(page);
+		await expect(credit).toBeVisible();
+		const box = (await credit.boundingBox())!;
+		const searchBar = (await page
+			.getByRole('button', { name: 'Search', exact: true })
+			.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(searchBar.y + searchBar.height);
+		expect(box.y + box.height).toBeLessThanOrEqual(await sheetTop(page));
 	});
 
 	test('tapping the current tab, or the handle, switches the sheet between its heights', async ({
@@ -647,9 +714,20 @@ test('resizing across the breakpoint switches between the two arrangements', asy
 	await page.setViewportSize(NARROW);
 	await expect(bar).toBeVisible();
 	expect(await panelWidth(page)).toBe(NARROW.width);
+	await expect
+		.poll(() => roundedBox(mapView(page)))
+		.toEqual({ x: 0, y: 0, width: NARROW.width, height: NARROW.height });
 
 	await page.setViewportSize(WIDE);
 	await expect(sidebar).toBeVisible();
 	await expect(bar).toBeHidden();
 	await expect.poll(() => panelWidth(page)).toBe(PANEL_WIDTH);
+	await expect
+		.poll(() => roundedBox(mapView(page)))
+		.toEqual({
+			x: SIDEBAR_WIDTH + PANEL_WIDTH,
+			y: 0,
+			width: WIDE.width - SIDEBAR_WIDTH - PANEL_WIDTH,
+			height: WIDE.height
+		});
 });

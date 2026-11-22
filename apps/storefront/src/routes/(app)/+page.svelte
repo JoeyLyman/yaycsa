@@ -11,16 +11,20 @@
 	search itself lives in the address (?q=…), so it can be shared, reloaded and undone
 	with the back button.
 
-	Placeholder until it's sketched: the summary line, the list, the map and the search
-	screen's body only show where things will go. Searching only puts the text in the
-	address and shows it; nothing is searched yet.
+	The map fills the page behind everything (SidePanel's background): beside the panel on
+	a wide screen, the whole screen behind the search bar, sheet and nav on a narrow one.
+	The page's heading is for screen readers only, so nothing covers the map.
+
+	Placeholder until it's sketched: the summary line, the list and the search screen's
+	body only show where things will go, and the map has no pins yet. Searching only puts
+	the text in the address and shows it; nothing is searched yet.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
-	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
+	import { MapView } from '#lib/components/bits/map-view/index.ts';
 	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
@@ -28,6 +32,15 @@
 
 	/** The current search, from the address (?q=…), or '' when there's none. */
 	const query = $derived(page.url.searchParams.get('q') ?? '');
+
+	/**
+	 * Where the map starts until there are pins to fit: the mid-Willamette Valley, between
+	 * Corvallis and Albany. [longitude, latitude], GeoJSON order.
+	 */
+	const mapStartCenter: [number, number] = [-123.18, 44.6];
+
+	/** How far in the map starts: about the valley from Eugene to Salem on a wide screen. */
+	const mapStartZoom = 9;
 
 	/**
 	 * True below the md breakpoint, where search has its own full-screen screen. Wide
@@ -87,22 +100,23 @@
 	{/snippet}
 
 	{#snippet panel()}
-		<p class="text-muted-foreground">
-			{#if query}
-				Results for “<span class="normal-case">{query}</span>” go here.
-			{:else}
-				The Explore list goes here.
-			{/if}
-		</p>
+		<div class="flex flex-col items-start gap-3">
+			<p class="text-muted-foreground">
+				{#if query}
+					Results for “<span class="normal-case">{query}</span>” go here.
+				{:else}
+					The Explore list goes here.
+				{/if}
+			</p>
+			<Button href={resolve('old')} variant="outline">See the previous design</Button>
+		</div>
 	{/snippet}
 
-	<PaneHeader>
-		<h1 class="truncate">Explore</h1>
-	</PaneHeader>
-	<div class="flex flex-col items-start gap-3 px-4 pb-4 text-sm">
-		<p class="text-muted-foreground">The Explore map goes here.</p>
-		<Button href={resolve('old')} variant="outline">See the previous design</Button>
-	</div>
+	{#snippet background()}
+		<MapView center={mapStartCenter} zoom={mapStartZoom} class="size-full" />
+	{/snippet}
+
+	<h1 class="sr-only">Explore</h1>
 </SidePanel>
 
 <FullScreenOverlay open={searchOpen} title="Search" onclose={closeSearch}>

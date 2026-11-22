@@ -15,7 +15,9 @@
       "Bash(npm --version)",
       "Bash(npx shadcn-svelte@latest add --help)",
       "Bash(npx prettier *)",
-      "Bash(npx shadcn-svelte@latest add button-group --yes)"
+      "Bash(npx shadcn-svelte@latest add button-group --yes)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa status --short)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa show --stat --format=\"%h %s %ci\" 8c368bd)"
     ]
   }
 }

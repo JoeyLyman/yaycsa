@@ -25,7 +25,13 @@
 	            (narrow only; the title shows if there's none)
 	- topBar:   optional bar floating at the top of the screen, e.g. search (narrow only);
 	            the expanded sheet stops just below it
-	- children: the page content: beside the panel (wide) or behind the sheet (narrow)
+	- background: optional content that fills the whole page area edge to edge, e.g.
+	            Explore's map. Wide: the full height beside the panel. Narrow: the whole
+	            screen, behind the top bar, the sheet and the nav. It's told how much of its
+	            top and bottom those cover (--background-inset-top / -bottom).
+	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
+	            With a background, it comes after the background, so keep it out of the
+	            flow (e.g. a screen-reader-only heading) or position it over the background.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -40,6 +46,7 @@
 		panelTop,
 		summary,
 		topBar,
+		background,
 		children
 	}: {
 		/** The panel's name, e.g. "Explore": its heading (wide) and accessible name. */
@@ -48,6 +55,7 @@
 		panelTop?: Snippet;
 		summary?: Snippet;
 		topBar?: Snippet;
+		background?: Snippet;
 		children: Snippet;
 	} = $props();
 
@@ -211,6 +219,20 @@
 	</div>
 
 	<div class={['min-w-0 flex-1', topBar && 'max-md:pt-(--top-bar-height)']}>
+		<!--
+			The background fills the page area. Wide: sticky at the full screen height beside
+			the panel. Narrow: fixed behind everything (the top bar, sheet and nav sit above it
+			with their z-index), and it's told what they cover: the top bar at the top, the
+			peeking sheet (with the nav inside it) at the bottom.
+		-->
+		{#if background}
+			<div
+				data-slot="side-panel-background"
+				class="max-md:fixed max-md:inset-0 max-md:[--background-inset-bottom:var(--sheet-peek)] max-md:[--background-inset-top:var(--top-bar-height)] md:sticky md:top-0 md:h-svh"
+			>
+				{@render background()}
+			</div>
+		{/if}
 		{@render children()}
 	</div>
 </div>
