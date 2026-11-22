@@ -97,7 +97,12 @@
 	</Sidebar.MenuItem>
 {/snippet}
 
-<Sidebar.Group>
+<!--
+	pt-1 (4px, not the stock 8px): under the 48px header, the first link's center then sits
+	68px from the top, level with the center of a side panel's 40px search bar under its own
+	48px header (e.g. Explore's search).
+-->
+<Sidebar.Group class="pt-1">
 	{#if label}
 		<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
 	{/if}
