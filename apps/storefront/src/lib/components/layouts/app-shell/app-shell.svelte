@@ -48,8 +48,18 @@
 	setPanel(new PanelState());
 </script>
 
-<!-- Width roughly matches Apple Maps' primary sidebar (~205px); collapsed, it's shadcn's 3rem rail. -->
-<Sidebar.Provider open={sidebarOpen} style="--sidebar-width: 13rem;">
+<!--
+	--sidebar-width roughly matches Apple Maps' primary sidebar (~205px); collapsed, it's
+	shadcn's 3rem rail.
+	--bottom-nav-space (narrow only): how much of the bottom of the screen the floating nav
+	takes, from the screen edge to its top: the 66px pill (56px buttons + padding + border)
+	plus the gap under it (16px, or the iPhone home-indicator area if that's bigger). Pages
+	and the bottom sheet use it to keep clear of the nav.
+-->
+<Sidebar.Provider
+	open={sidebarOpen}
+	style="--sidebar-width: 13rem; --bottom-nav-space: calc(4.125rem + max(1rem, env(safe-area-inset-bottom)));"
+>
 	<Sidebar.Root collapsible="icon">
 		<!-- PaneHeader brings its own padding, so the shadcn header's p-2 is dropped. -->
 		<Sidebar.Header class="p-0">
@@ -66,19 +76,20 @@
 		</Sidebar.Content>
 	</Sidebar.Root>
 	<!-- On narrow screens, room at the bottom so the floating nav doesn't cover the end of the page. -->
-	<Sidebar.Inset class="max-md:pb-24">
+	<Sidebar.Inset class="max-md:pb-[calc(var(--bottom-nav-space)+1rem)]">
 		{@render children()}
 	</Sidebar.Inset>
 
 	<!--
 		Narrow only: the floating nav, centered near the bottom edge (above the iPhone home
-		indicator). The full-width strip lets clicks through; only the nav itself catches them.
-		z-50 keeps it above the narrow full-screen panel, so you can always switch tabs.
+		indicator). It spans the screen minus 16px gutters, up to 28rem, so it grows a bit on
+		bigger phones. The full-width strip lets clicks through; only the nav catches them.
+		z-50 keeps it above a page's bottom sheet, so you can always switch tabs.
 	-->
 	<div
 		class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(--spacing(4),env(safe-area-inset-bottom))] md:hidden"
 	>
-		<div class="pointer-events-auto max-w-full">
+		<div class="pointer-events-auto flex w-full max-w-md justify-center">
 			{@render bottomNav()}
 		</div>
 	</div>
