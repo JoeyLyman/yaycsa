@@ -9,7 +9,11 @@ declare global {
 			vendure: VendureClient;
 		}
 		// interface PageData {}
-		// interface PageState {}
+		/** Shallow-routing state (pushState), so the browser's back button can close overlays. */
+		interface PageState {
+			/** Explore: the phone's full-screen search screen is open. */
+			searchOpen?: boolean;
+		}
 		// interface Platform {}
 	}
 }

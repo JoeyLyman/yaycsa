@@ -7,9 +7,11 @@ import { expect, test, type Page } from '@playwright/test';
  *   is shared and keeps the mode you came from. Wide: in the primary sidebar, which
  *   collapses to icons and is remembered across reloads. Narrow: a floating pill at the
  *   bottom.
- * - secondary panel, only on pages that have one (Explore): clicking the current tab, or
- *   the chevron on it, opens/closes it (Apple Maps style). Wide: a column that slides out
- *   from behind the primary sidebar. Narrow: a bottom sheet with two heights.
+ * - secondary panel, only on pages that have one (Explore). Wide: a column that slides
+ *   out from behind the primary sidebar, toggled by the current tab or its chevron; starts
+ *   open. Narrow: a bottom sheet with two heights; starts peeking (map first).
+ * - Explore's search: wide, a box at the top of the panel; narrow, a bar on the map that
+ *   opens a full-screen search screen. The search goes in the address (?q=).
  */
 const WIDE = { width: 1280, height: 800 };
 const NARROW = { width: 390, height: 844 };
@@ -27,7 +29,7 @@ function navLink(page: Page, name: string) {
 	return page.getByRole('link', { name, exact: true });
 }
 
-/** The panel's sliding wrapper (wide) / the sheet (narrow), with data-state="open" | "closed". */
+/** The panel's sliding wrapper (wide) / the sheet (narrow). */
 function panel(page: Page) {
 	return page.locator('[data-slot="side-panel"]');
 }
@@ -40,6 +42,11 @@ async function panelWidth(page: Page) {
 /** The narrow sheet's top edge, in px from the top of the screen. */
 async function sheetTop(page: Page) {
 	return (await panel(page).boundingBox())?.y ?? 0;
+}
+
+/** The narrow sheet's handle (its name is Explore's summary line). */
+function sheetHandle(page: Page) {
+	return panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
 }
 
 /** The chevron on the current nav item (wide only). */
@@ -103,9 +110,11 @@ test.describe('app shell, wide', () => {
 		await expect(navLink(page, 'Account')).toHaveAttribute('aria-current', 'page');
 
 		await page.reload();
+		await page.waitForLoadState('networkidle');
 		await expect(navLink(page, 'Products')).toBeVisible();
 
 		await navLink(page, 'Buy').click();
+		await expect(page).toHaveURL(/\/$/);
 		await navLink(page, 'Account').click();
 		await expect(page).toHaveURL(/\/account$/);
 		await expect(navLink(page, 'Explore')).toBeVisible();
@@ -125,20 +134,27 @@ test.describe('app shell, wide', () => {
 		await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 	});
 
-	test('all three columns share one header line', async ({ page }) => {
+	test('the three columns share one header line: sidebar, panel (search) and page', async ({
+		page
+	}) => {
 		await open(page, '/');
-		const titles = await page.locator('[data-slot="pane-header-title"]').evaluateAll((els) =>
-			els.map((el) => {
-				const box = el.getBoundingClientRect();
-				const style = getComputedStyle(el);
-				return { top: box.top, height: box.height, font: style.font };
-			})
-		);
-		// brand, panel title, page title
-		expect(titles).toHaveLength(3);
-		expect(new Set(titles.map((title) => title.top)).size).toBe(1);
-		expect(new Set(titles.map((title) => title.height)).size).toBe(1);
-		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
+		const rows = await page
+			.locator('[data-slot="pane-header"], [data-slot="side-panel-top"]')
+			.evaluateAll((els) =>
+				els.map((el) => {
+					const box = el.getBoundingClientRect();
+					return { top: box.top, height: box.height };
+				})
+			);
+		// sidebar brand row, panel's search row, page title row
+		expect(rows).toHaveLength(3);
+		expect(new Set(rows.map((row) => row.top)).size).toBe(1);
+		expect(new Set(rows.map((row) => row.height)).size).toBe(1);
+
+		const fonts = await page
+			.locator('[data-slot="pane-header-title"]')
+			.evaluateAll((els) => els.map((el) => getComputedStyle(el).font));
+		expect(new Set(fonts).size).toBe(1);
 	});
 
 	test("the current tab's icon takes the theme color", async ({ page }) => {
@@ -165,7 +181,7 @@ test.describe('app shell, wide', () => {
 		page
 	}) => {
 		await open(page, '/');
-		await expect(panel(page).getByRole('button')).toHaveCount(0);
+		await expect(panel(page).getByRole('button', { name: /close/i })).toHaveCount(0);
 		await expect(chevron(page)).toHaveCount(1);
 		await expect(chevron(page)).toHaveAccessibleName('Close Explore panel');
 		await expect(chevron(page)).toHaveAttribute('aria-expanded', 'true');
@@ -231,6 +247,25 @@ test.describe('app shell, wide', () => {
 		expect(await slides()).toBe(0);
 	});
 
+	test('search sits at the top of the panel and goes into the address', async ({ page }) => {
+		await open(page, '/');
+		const box = panel(page).getByRole('searchbox', { name: 'Search' });
+		await expect(box).toBeVisible();
+
+		await box.fill('Leeks');
+		await box.press('Enter');
+		await expect(page).toHaveURL(/\/\?q=Leeks$/);
+		await expect(panel(page).getByText('Results for “Leeks” go here.')).toBeVisible();
+		await expect(box).toHaveValue('Leeks');
+		await expect(box).toBeFocused();
+
+		// The magnifying glass submits too; an empty search clears it.
+		await box.fill('');
+		await panel(page).getByRole('button', { name: 'Submit search' }).click();
+		await expect(page).toHaveURL(/\/$/);
+		await expect(panel(page).getByText('The Explore list goes here.')).toBeVisible();
+	});
+
 	test('the Buy/Sell switch returns to the last page used in each mode', async ({ page }) => {
 		await open(page, '/orders');
 		await navLink(page, 'Sell').click();
@@ -291,41 +326,48 @@ test.describe('app shell, narrow', () => {
 		expect(big).toBeLessThanOrEqual(28 * 16);
 	});
 
-	test('Explore: the sheet opens below the search bar and peeks above the nav', async ({
+	test('Explore shows the map first: the sheet peeks just above the nav', async ({ page }) => {
+		await open(page, '/');
+		const handle = sheetHandle(page);
+		await expect(handle).toHaveAttribute('aria-expanded', 'false');
+		await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+		await expect(page.getByText('The Explore list goes here.')).toBeHidden();
+
+		const nav = page.getByRole('navigation', { name: 'Main' });
+		const handleBottom = (await handle.boundingBox())!.y + (await handle.boundingBox())!.height;
+		expect(handleBottom).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+	});
+
+	test('tapping the current tab, or the handle, switches the sheet between its heights', async ({
 		page
 	}) => {
 		await open(page, '/');
-		const search = page.getByRole('searchbox', { name: 'Search' });
-		await expect(search).toBeVisible();
-		const handle = panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
+		const handle = sheetHandle(page);
+		const search = page.getByRole('button', { name: 'Search' });
+
+		// Up: the sheet stops just below the search bar.
+		await navLink(page, 'Explore').click();
 		await expect(handle).toHaveAttribute('aria-expanded', 'true');
-
-		// Open: the sheet starts just below the search bar.
 		const searchBottom = (await search.boundingBox())!.y + (await search.boundingBox())!.height;
-		const openTop = await sheetTop(page);
-		expect(openTop).toBeGreaterThanOrEqual(searchBottom);
-		expect(openTop).toBeLessThan(searchBottom + 16);
+		await expect.poll(() => sheetTop(page)).toBeLessThan(searchBottom + 16);
+		expect(await sheetTop(page)).toBeGreaterThanOrEqual(searchBottom);
+		await expect(page.getByText('The Explore list goes here.')).toBeVisible();
 
-		// Tap the current tab: down to the peek, with the handle row just above the nav.
 		await navLink(page, 'Explore').click();
 		await expect(handle).toHaveAttribute('aria-expanded', 'false');
-		const nav = page.getByRole('navigation', { name: 'Main' });
-		await expect
-			.poll(async () => (await handle.boundingBox())!.y + (await handle.boundingBox())!.height)
-			.toBeLessThanOrEqual((await nav.boundingBox())!.y);
-		await expect(handle).toBeVisible();
-		await expect(page.getByText('The Explore list goes here.')).toBeHidden();
 
-		// Tap the handle: back up.
 		await handle.click();
 		await expect(handle).toHaveAttribute('aria-expanded', 'true');
-		await expect.poll(() => sheetTop(page)).toBe(openTop);
+		await handle.click();
+		await expect(handle).toHaveAttribute('aria-expanded', 'false');
 	});
 
-	test('the sheet can be dragged with a mouse, and a short drag springs back', async ({ page }) => {
+	test('the handle can be dragged with a mouse, and a short drag springs back', async ({
+		page
+	}) => {
 		await open(page, '/');
-		const handle = panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
-		const openTop = await sheetTop(page);
+		const handle = sheetHandle(page);
+		const peekTop = await sheetTop(page);
 
 		/** Press the handle, move it `distance` px (down is positive) and let go. */
 		async function drag(distance: number) {
@@ -338,24 +380,148 @@ test.describe('app shell, narrow', () => {
 			await page.mouse.up();
 		}
 
-		await drag(30);
-		await expect(handle).toHaveAttribute('aria-expanded', 'true');
-		await expect.poll(() => sheetTop(page)).toBe(openTop);
-
-		await drag(250);
+		await drag(-30);
 		await expect(handle).toHaveAttribute('aria-expanded', 'false');
-		await expect.poll(() => sheetTop(page)).toBeGreaterThan(NARROW.height / 2);
+		await expect.poll(() => sheetTop(page)).toBe(peekTop);
 
 		await drag(-250);
 		await expect(handle).toHaveAttribute('aria-expanded', 'true');
-		await expect.poll(() => sheetTop(page)).toBe(openTop);
+		await expect.poll(() => sheetTop(page)).toBeLessThan(NARROW.height / 2);
+
+		await drag(250);
+		await expect(handle).toHaveAttribute('aria-expanded', 'false');
+		await expect.poll(() => sheetTop(page)).toBe(peekTop);
+	});
+
+	test('pulling the list down with a mouse collapses the sheet, only from the top', async ({
+		page
+	}) => {
+		await open(page, '/');
+		await sheetHandle(page).click();
+		const list = page.locator('[data-slot="side-panel-content"]');
+		// Make the placeholder list long enough to scroll.
+		await list.evaluate((el) => {
+			const filler = document.createElement('div');
+			filler.style.height = '2000px';
+			el.append(filler);
+		});
+
+		/** Press the middle of the list, move `distance` px down and let go. */
+		async function pull(distance: number) {
+			const box = (await list.boundingBox())!;
+			const x = box.x + box.width / 2;
+			const y = box.y + 100;
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			await page.mouse.move(x, y + distance, { steps: 10 });
+			await page.mouse.up();
+		}
+
+		// Scrolled down: a pull is not a drag.
+		await list.evaluate((el) => (el.scrollTop = 300));
+		await pull(250);
+		await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
+
+		// At the top: it drags the sheet down.
+		await list.evaluate((el) => (el.scrollTop = 0));
+		await pull(250);
+		await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	test('the search bar opens a full-screen search screen', async ({ page }) => {
+		await open(page, '/');
+		const dialog = page.getByRole('dialog', { name: 'Search' });
+
+		// ‹ closes it.
+		await page.getByRole('button', { name: 'Search' }).click();
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+		await dialog.getByRole('button', { name: 'Back' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/\/$/);
+
+		// So does the phone's back button.
+		await page.getByRole('button', { name: 'Search' }).click();
+		await expect(dialog).toBeVisible();
+		await page.goBack();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/\/$/);
+
+		// The magnifying glass submits: the search goes into the address and shows on the bar.
+		await page.getByRole('button', { name: 'Search' }).click();
+		await dialog.getByRole('searchbox', { name: 'Search' }).fill('Leeks');
+		await dialog.getByRole('button', { name: 'Submit search' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/\/\?q=Leeks$/);
+		await expect(page.getByRole('button', { name: 'Search: Leeks' })).toBeVisible();
+
+		// The results replaced the search screen in the history: back goes to the map before it.
+		await page.goBack();
+		await expect(page).toHaveURL(/\/$/);
+		await expect(dialog).toBeHidden();
 	});
 
 	test('pages without a panel have no sheet and no search bar', async ({ page }) => {
 		await open(page, '/orders');
 		await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
 		await expect(panel(page)).toHaveCount(0);
-		await expect(page.getByRole('searchbox')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
+	});
+});
+
+test.describe('app shell, narrow with touch', () => {
+	test.use({ viewport: NARROW, hasTouch: true });
+
+	test('pulling the list down with a finger collapses the sheet, only from the top', async ({
+		page
+	}) => {
+		await open(page, '/');
+		await sheetHandle(page).click();
+		const list = page.locator('[data-slot="side-panel-content"]');
+		await list.evaluate((el) => {
+			const filler = document.createElement('div');
+			filler.style.height = '2000px';
+			el.append(filler);
+		});
+
+		/** Swipe a finger `distance` px down the list (synthetic touch events). */
+		const swipe = (distance: number) =>
+			list.evaluate((el, distance) => {
+				const box = el.getBoundingClientRect();
+				const x = box.left + box.width / 2;
+				const startY = box.top + 100;
+				const touchAt = (y: number) =>
+					new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+				const fire = (type: string, touches: Touch[]) =>
+					el.dispatchEvent(
+						new TouchEvent(type, {
+							touches,
+							changedTouches: [touchAt(startY)],
+							bubbles: true,
+							cancelable: true
+						})
+					);
+				fire('touchstart', [touchAt(startY)]);
+				for (let step = 1; step <= 10; step++) {
+					fire('touchmove', [touchAt(startY + (distance * step) / 10)]);
+				}
+				fire('touchend', []);
+			}, distance);
+
+		// Scrolled down: the swipe scrolls the list, the sheet stays up.
+		await list.evaluate((el) => (el.scrollTop = 300));
+		await swipe(250);
+		await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
+
+		// A swipe up from the top scrolls too.
+		await list.evaluate((el) => (el.scrollTop = 0));
+		await swipe(-250);
+		await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
+
+		// A pull down from the top drags the sheet down.
+		await list.evaluate((el) => (el.scrollTop = 0));
+		await swipe(250);
+		await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false');
 	});
 });
 

@@ -1,15 +1,68 @@
 <!--
 	Explore (the home page, "/"): sellers in a list + on a map (sitemap: Discover).
 	The list goes in the secondary panel (a bottom sheet on phones), the map in the page.
-	Placeholder until it's sketched: the search bar, the summary line and both areas only
-	show where things will go.
+
+	Search:
+	- wide: a search box at the top of the panel (the panel is Explore's search screen);
+	- narrow: a search bar floats at the top of the map; tapping it opens a full-screen
+	  search screen (‹ back on the left, magnifying glass on the right to submit).
+	The search itself lives in the address (?q=…), so it can be shared, reloaded and
+	undone with the back button.
+
+	Placeholder until it's sketched: the summary line, the list, the map and the search
+	screen's body only show where things will go. Searching only puts the text in the
+	address and shows it; nothing is searched yet.
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
-	import { Input } from '#lib/components/bits-shadcn/input/index.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
+	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
+	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
+	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
 	import { SidePanel } from '#lib/components/layouts/side-panel/index.ts';
+
+	/** The current search, from the address (?q=…), or '' when there's none. */
+	const query = $derived(page.url.searchParams.get('q') ?? '');
+
+	/**
+	 * True below the md breakpoint, where search has its own full-screen screen. Wide
+	 * screens search right in the panel, so the screen never shows there.
+	 */
+	const isMobile = new IsMobile();
+
+	/**
+	 * True while the phone's search screen is open. It's a step in the browser history
+	 * (shallow routing: same URL, plus page state), so the phone's back button closes it.
+	 * Not kept across a reload (SvelteKit drops page state then), so it always closes by
+	 * going back one step.
+	 */
+	const searchOpen = $derived(page.state.searchOpen === true && isMobile.current);
+
+	function openSearch() {
+		goto(query ? resolve(`?q=${encodeURIComponent(query)}`) : resolve(''), {
+			shallow: true,
+			state: { searchOpen: true }
+		});
+	}
+
+	function closeSearch() {
+		history.back();
+	}
+
+	/** Run a search: put it in the address ('' clears it). */
+	function search(text: string) {
+		// From the phone's search screen, the results take its place in the history (so back
+		// returns to the map from before it), and focus resets so the keyboard goes away. On
+		// a wide screen it's a new history step and the search box keeps the focus.
+		const fromSearchScreen = searchOpen;
+		goto(text ? resolve(`?q=${encodeURIComponent(text)}`) : resolve(''), {
+			replace: fromSearchScreen,
+			reset: fromSearchScreen
+		});
+	}
 </script>
 
 <svelte:head>
@@ -17,14 +70,12 @@
 </svelte:head>
 
 <SidePanel title="Explore">
+	{#snippet panelTop()}
+		<SearchField value={query} onsearch={search} />
+	{/snippet}
+
 	{#snippet topBar()}
-		<!-- Placeholder: search isn't built yet. -->
-		<Input
-			type="search"
-			placeholder="Search"
-			aria-label="Search"
-			class="h-10 rounded-full bg-background shadow-md"
-		/>
+		<SearchFieldTrigger value={query} onclick={openSearch} />
 	{/snippet}
 
 	{#snippet summary()}
@@ -33,7 +84,13 @@
 	{/snippet}
 
 	{#snippet panel()}
-		<p class="text-muted-foreground">The Explore list goes here.</p>
+		<p class="text-muted-foreground">
+			{#if query}
+				Results for “<span class="normal-case">{query}</span>” go here.
+			{:else}
+				The Explore list goes here.
+			{/if}
+		</p>
 	{/snippet}
 
 	<PaneHeader>
@@ -44,3 +101,10 @@
 		<Button href={resolve('old')} variant="outline">See the previous design</Button>
 	</div>
 </SidePanel>
+
+<FullScreenOverlay open={searchOpen} title="Search" onback={closeSearch}>
+	{#snippet top()}
+		<SearchField value={query} onsearch={search} class="[&_input]:h-10" />
+	{/snippet}
+	<p class="text-muted-foreground">Search suggestions and recent searches go here.</p>
+</FullScreenOverlay>
