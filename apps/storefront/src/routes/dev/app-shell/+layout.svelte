@@ -12,7 +12,7 @@
 
 <AppShell sidebarOpen={data.sidebarOpen}>
 	{#snippet brand()}
-		<span class="text-lg font-bold">yay·csa</span>
+		<span class="text-lg font-bold font-stretch-110%">yaycsa</span>
 	{/snippet}
 	{#snippet nav()}
 		<SidebarNav items={previewTabs} />

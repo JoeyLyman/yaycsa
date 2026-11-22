@@ -1,13 +1,20 @@
 {
-	"permissions": {
-		"allow": [
-			"Bash(npm ls *)",
-			"Bash(npm run check)",
-			"Bash(npx prettier --check .)",
-			"Bash(npx playwright test)",
-			"mcp__svelte__list-sections",
-			"mcp__svelte__get-documentation",
-			"mcp__svelte__svelte-autofixer"
-		]
-	}
+  "permissions": {
+    "allow": [
+      "Bash(npm ls *)",
+      "Bash(npm run check)",
+      "Bash(npx prettier --check .)",
+      "Bash(npx playwright test)",
+      "mcp__svelte__list-sections",
+      "mcp__svelte__get-documentation",
+      "mcp__svelte__svelte-autofixer",
+      "Bash(npx shadcn-svelte@latest add sidebar --yes)",
+      "Bash(npx vite *)",
+      "Bash(npm run *)",
+      "Bash(npx shadcn-svelte@latest apply --help)",
+      "Bash(npm --version)",
+      "Bash(npx shadcn-svelte@latest add --help)",
+      "Bash(npx prettier *)"
+    ]
+  }
 }
