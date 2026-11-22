@@ -3,8 +3,8 @@
 
 	- When the sidebar is collapsed to icons, only the icons show; hovering one shows its
 	  label in a tooltip (shadcn's MenuButton does this).
-	- The link for the current page (or a page under it) is highlighted and marked
-	  aria-current="page".
+	- The link for the current page (or a page under it) is highlighted, its icon turns
+	  the theme color, and it's marked aria-current="page".
 
 	Must be rendered inside a Sidebar.Root (e.g. AppShell's `nav` slot).
 -->
@@ -60,7 +60,8 @@
 							{...props}
 							data-active={current || undefined}
 						>
-							<item.icon />
+							<!-- The current tab's icon takes the theme color (sidebar-primary). -->
+							<item.icon class={current ? 'text-sidebar-primary' : undefined} />
 							<span>{item.label}</span>
 						</a>
 					{/snippet}
