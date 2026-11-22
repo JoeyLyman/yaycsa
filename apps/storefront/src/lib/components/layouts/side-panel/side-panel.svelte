@@ -13,7 +13,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import XIcon from '@lucide/svelte/icons/x';
+	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 
 	let {

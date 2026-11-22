@@ -1,4 +1,5 @@
-import type { LucideIcon } from '@lucide/svelte';
+import type { Component } from 'svelte';
+import type { IconComponentProps } from 'phosphor-svelte';
 import type { Path } from '$app/types';
 
 /** One link in a SidebarNav: shown as icon + label, or just the icon when the sidebar is collapsed. */
@@ -11,6 +12,6 @@ export type SidebarNavItem = {
 	 * any page under it.
 	 */
 	href: Path;
-	/** A Lucide icon component, e.g. `MegaphoneIcon` from `@lucide/svelte/icons/megaphone`. */
-	icon: LucideIcon;
+	/** A Phosphor icon component, e.g. `MegaphoneIcon` from `phosphor-svelte/lib/MegaphoneIcon`. */
+	icon: Component<IconComponentProps>;
 };

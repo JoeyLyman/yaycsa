@@ -1,9 +1,9 @@
-import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
-import ListChecksIcon from '@lucide/svelte/icons/list-checks';
-import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
-import PackageIcon from '@lucide/svelte/icons/package';
-import ReceiptIcon from '@lucide/svelte/icons/receipt';
-import ShoppingBasketIcon from '@lucide/svelte/icons/shopping-basket';
+import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
+import DotsThreeIcon from 'phosphor-svelte/lib/DotsThreeIcon';
+import ListChecksIcon from 'phosphor-svelte/lib/ListChecksIcon';
+import MegaphoneIcon from 'phosphor-svelte/lib/MegaphoneIcon';
+import PackageIcon from 'phosphor-svelte/lib/PackageIcon';
+import ReceiptIcon from 'phosphor-svelte/lib/ReceiptIcon';
 import type { SidebarNavItem } from '#lib/components/blocks/sidebar-nav/index.ts';
 
 /**
@@ -15,6 +15,6 @@ export const previewTabs: SidebarNavItem[] = [
 	{ label: 'Offers', href: 'dev/app-shell/offers', icon: MegaphoneIcon },
 	{ label: 'Sales', href: 'dev/app-shell/sales', icon: ReceiptIcon },
 	{ label: 'Products', href: 'dev/app-shell/products', icon: PackageIcon },
-	{ label: 'More', href: 'dev/app-shell/more', icon: EllipsisIcon },
-	{ label: 'Buy', href: 'dev/app-shell/buy', icon: ShoppingBasketIcon }
+	{ label: 'More', href: 'dev/app-shell/more', icon: DotsThreeIcon },
+	{ label: 'Buy', href: 'dev/app-shell/buy', icon: BasketIcon }
 ];
