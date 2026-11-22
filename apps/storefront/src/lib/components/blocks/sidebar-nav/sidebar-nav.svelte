@@ -98,11 +98,12 @@
 {/snippet}
 
 <!--
-	pt-1.5 (6px, not the stock 8px): under the 48px header, the first link's center then sits
-	70px from the top, 2px below the center of a side panel's 40px search bar under its own
-	48px header (68px, e.g. Explore's search). Exactly level looked a touch high.
+	pt-[5px] (not the stock 8px): under the 48px header, the first link's center then sits
+	69px from the top, 1px below the center of a side panel's 40px search bar under its own
+	48px header (68px, e.g. Explore's search). Exactly level looked a touch high, 2px below
+	a touch low.
 -->
-<Sidebar.Group class="pt-1.5">
+<Sidebar.Group class="pt-[5px]">
 	{#if label}
 		<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
 	{/if}

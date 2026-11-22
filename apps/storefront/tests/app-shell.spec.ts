@@ -156,12 +156,12 @@ test.describe('app shell, wide', () => {
 		expect(searchBox!.y).toBeGreaterThan(panelTitle!.y + panelTitle!.height);
 	});
 
-	test("the first tab sits 2px below the center of the panel's search bar", async ({ page }) => {
+	test("the first tab sits 1px below the center of the panel's search bar", async ({ page }) => {
 		await open(page, '/');
 		const center = (box: { y: number; height: number } | null) => box!.y + box!.height / 2;
 		const explore = await navLink(page, 'Explore').boundingBox();
 		const searchBar = await panel(page).getByRole('search').boundingBox();
-		expect(center(explore) - center(searchBar)).toBeCloseTo(2, 0);
+		expect(center(explore) - center(searchBar)).toBeCloseTo(1, 0);
 	});
 
 	test("the current tab's icon takes the theme color", async ({ page }) => {
