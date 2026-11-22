@@ -1,20 +1,31 @@
 <!--
-	SearchField: a rounded search box with a magnifying-glass button on the right that
-	submits it (Enter does too). Starts with `value` (the current search) and calls
-	`onsearch` with the trimmed text on submit; what to do with it is up to the caller.
+	SearchField: a rounded search box (shadcn InputGroup) with, inside it:
+	- a ‹ back button on the left, if `onback` is given (e.g. the phone search screen);
+	- a ✕ that empties the box, shown while there's text;
+	- an amber magnifying-glass button on the right that submits (Enter does too).
+	Starts with `value` (the current search) and calls `onsearch` with the trimmed text on
+	submit; what to do with it is up to the caller.
+
+	Looks:
+	- outline (default): white box with a border and a focus ring;
+	- filled: a plain gray box with no border or focus ring (like Reddit's search screen).
 -->
 <script lang="ts">
+	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
 	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
-	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
-	import { Input } from '#lib/components/bits-shadcn/input/index.ts';
+	import XIcon from 'phosphor-svelte/lib/XIcon';
+	import * as InputGroup from '#lib/components/bits-shadcn/input-group/index.ts';
 	import { cn } from '#lib/components/utils.ts';
 
 	let {
 		value = '',
 		placeholder = 'Search',
 		label = 'Search',
+		look = 'outline',
 		class: className,
-		onsearch
+		onback,
+		onsearch,
+		onclear
 	}: {
 		/** The current search, shown in the box (e.g. from the address). '' for none. */
 		value?: string;
@@ -22,10 +33,19 @@
 		placeholder?: string;
 		/** Accessible name of the box. */
 		label?: string;
+		/** 'outline': white box with border and focus ring. 'filled': plain gray box. */
+		look?: 'outline' | 'filled';
 		/** Extra classes for the form, e.g. its width. */
 		class?: string;
+		/** If given, a ‹ back button inside the box on the left calls it (e.g. closes a search screen). */
+		onback?: () => void;
 		/** Called with the trimmed text when the search is submitted ('' to clear it). */
 		onsearch: (text: string) => void;
+		/**
+		 * Called after ✕ empties the box. Leave it out to only empty the box (e.g. to type a
+		 * new search); pass it to also drop the search in effect (e.g. `() => onsearch('')`).
+		 */
+		onclear?: () => void;
 	} = $props();
 
 	/**
@@ -33,37 +53,83 @@
 	 * (e.g. once a search goes through); typing changes it in between.
 	 */
 	let draft = $derived(value);
+
+	/** The text box, so ✕ can put the cursor back in it. */
+	let input = $state<HTMLInputElement | null>(null);
+
+	function clear() {
+		draft = '';
+		input?.focus();
+		onclear?.();
+	}
 </script>
 
 <form
 	role="search"
-	class={cn('relative w-full', className)}
+	class={cn('w-full', className)}
 	onsubmit={(event) => {
 		event.preventDefault();
 		onsearch(draft.trim());
 	}}
 >
-	<!--
-		enterkeyhint: phone keyboards label their Enter key "search".
-		pe-10 keeps the text clear of the button inside the box.
-	-->
-	<Input
-		type="search"
-		name="q"
-		bind:value={draft}
-		{placeholder}
-		aria-label={label}
-		autocomplete="off"
-		enterkeyhint="search"
-		class="h-9 rounded-full bg-background ps-4 pe-10"
-	/>
-	<Button
-		type="submit"
-		variant="ghost"
-		size="icon"
-		aria-label="Submit search"
-		class="absolute end-0.5 top-1/2 -translate-y-1/2 rounded-full"
+	<InputGroup.Root
+		class={cn(
+			'h-10 rounded-full',
+			look === 'outline' && 'bg-background dark:bg-input/30',
+			look === 'filled' &&
+				'border-transparent bg-muted has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-muted'
+		)}
 	>
-		<MagnifyingGlassIcon />
-	</Button>
+		{#if onback}
+			<!-- 4px from the box's left edge, like the magnifying glass on the right. -->
+			<InputGroup.Addon align="inline-start" class="ps-1 has-[>button]:ms-0">
+				<InputGroup.Button
+					size="icon-sm"
+					class="rounded-full text-foreground"
+					aria-label="Back"
+					onclick={onback}
+				>
+					<CaretLeftIcon />
+				</InputGroup.Button>
+			</InputGroup.Addon>
+		{/if}
+		<!--
+			enterkeyhint: phone keyboards label their Enter key "search".
+			ps-4: text starts 16px in, clear of the rounded end (when there's no back button).
+			The browser's own ✕ for search boxes is hidden; ours below works everywhere.
+		-->
+		<InputGroup.Input
+			bind:ref={input}
+			type="search"
+			name="q"
+			bind:value={draft}
+			{placeholder}
+			aria-label={label}
+			autocomplete="off"
+			enterkeyhint="search"
+			class={cn('[&::-webkit-search-cancel-button]:appearance-none', !onback && 'ps-4')}
+		/>
+		<!-- 4px from the box's right edge: the same as above and below the 32px buttons. -->
+		<InputGroup.Addon align="inline-end" class="gap-1 pe-1 has-[>button]:me-0">
+			{#if draft}
+				<InputGroup.Button
+					size="icon-sm"
+					class="rounded-full"
+					aria-label="Clear search"
+					onclick={clear}
+				>
+					<XIcon />
+				</InputGroup.Button>
+			{/if}
+			<InputGroup.Button
+				type="submit"
+				variant="default"
+				size="icon-sm"
+				class="rounded-full"
+				aria-label="Submit search"
+			>
+				<MagnifyingGlassIcon />
+			</InputGroup.Button>
+		</InputGroup.Addon>
+	</InputGroup.Root>
 </form>

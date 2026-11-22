@@ -3,11 +3,13 @@
 	The list goes in the secondary panel (a bottom sheet on phones), the map in the page.
 
 	Search:
-	- wide: a search box at the top of the panel (the panel is Explore's search screen);
-	- narrow: a search bar floats at the top of the map; tapping it opens a full-screen
-	  search screen (‹ back on the left, magnifying glass on the right to submit).
-	The search itself lives in the address (?q=…), so it can be shared, reloaded and
-	undone with the back button.
+	- wide: a search box under the panel's title (the panel is Explore's search screen);
+	- narrow: a search bar floats at the top of the map; tapping it fades in a full-screen
+	  search screen (a gray box with ‹ back inside on the left, the magnifying glass on the
+	  right to submit).
+	The map's bar and the wide box show the current search, with a ✕ that drops it. The
+	search itself lives in the address (?q=…), so it can be shared, reloaded and undone
+	with the back button.
 
 	Placeholder until it's sketched: the summary line, the list, the map and the search
 	screen's body only show where things will go. Searching only puts the text in the
@@ -71,11 +73,12 @@
 
 <SidePanel title="Explore">
 	{#snippet panelTop()}
-		<SearchField value={query} onsearch={search} />
+		<!-- ✕ here drops the search, like the phone's bar. -->
+		<SearchField value={query} onsearch={search} onclear={() => search('')} />
 	{/snippet}
 
 	{#snippet topBar()}
-		<SearchFieldTrigger value={query} onclick={openSearch} />
+		<SearchFieldTrigger value={query} onopen={openSearch} onclear={() => search('')} />
 	{/snippet}
 
 	{#snippet summary()}
@@ -102,9 +105,10 @@
 	</div>
 </SidePanel>
 
-<FullScreenOverlay open={searchOpen} title="Search" onback={closeSearch}>
+<FullScreenOverlay open={searchOpen} title="Search" onclose={closeSearch}>
 	{#snippet top()}
-		<SearchField value={query} onsearch={search} class="[&_input]:h-10" />
+		<!-- Reddit-style plain gray box, ‹ inside it. ✕ here only empties the box, to type anew. -->
+		<SearchField look="filled" value={query} onsearch={search} onback={closeSearch} />
 	{/snippet}
 	<p class="text-muted-foreground">Search suggestions and recent searches go here.</p>
 </FullScreenOverlay>

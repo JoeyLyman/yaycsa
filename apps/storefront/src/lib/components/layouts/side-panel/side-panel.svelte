@@ -20,7 +20,7 @@
 
 	Slots:
 	- panel:    what's inside the panel / sheet
-	- panelTop: optional top row of the wide panel, in place of the title (e.g. search)
+	- panelTop: optional row under the wide panel's title, above the list (e.g. search)
 	- summary:  optional one-liner on the sheet's handle, e.g. "32 farms · 13 restaurants"
 	            (narrow only; the title shows if there's none)
 	- topBar:   optional bar floating at the top of the screen, e.g. search (narrow only);
@@ -42,7 +42,7 @@
 		topBar,
 		children
 	}: {
-		/** The panel's name, e.g. "Explore": its heading (wide, when there's no panelTop) and accessible name. */
+		/** The panel's name, e.g. "Explore": its heading (wide) and accessible name. */
 		title: string;
 		panel: Snippet;
 		panelTop?: Snippet;
@@ -96,9 +96,10 @@
 <!--
 	Sizes, as CSS variables:
 	- panel-width: the wide panel's width (the first version's 26rem, made a bit wider).
-	- top-bar-height: room at the top of a narrow screen for the page's top bar (12px top
-	  padding or the notch, whichever is bigger, + 40px bar + 8px gap), or just the padding
-	  if there's no top bar. The expanded sheet starts below it.
+	- top-bar-height: room at the top of a narrow screen for the page's top bar (16px top
+	  padding, or 8px below the notch, whichever is lower, + 40px bar + 8px gap), or just the
+	  padding if there's no top bar. The expanded sheet starts below it. FullScreenOverlay
+	  puts its top bar at the same spot, so a search bar seems to stay put when it opens.
 	- sheet-height: the expanded sheet's height.
 	- sheet-peek: how much of the peeking sheet shows: the floating nav's space (from
 	  AppShell), an 8px gap, and the 56px handle row.
@@ -108,8 +109,8 @@
 	class="flex min-h-svh"
 	style:--panel-width="28rem"
 	style:--top-bar-height={topBar
-		? 'calc(max(0.75rem, env(safe-area-inset-top)) + 3rem)'
-		: 'max(0.75rem, env(safe-area-inset-top))'}
+		? 'calc(max(1rem, calc(env(safe-area-inset-top) + 0.5rem)) + 3rem)'
+		: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))'}
 	style:--sheet-height="calc(100svh - var(--top-bar-height))"
 	style:--sheet-peek="calc(var(--bottom-nav-space, 0px) + 4rem)"
 	style:--sheet-travel="calc(var(--sheet-height) - var(--sheet-peek))"
@@ -117,7 +118,7 @@
 	<!-- Narrow only: the page's top bar (e.g. search), floating over the page. -->
 	{#if topBar}
 		<div
-			class="fixed inset-x-0 top-0 z-30 h-(--top-bar-height) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden"
+			class="fixed inset-x-0 top-0 z-30 h-(--top-bar-height) px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] md:hidden"
 		>
 			{@render topBar()}
 		</div>
@@ -153,18 +154,18 @@
 			class="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.08)] md:w-(--panel-width) md:shrink-0 md:border-e"
 		>
 			<!--
-				Wide: the top row, lined up with the sidebar's and the page's header rows
-				(48px, 8px side padding): the page's own content (e.g. search) or the title.
+				Wide: the title row, lined up with the sidebar's and the page's header rows, then
+				the page's own row if it has one (e.g. search), with the same 16px side gutters as
+				the list below. On a narrow screen the handle row below takes their place.
 			-->
 			<div class="max-md:hidden">
+				<PaneHeader>
+					<h2 class="truncate">{title}</h2>
+				</PaneHeader>
 				{#if panelTop}
-					<div data-slot="side-panel-top" class="flex h-12 shrink-0 items-center px-2">
+					<div data-slot="side-panel-top" class="px-4 pb-3">
 						{@render panelTop()}
 					</div>
-				{:else}
-					<PaneHeader>
-						<h2 class="truncate">{title}</h2>
-					</PaneHeader>
 				{/if}
 			</div>
 

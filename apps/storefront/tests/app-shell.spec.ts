@@ -134,27 +134,26 @@ test.describe('app shell, wide', () => {
 		await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 	});
 
-	test('the three columns share one header line: sidebar, panel (search) and page', async ({
+	test('the three columns share one header line; the search sits under the panel title', async ({
 		page
 	}) => {
 		await open(page, '/');
-		const rows = await page
-			.locator('[data-slot="pane-header"], [data-slot="side-panel-top"]')
-			.evaluateAll((els) =>
-				els.map((el) => {
-					const box = el.getBoundingClientRect();
-					return { top: box.top, height: box.height };
-				})
-			);
-		// sidebar brand row, panel's search row, page title row
-		expect(rows).toHaveLength(3);
-		expect(new Set(rows.map((row) => row.top)).size).toBe(1);
-		expect(new Set(rows.map((row) => row.height)).size).toBe(1);
+		const titles = await page.locator('[data-slot="pane-header-title"]').evaluateAll((els) =>
+			els.map((el) => {
+				const box = el.getBoundingClientRect();
+				const style = getComputedStyle(el);
+				return { top: box.top, height: box.height, font: style.font };
+			})
+		);
+		// brand, panel title, page title
+		expect(titles).toHaveLength(3);
+		expect(new Set(titles.map((title) => title.top)).size).toBe(1);
+		expect(new Set(titles.map((title) => title.height)).size).toBe(1);
+		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
 
-		const fonts = await page
-			.locator('[data-slot="pane-header-title"]')
-			.evaluateAll((els) => els.map((el) => getComputedStyle(el).font));
-		expect(new Set(fonts).size).toBe(1);
+		const panelTitle = await panel(page).getByRole('heading', { name: 'Explore' }).boundingBox();
+		const searchBox = await panel(page).getByRole('searchbox', { name: 'Search' }).boundingBox();
+		expect(searchBox!.y).toBeGreaterThan(panelTitle!.y + panelTitle!.height);
 	});
 
 	test("the current tab's icon takes the theme color", async ({ page }) => {
@@ -259,11 +258,32 @@ test.describe('app shell, wide', () => {
 		await expect(box).toHaveValue('Leeks');
 		await expect(box).toBeFocused();
 
-		// The magnifying glass submits too; an empty search clears it.
-		await box.fill('');
-		await panel(page).getByRole('button', { name: 'Submit search' }).click();
+		// ✕ drops the search, and the cursor stays in the box.
+		await panel(page).getByRole('button', { name: 'Clear search' }).click();
 		await expect(page).toHaveURL(/\/$/);
+		await expect(box).toHaveValue('');
+		await expect(box).toBeFocused();
 		await expect(panel(page).getByText('The Explore list goes here.')).toBeVisible();
+		await expect(panel(page).getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+
+		// The amber magnifying glass submits too.
+		await box.fill('Kale');
+		await panel(page).getByRole('button', { name: 'Submit search' }).click();
+		await expect(page).toHaveURL(/\/\?q=Kale$/);
+	});
+
+	test('the magnifying glass is an amber primary button', async ({ page }) => {
+		await open(page, '/');
+		const submit = panel(page).getByRole('button', { name: 'Submit search' });
+		const primary = await page.evaluate(() => {
+			const probe = document.createElement('span');
+			probe.className = 'bg-primary';
+			document.body.append(probe);
+			const color = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return color;
+		});
+		expect(await submit.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(primary);
 	});
 
 	test('the Buy/Sell switch returns to the last page used in each mode', async ({ page }) => {
@@ -343,7 +363,7 @@ test.describe('app shell, narrow', () => {
 	}) => {
 		await open(page, '/');
 		const handle = sheetHandle(page);
-		const search = page.getByRole('button', { name: 'Search' });
+		const search = page.getByRole('button', { name: 'Search', exact: true });
 
 		// Up: the sheet stops just below the search bar.
 		await navLink(page, 'Explore').click();
@@ -431,9 +451,10 @@ test.describe('app shell, narrow', () => {
 	test('the search bar opens a full-screen search screen', async ({ page }) => {
 		await open(page, '/');
 		const dialog = page.getByRole('dialog', { name: 'Search' });
+		const mapBar = page.getByRole('button', { name: 'Search', exact: true });
 
-		// ‹ closes it.
-		await page.getByRole('button', { name: 'Search' }).click();
+		// ‹ (inside the search box) closes it.
+		await mapBar.click();
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
 		await dialog.getByRole('button', { name: 'Back' }).click();
@@ -441,14 +462,14 @@ test.describe('app shell, narrow', () => {
 		await expect(page).toHaveURL(/\/$/);
 
 		// So does the phone's back button.
-		await page.getByRole('button', { name: 'Search' }).click();
+		await mapBar.click();
 		await expect(dialog).toBeVisible();
 		await page.goBack();
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(/\/$/);
 
 		// The magnifying glass submits: the search goes into the address and shows on the bar.
-		await page.getByRole('button', { name: 'Search' }).click();
+		await mapBar.click();
 		await dialog.getByRole('searchbox', { name: 'Search' }).fill('Leeks');
 		await dialog.getByRole('button', { name: 'Submit search' }).click();
 		await expect(dialog).toBeHidden();
@@ -461,11 +482,55 @@ test.describe('app shell, narrow', () => {
 		await expect(dialog).toBeHidden();
 	});
 
+	test('the search screen fades in, with a plain gray box right where the map bar was', async ({
+		page
+	}) => {
+		await open(page, '/');
+		const mapBar = await page.getByRole('button', { name: 'Search', exact: true }).boundingBox();
+
+		// Watch the screen's left edge while it opens: a fade never moves it.
+		const lefts = await page.evaluate(async () => {
+			(document.querySelector('button[aria-haspopup="dialog"]') as HTMLElement).click();
+			const seen: number[] = [];
+			for (let frame = 0; frame < 10; frame++) {
+				await new Promise((done) => requestAnimationFrame(done));
+				const screen = document.querySelector('[data-slot="sheet-content"]');
+				if (screen) seen.push(screen.getBoundingClientRect().x);
+			}
+			return seen;
+		});
+		expect(lefts.length).toBeGreaterThan(0);
+		for (const left of lefts) expect(left).toBe(0);
+
+		const dialog = page.getByRole('dialog', { name: 'Search' });
+		const box = dialog.locator('[data-slot="input-group"]');
+		expect(await box.boundingBox()).toEqual(mapBar);
+
+		// Focused, and still no border or ring around it.
+		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+		const look = await box.evaluate((el) => {
+			const style = getComputedStyle(el);
+			return { border: style.borderTopColor, shadow: style.boxShadow };
+		});
+		expect(look.border).toBe('rgba(0, 0, 0, 0)');
+		// The focus ring is drawn as a shadow; every shadow layer here is 0px (nothing shows).
+		expect(look.shadow).not.toMatch(/[1-9]\d*(\.\d+)?px/);
+	});
+
+	test('✕ on the map bar drops the search', async ({ page }) => {
+		await open(page, '/?q=Leeks');
+		await expect(page.getByRole('button', { name: 'Search: Leeks' })).toBeVisible();
+		await page.getByRole('button', { name: 'Clear search' }).click();
+		await expect(page).toHaveURL(/\/$/);
+		await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+	});
+
 	test('pages without a panel have no sheet and no search bar', async ({ page }) => {
 		await open(page, '/orders');
 		await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
 		await expect(panel(page)).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
 	});
 });
 

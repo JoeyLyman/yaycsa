@@ -1,29 +1,30 @@
 <!--
 	FullScreenOverlay: a screen that covers everything, nav included, for a quick task on
-	top of the current page (e.g. Explore's search screen on phones). A ‹ back arrow sits at
-	the top left; the rest of the top row comes from the `top` slot, the body below it.
+	top of the current page (e.g. Explore's search screen on phones). It fades in and out.
+	A bar at the top comes from the `top` slot (e.g. a SearchField with a back arrow in it);
+	the body goes below it.
 
 	Built on shadcn's Sheet (a dialog: it keeps focus inside, closes on Escape, and stops
-	the page behind from scrolling), stretched to full screen, without its ✕ button. When it
-	opens, the first text box inside gets the focus, so a phone shows its keyboard.
+	the page behind from scrolling), stretched to full screen, without its ✕ button and
+	without its slide. When it opens, the first text box inside gets the focus, so a phone
+	shows its keyboard.
 
-	Open/closed is the caller's: pass `open`, and close it in `onback` (called by the back
-	arrow and Escape). Pair it with shallow routing so the phone's back button closes it too.
+	Open/closed is the caller's: pass `open`, and close it in `onclose` (Escape calls it;
+	the caller's own back button should too). Pair it with shallow routing so the phone's
+	back button closes it as well.
 
 	Slots:
-	- top:      the top row's content right of the back arrow (e.g. a SearchField)
+	- top:      the bar at the top
 	- children: the body
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
-	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 	import * as Sheet from '#lib/components/bits-shadcn/sheet/index.ts';
 
 	let {
 		open,
 		title,
-		onback,
+		onclose,
 		top,
 		children
 	}: {
@@ -31,8 +32,8 @@
 		open: boolean;
 		/** Its name for screen readers, e.g. "Search" (not shown). */
 		title: string;
-		/** Called by the back arrow and Escape: the caller closes the overlay. */
-		onback: () => void;
+		/** Called on Escape: the caller closes the overlay. */
+		onclose: () => void;
 		top: Snippet;
 		children: Snippet;
 	} = $props();
@@ -46,15 +47,20 @@
 	bind:open={
 		() => open,
 		(next) => {
-			if (!next) onback();
+			if (!next) onclose();
 		}
 	}
 >
+	<!--
+		Full screen on the page's own background (near-black in dark mode). The Sheet slides
+		in from the side by setting --tw-enter/exit-translate-x; zeroing them (with ! to beat
+		its more specific selectors) leaves just the fade.
+	-->
 	<Sheet.Content
 		bind:ref={content}
 		side="right"
 		showCloseButton={false}
-		class="w-full gap-0 border-0 p-0 data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none"
+		class="w-full gap-0 border-0 bg-background p-0 data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none data-open:[--tw-enter-translate-x:0px]! data-closed:[--tw-exit-translate-x:0px]!"
 		onOpenAutoFocus={(event) => {
 			event.preventDefault();
 			content?.querySelector('input')?.focus();
@@ -62,26 +68,14 @@
 	>
 		<Sheet.Title class="sr-only">{title}</Sheet.Title>
 		<!--
-			The top row: back arrow + `top`, below the notch if there is one. 16px on the right,
-			like the gutters elsewhere; 8px on the left, where the arrow's round button sits.
+			The top bar sits exactly where a page's floating top bar does (16px from the top
+			and sides, or 8px below the notch), so a search bar seems to stay put as the
+			screen fades in around it.
 		-->
-		<div
-			class="flex shrink-0 items-center gap-1 ps-2 pe-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
-		>
-			<Button
-				variant="ghost"
-				size="icon"
-				class="size-10 shrink-0 rounded-full [&_svg:not([class*='size-'])]:size-5"
-				aria-label="Back"
-				onclick={onback}
-			>
-				<CaretLeftIcon />
-			</Button>
-			<div class="min-w-0 flex-1">
-				{@render top()}
-			</div>
+		<div class="shrink-0 px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
+			{@render top()}
 		</div>
-		<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 text-sm">
+		<div class="min-h-0 flex-1 overflow-y-auto p-4 text-sm">
 			{@render children()}
 		</div>
 	</Sheet.Content>
