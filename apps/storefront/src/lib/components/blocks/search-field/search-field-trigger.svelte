@@ -5,11 +5,12 @@
 
 	- Tapping the bar calls `onopen`.
 	- While there's a search, a ✕ at the right end calls `onclear`.
-	- No magnifying glass: that only appears on the search screen, where it submits.
-	- The text starts where the search screen's text does (after its ‹ back button), so it
-	  doesn't move when the screen fades in over the bar.
+	- A plain magnifying-glass icon (not a button) sits on the left, in the spot the search
+	  screen's ‹ back button takes. The text starts where the search screen's text does, so
+	  it doesn't move when the screen fades in over the bar.
 -->
 <script lang="ts">
+	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 
@@ -42,8 +43,8 @@
 	<!--
 		Same height, shape and border as SearchField's outline look, but always opaque (it
 		floats over the page).
-		ps-[2.625rem]: 1px border + 42px = 43px to the text, where SearchField's text starts
-		after its back button (5px to the button + 32px button + 6px).
+		Left side, mirroring SearchField's back button: 1px border + 4px (ps-1), then the icon
+		centered in a 32px slot, then 6px (ps-1.5): the text starts 43px in, like the screen's.
 		The search text keeps its case (normal-case), like text typed in a box; the
 		placeholder goes lowercase like the rest.
 	-->
@@ -52,12 +53,21 @@
 		aria-label={value ? `${label}: ${value}` : label}
 		aria-haspopup="dialog"
 		class={[
-			'flex size-full items-center rounded-full border border-input bg-background ps-[2.625rem] text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
+			'flex size-full items-center rounded-full border border-input bg-background ps-1 text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
 			value ? 'pe-10' : 'pe-4'
 		]}
 		onclick={onopen}
 	>
-		<span class={['min-w-0 flex-1 truncate', value ? 'normal-case' : 'text-muted-foreground']}>
+		<span
+			aria-hidden="true"
+			data-slot="search-field-trigger-icon"
+			class="flex size-8 shrink-0 items-center justify-center text-muted-foreground"
+		>
+			<MagnifyingGlassIcon class="size-4" />
+		</span>
+		<span
+			class={['min-w-0 flex-1 truncate ps-1.5', value ? 'normal-case' : 'text-muted-foreground']}
+		>
 			{value || placeholder}
 		</span>
 	</button>

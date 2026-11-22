@@ -496,10 +496,17 @@ test.describe('app shell, narrow', () => {
 		await open(page, '/?q=Leeks');
 		const mapBarButton = page.getByRole('button', { name: 'Search: Leeks' });
 		const mapBar = await mapBarButton.boundingBox();
-		/** Where the map bar's text starts. */
+		/** Where the map bar's text starts (its span's left edge plus its padding). */
 		const mapBarTextLeft = await mapBarButton
-			.locator('span')
-			.evaluate((el) => el.getBoundingClientRect().left);
+			.locator('span:not([data-slot])')
+			.evaluate(
+				(el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)
+			);
+		/** The center of the map bar's magnifying-glass icon. */
+		const iconBox = (await mapBarButton
+			.locator('[data-slot="search-field-trigger-icon"] svg')
+			.boundingBox())!;
+		const mapBarIconCenter = iconBox.x + iconBox.width / 2;
 
 		// Watch the screen's left edge while it opens: a fade never moves it.
 		const lefts = await page.evaluate(async () => {
@@ -527,6 +534,8 @@ test.describe('app shell, narrow', () => {
 		expect(screenTextLeft).toBe(mapBarTextLeft);
 		const back = await dialog.getByRole('button', { name: 'Back' }).boundingBox();
 		expect(back!.x + back!.width).toBeLessThan(screenTextLeft);
+		// The ‹ takes the map bar's magnifying-glass spot.
+		expect(back!.x + back!.width / 2).toBe(mapBarIconCenter);
 
 		// Focused, and still no border or ring around it.
 		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
@@ -539,13 +548,18 @@ test.describe('app shell, narrow', () => {
 		expect(look.shadow).not.toMatch(/[1-9]\d*(\.\d+)?px/);
 	});
 
-	test('the map bar has no magnifying glass; its ✕ (at the right end) drops the search', async ({
+	test('the map bar: magnifying-glass icon on the left (not a button); ✕ at the right end drops the search', async ({
 		page
 	}) => {
 		await open(page, '/?q=Leeks');
 		const mapBar = page.getByRole('button', { name: 'Search: Leeks' });
 		await expect(mapBar).toBeVisible();
-		await expect(mapBar.locator('svg')).toHaveCount(0);
+		// One icon, on the left, hidden from screen readers; no separate search button.
+		await expect(mapBar.locator('svg')).toHaveCount(1);
+		const icon = mapBar.locator('[data-slot="search-field-trigger-icon"]');
+		await expect(icon).toHaveAttribute('aria-hidden', 'true');
+		const text = mapBar.locator('span:not([data-slot])');
+		expect((await icon.boundingBox())!.x).toBeLessThan((await text.boundingBox())!.x);
 		await expect(page.getByRole('button', { name: 'Submit search' })).toHaveCount(0);
 
 		const bar = (await mapBar.boundingBox())!;
