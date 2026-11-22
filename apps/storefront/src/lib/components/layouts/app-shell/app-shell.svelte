@@ -60,7 +60,11 @@
 	open={sidebarOpen}
 	style="--sidebar-width: 13rem; --bottom-nav-space: calc(4.125rem + max(1rem, env(safe-area-inset-bottom)));"
 >
-	<Sidebar.Root collapsible="icon">
+	<!--
+		backdrop-blur: the sidebar is a little see-through (the theme's --sidebar), and slides
+		over a page's background (Explore's map), which shows through it blurred.
+	-->
+	<Sidebar.Root collapsible="icon" class="backdrop-blur-xl">
 		<!-- PaneHeader brings its own padding, so the shadcn header's p-2 is dropped. -->
 		<Sidebar.Header class="p-0">
 			<PaneHeader titleClass="group-data-[collapsible=icon]:hidden">

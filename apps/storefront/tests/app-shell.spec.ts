@@ -12,16 +12,16 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  *   open. Narrow: a bottom sheet with two heights; starts peeking (map first).
  * - Explore's search: wide, a box at the top of the panel; narrow, a bar on the map that
  *   opens a full-screen search screen. The search goes in the address (?q=).
- * - Explore's map fills the page: wide, everything right of the panel at full height;
- *   narrow, the whole screen behind the search bar, sheet and nav. Its data credit stays
- *   in view.
+ * - Explore's map (satellite with roads) fills the whole screen behind everything: wide,
+ *   the sidebars slide over it, a little see-through, without moving it; narrow, it's
+ *   behind the search bar, sheet and nav. Its data credit stays in view.
+ * - Explore's filters (Farms, Stores, Restaurants, Distributors) expand under Explore in
+ *   the sidebar while its panel is open, and go in the address (?show=).
  */
 const WIDE = { width: 1280, height: 800 };
 const NARROW = { width: 390, height: 844 };
 /** The open panel's width: 28rem. */
 const PANEL_WIDTH = 28 * 16;
-/** The expanded primary sidebar's width: 13rem. */
-const SIDEBAR_WIDTH = 13 * 16;
 
 /** Load a page and wait for hydration, so clicks reach Svelte's handlers. */
 async function open(page: Page, path: string) {
@@ -183,24 +183,84 @@ test.describe('app shell, wide', () => {
 		expect(searchBox!.y).toBeGreaterThan(panelTitle!.y + panelTitle!.height);
 	});
 
-	test('the map fills everything right of the panel, and widens when the panel closes', async ({
+	test('the map fills the whole screen; the sidebars slide over it without moving it', async ({
 		page
 	}) => {
 		await open(page, '/');
-		await expect
-			.poll(() => roundedBox(mapView(page)))
-			.toEqual({
-				x: SIDEBAR_WIDTH + PANEL_WIDTH,
-				y: 0,
-				width: WIDE.width - SIDEBAR_WIDTH - PANEL_WIDTH,
-				height: WIDE.height
-			});
+		const fullScreen = { x: 0, y: 0, ...WIDE };
+		await expect.poll(() => roundedBox(mapView(page))).toEqual(fullScreen);
 		await expect(mapCredit(page)).toBeVisible();
 
+		// Close the panel, then collapse the primary sidebar: the map stays exactly where it was.
 		await chevron(page).click();
-		await expect
-			.poll(() => roundedBox(mapView(page)))
-			.toEqual({ x: SIDEBAR_WIDTH, y: 0, width: WIDE.width - SIDEBAR_WIDTH, height: WIDE.height });
+		await expect.poll(() => panelWidth(page)).toBe(0);
+		expect(await roundedBox(mapView(page))).toEqual(fullScreen);
+		await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+		await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'collapsed');
+		expect(await roundedBox(mapView(page))).toEqual(fullScreen);
+	});
+
+	test('both sidebars are a little see-through, with the map blurred behind them', async ({
+		page
+	}) => {
+		await open(page, '/');
+		const looks = await page.evaluate(() =>
+			[
+				document.querySelector('[data-slot="sidebar-inner"]')!,
+				document.querySelector('[data-slot="side-panel"] aside')!
+			].map((el) => {
+				const box = el.closest('[data-slot="sidebar-container"]') ?? el;
+				return {
+					background: getComputedStyle(el).backgroundColor,
+					blur: getComputedStyle(box).backdropFilter
+				};
+			})
+		);
+		for (const look of looks) {
+			// oklch(… / 0.85): see-through, but only a little.
+			expect(look.background).toMatch(/\/ 0\.85\)$/);
+			expect(look.blur).toMatch(/^blur\(/);
+		}
+	});
+
+	test("Explore's filters expand under it while its panel is open, and fold away when it closes", async ({
+		page
+	}) => {
+		await open(page, '/');
+		const filters = page.locator('[data-sidebar="menu-sub"]').getByRole('checkbox');
+		await expect(filters).toHaveCount(4);
+		for (const name of ['Farms', 'Stores', 'Restaurants', 'Distributors']) {
+			await expect(page.getByRole('checkbox', { name })).toBeChecked();
+		}
+
+		await chevron(page).click();
+		await expect(filters).toHaveCount(0);
+		await chevron(page).click();
+		await expect(filters).toHaveCount(4);
+
+		// Collapsed to icons, the sidebar has no room for them.
+		await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+		await expect(filters.first()).toBeHidden();
+	});
+
+	test('a filter goes in the address, keeps the search, and adds no history step', async ({
+		page
+	}) => {
+		await open(page, '/?q=leeks');
+		const steps = await page.evaluate(() => history.length);
+
+		await page.getByText('Farms', { exact: true }).click();
+		await expect(page).toHaveURL(/\/\?q=leeks&show=stores,restaurants,distributors$/);
+		await expect(page.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
+		expect(await page.evaluate(() => history.length)).toBe(steps);
+
+		// Reloading keeps the choice; ticking it again drops `show`. (Wait for hydration, as
+		// open() does, so the click reaches Svelte's handler.)
+		await page.reload();
+		await page.waitForLoadState('networkidle');
+		await expect(page.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
+		await page.getByRole('checkbox', { name: 'Farms' }).click();
+		await expect(page).toHaveURL(/\/\?q=leeks$/);
 	});
 
 	test("the first tab sits 1px below the center of the panel's search bar", async ({ page }) => {
@@ -722,12 +782,5 @@ test('resizing across the breakpoint switches between the two arrangements', asy
 	await expect(sidebar).toBeVisible();
 	await expect(bar).toBeHidden();
 	await expect.poll(() => panelWidth(page)).toBe(PANEL_WIDTH);
-	await expect
-		.poll(() => roundedBox(mapView(page)))
-		.toEqual({
-			x: SIDEBAR_WIDTH + PANEL_WIDTH,
-			y: 0,
-			width: WIDE.width - SIDEBAR_WIDTH - PANEL_WIDTH,
-			height: WIDE.height
-		});
+	await expect.poll(() => roundedBox(mapView(page))).toEqual({ x: 0, y: 0, ...WIDE });
 });

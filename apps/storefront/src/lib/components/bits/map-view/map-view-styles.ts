@@ -1,15 +1,89 @@
-/** A map's look for each color mode: URLs of MapLibre style documents. */
+import type { SourceSpecification, StyleSpecification } from 'maplibre-gl';
+
+/**
+ * One map look: the URL of a MapLibre style document, plus an optional change made to the
+ * style after it loads and before the map draws it (e.g. to put satellite imagery under it).
+ */
+export type MapViewStyle = {
+	url: string;
+	transform?: (style: StyleSpecification) => StyleSpecification;
+};
+
+/** A map look for each color mode. Use the same look for both when it has no dark version. */
 export type MapViewStyles = {
-	light: string;
-	dark: string;
+	light: MapViewStyle;
+	dark: MapViewStyle;
 };
 
 /**
- * OpenFreeMap's hosted styles: free, no account, no key, OpenStreetMap data.
- * For building only: self-hosted Protomaps replaces it before launch
+ * OpenFreeMap's hosted styles: free, no account, no key, OpenStreetMap data. For building
+ * only: self-hosted Protomaps replaces it before launch
  * (apps/docs/library/yaycsa/features/maps.md, "Tiles").
  */
+const openFreeMapLiberty = 'https://tiles.openfreemap.org/styles/liberty';
+const openFreeMapDark = 'https://tiles.openfreemap.org/styles/dark';
+
+/** Street maps: OpenFreeMap's "liberty" (light) and "dark". */
 export const openFreeMapStyles: MapViewStyles = {
-	light: 'https://tiles.openfreemap.org/styles/liberty',
-	dark: 'https://tiles.openfreemap.org/styles/dark'
+	light: { url: openFreeMapLiberty },
+	dark: { url: openFreeMapDark }
 };
+
+/**
+ * Aerial imagery from the USGS (The National Map): public domain, free, no account or key,
+ * US only. Its fast cached tiles stop at zoom 16 (about 2.4 m per pixel); closer in, MapLibre
+ * enlarges the zoom-16 tiles, so it gets soft. (USGS's sharper NAIP imagery is only rendered
+ * on request, which took 17–30 s per tile in testing: too slow for a map.)
+ */
+const usgsImagery: SourceSpecification = {
+	type: 'raster',
+	tiles: [
+		'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'
+	],
+	tileSize: 256,
+	maxzoom: 16,
+	attribution:
+		'Imagery <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>'
+};
+
+/**
+ * Which parts of the street map stay on top of the imagery, by OpenMapTiles layer: roads and
+ * rail, boundaries, and the names of roads, places and water. The rest (land cover, water
+ * fills, buildings, points of interest) is dropped: the imagery shows it, or our own pins
+ * replace it.
+ */
+const overlaySourceLayers = new Set([
+	'transportation',
+	'transportation_name',
+	'boundary',
+	'place',
+	'water_name'
+]);
+
+/** Turn OpenFreeMap's street style into a hybrid: imagery underneath, roads and names on top. */
+function toHybrid(style: StyleSpecification): StyleSpecification {
+	const overlay = style.layers.filter(
+		(layer) =>
+			'source-layer' in layer &&
+			overlaySourceLayers.has(layer['source-layer'] ?? '') &&
+			layer.type !== 'fill' &&
+			!layer.id.includes('one_way')
+	);
+	return {
+		...style,
+		sources: { ...style.sources, imagery: usgsImagery },
+		layers: [
+			// Dark green-gray under the imagery, so missing tiles don't flash white.
+			{ id: 'imagery-background', type: 'background', paint: { 'background-color': '#262b22' } },
+			{ id: 'imagery', type: 'raster', source: 'imagery' },
+			...overlay
+		]
+	};
+}
+
+/**
+ * Satellite with roads and place names ("hybrid"). The same in light and dark mode: aerial
+ * imagery has no dark version.
+ */
+const hybrid: MapViewStyle = { url: openFreeMapLiberty, transform: toHybrid };
+export const hybridStyles: MapViewStyles = { light: hybrid, dark: hybrid };

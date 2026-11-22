@@ -8,6 +8,8 @@
 	- If the current page has a secondary panel (`hasPanel`), a chevron at the right of its
 	  link opens and closes it: › when the panel is closed (click to open), ‹ when it's open
 	  (click to close). Hidden when the sidebar is collapsed to icons.
+	- If that item also has a `panelMenu` (e.g. Explore's filters), the menu expands under
+	  it while the panel is open and folds away when it closes, like an expanding menu.
 	- An optional `action` link sits below the others, set apart by a line (e.g. the
 	  Buy/Sell switch). It's never highlighted.
 	- `onselect` runs on every click, so the caller can do more than navigate (e.g. clicking
@@ -19,6 +21,8 @@
 	import { page } from '$app/state';
 	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { slide } from 'svelte/transition';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
 	import { isCurrentNavItem, resolveNavHref } from './sidebar-nav-links.ts';
 	import type { SidebarNavItem } from './sidebar-nav-types.ts';
@@ -93,6 +97,17 @@
 					<CaretRightIcon />
 				{/if}
 			</Sidebar.MenuAction>
+			<!--
+				The item's menu, under it while the panel is open. It slides open and closed
+				with the panel (200ms, like the panel), or just appears for "reduce motion".
+			-->
+			{#if panelOpen && item.panelMenu}
+				<div transition:slide={{ duration: prefersReducedMotion.current ? 0 : 200 }}>
+					<Sidebar.MenuSub class="pt-1">
+						<item.panelMenu />
+					</Sidebar.MenuSub>
+				</div>
+			{/if}
 		{/if}
 	</Sidebar.MenuItem>
 {/snippet}

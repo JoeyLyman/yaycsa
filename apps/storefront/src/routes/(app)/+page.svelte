@@ -11,9 +11,13 @@
 	search itself lives in the address (?q=…), so it can be shared, reloaded and undone
 	with the back button.
 
-	The map fills the page behind everything (SidePanel's background): beside the panel on
-	a wide screen, the whole screen behind the search bar, sheet and nav on a narrow one.
-	The page's heading is for screen readers only, so nothing covers the map.
+	The map (satellite with roads) fills the whole screen behind everything (SidePanel's
+	background): on a wide screen the sidebars slide over it, see-through, without moving
+	it; on a narrow one it's behind the search bar, sheet and nav. The page's heading is for
+	screen readers only, so nothing covers the map.
+
+	Filters (Farms, Stores, Restaurants, Distributors) sit under Explore in the sidebar nav
+	(ExploreFilters) and live in the address (?show=…), like the search.
 
 	Placeholder until it's sketched: the summary line, the list and the search screen's
 	body only show where things will go, and the map has no pins yet. Searching only puts
@@ -24,7 +28,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
-	import { MapView } from '#lib/components/bits/map-view/index.ts';
+	import { hybridStyles, MapView } from '#lib/components/bits/map-view/index.ts';
 	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
@@ -113,7 +117,8 @@
 	{/snippet}
 
 	{#snippet background()}
-		<MapView center={mapStartCenter} zoom={mapStartZoom} class="size-full" />
+		<!-- Satellite with roads and place names (Joe, 2026-11-22). -->
+		<MapView center={mapStartCenter} zoom={mapStartZoom} styles={hybridStyles} class="size-full" />
 	{/snippet}
 
 	<h1 class="sr-only">Explore</h1>

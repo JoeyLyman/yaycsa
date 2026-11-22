@@ -35,8 +35,12 @@
 	--ring: oklch(0.709 0.01 56.259);
 	--radius: 0.625rem;
 
-	/* Sidebars (shadcn Sidebar + our secondary panel) */
-	--sidebar: oklch(0.985 0.001 106.423);
+	/*
+		Sidebars (shadcn Sidebar + our secondary panel). --sidebar is slightly see-through
+		(Joe, 2026-11-22): the sidebars slide over Explore's map and it shows through, blurred
+		(they add backdrop-blur).
+	*/
+	--sidebar: oklch(0.985 0.001 106.423 / 85%);
 	--sidebar-foreground: oklch(0.147 0.004 49.25);
 	--sidebar-primary: oklch(0.666 0.179 58.318);
 	--sidebar-primary-foreground: oklch(0.987 0.022 95.277);
@@ -72,7 +76,7 @@
 	--input: oklch(1 0 0 / 15%);
 	--ring: oklch(0.553 0.013 58.071);
 
-	--sidebar: oklch(0.216 0.006 56.043);
+	--sidebar: oklch(0.216 0.006 56.043 / 85%);
 	--sidebar-foreground: oklch(0.985 0.001 106.423);
 	--sidebar-primary: oklch(0.769 0.188 70.08);
 	--sidebar-primary-foreground: oklch(0.279 0.077 45.635);

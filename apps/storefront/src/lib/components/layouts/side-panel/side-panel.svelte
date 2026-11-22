@@ -25,16 +25,18 @@
 	            (narrow only; the title shows if there's none)
 	- topBar:   optional bar floating at the top of the screen, e.g. search (narrow only);
 	            the expanded sheet stops just below it
-	- background: optional content that fills the whole page area edge to edge, e.g.
-	            Explore's map. Wide: the full height beside the panel. Narrow: the whole
-	            screen, behind the top bar, the sheet and the nav. It's told how much of its
-	            top and bottom those cover (--background-inset-top / -bottom).
+	- background: optional content that fills the whole screen behind everything, e.g.
+	            Explore's map. Wide: the primary sidebar and the panel slide over it
+	            (both are a little see-through), so it never moves when they open or
+	            close. Narrow: behind the top bar, the sheet and the nav. It's told how much
+	            of it those cover (--background-inset-top / -bottom / -left).
 	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
 	            With a background, it comes after the background, so keep it out of the
 	            flow (e.g. a screen-reader-only heading) or position it over the background.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { useSidebar } from '#lib/components/bits-shadcn/sidebar/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
@@ -64,6 +66,18 @@
 
 	/** The narrow sheet's drag gestures, and how far it's being dragged right now. */
 	const drag = new SheetDrag(panelState);
+
+	/** The shell's primary sidebar (shadcn): `state` is "expanded" or "collapsed" to icons. */
+	const sidebar = useSidebar();
+
+	/**
+	 * Wide screens: how much of the screen's left side the sidebars cover, as a CSS length:
+	 * the primary sidebar (full or icon width) plus this panel while it's open. The
+	 * background uses it to know what part of it you can see.
+	 */
+	const coveredLeft = $derived(
+		`calc(${sidebar.state === 'collapsed' ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)'} + ${panelState.open ? 'var(--panel-width)' : '0px'})`
+	);
 
 	/**
 	 * True below the md breakpoint, where the panel is a bottom sheet. Only used for
@@ -142,6 +156,8 @@
 		Narrow: this wrapper is the sheet, fixed to the bottom of the screen at its expanded
 		height and moved down by sheetOffset. The floating nav (z-50) stays on top of it.
 
+		Wide, z-5: above the page's background (e.g. the map), below the primary sidebar (z-10).
+
 		No animation for people who turn on "reduce motion" (motion-safe).
 	-->
 	<div
@@ -154,12 +170,16 @@
 		class={[
 			'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-(--sheet-height) max-md:translate-y-(--sheet-offset) max-md:duration-300 max-md:ease-out',
 			drag.distance === null && 'max-md:motion-safe:transition-[translate]',
-			'md:sticky md:top-0 md:flex md:h-svh md:w-0 md:shrink-0 md:justify-end md:self-start md:overflow-hidden md:duration-200 md:ease-linear md:data-[state=open]:w-(--panel-width) md:motion-safe:transition-[width]'
+			'md:sticky md:top-0 md:z-5 md:flex md:h-svh md:w-0 md:shrink-0 md:justify-end md:self-start md:overflow-hidden md:duration-200 md:ease-linear md:data-[state=open]:w-(--panel-width) md:motion-safe:transition-[width]'
 		]}
 	>
+		<!--
+			bg-sidebar is a little see-through (the theme's --sidebar color), and backdrop-blur
+			softens whatever is behind it (e.g. the map), like Apple Maps.
+		-->
 		<aside
 			aria-label={title}
-			class="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.08)] md:w-(--panel-width) md:shrink-0 md:border-e"
+			class="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground backdrop-blur-xl max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.08)] md:w-(--panel-width) md:shrink-0 md:border-e"
 		>
 			<!--
 				Wide: the title row, lined up with the sidebar's and the page's header rows, then
@@ -220,15 +240,17 @@
 
 	<div class={['min-w-0 flex-1', topBar && 'max-md:pt-(--top-bar-height)']}>
 		<!--
-			The background fills the page area. Wide: sticky at the full screen height beside
-			the panel. Narrow: fixed behind everything (the top bar, sheet and nav sit above it
-			with their z-index), and it's told what they cover: the top bar at the top, the
-			peeking sheet (with the nav inside it) at the bottom.
+			The background fills the whole screen, fixed behind everything: the primary
+			sidebar (z-10), the panel (z-5), and on a narrow screen the top bar, sheet and nav.
+			So the sidebars slide over it and it never moves. It's told what's covered:
+			- wide: the sidebars on the left (coveredLeft);
+			- narrow: the top bar at the top, the peeking sheet (with the nav in it) at the bottom.
 		-->
 		{#if background}
 			<div
 				data-slot="side-panel-background"
-				class="max-md:fixed max-md:inset-0 max-md:[--background-inset-bottom:var(--sheet-peek)] max-md:[--background-inset-top:var(--top-bar-height)] md:sticky md:top-0 md:h-svh"
+				style:--covered-left={coveredLeft}
+				class="fixed inset-0 max-md:[--background-inset-bottom:var(--sheet-peek)] max-md:[--background-inset-top:var(--top-bar-height)] md:[--background-inset-left:var(--covered-left)]"
 			>
 				{@render background()}
 			</div>

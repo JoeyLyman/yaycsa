@@ -10,6 +10,7 @@ import StorefrontIcon from 'phosphor-svelte/lib/StorefrontIcon';
 import UserCircleIcon from 'phosphor-svelte/lib/UserCircleIcon';
 import type { Path } from '$app/types';
 import type { SidebarNavItem } from '#lib/components/blocks/sidebar-nav/index.ts';
+import { ExploreFilters } from '#lib/components/bundles/explore-filters/index.ts';
 import type { AppMode } from './app-nav-mode.ts';
 
 /**
@@ -21,9 +22,10 @@ const accountTab: SidebarNavItem = { label: 'Account', href: 'account', icon: Us
 /**
  * Buy-mode tabs (Joe, 2026-11-21). Explore is the home page, "/".
  * `hasPanel` must match the page: true only where the page renders a SidePanel.
+ * Explore's filters expand under it in the sidebar while its panel is open (Joe, 2026-11-22).
  */
 export const buyTabs: SidebarNavItem[] = [
-	{ label: 'Explore', href: '', icon: CompassIcon, hasPanel: true },
+	{ label: 'Explore', href: '', icon: CompassIcon, hasPanel: true, panelMenu: ExploreFilters },
 	{ label: 'Cart', href: 'cart', icon: ShoppingCartIcon },
 	{ label: 'Orders', href: 'orders', icon: ReceiptIcon },
 	accountTab

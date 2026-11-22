@@ -20,4 +20,11 @@ export type SidebarNavItem = {
 	 * the page: true only if the page renders a SidePanel.
 	 */
 	hasPanel?: boolean;
+	/**
+	 * Optional menu that expands under this item while it's the current page and its panel
+	 * is open (e.g. Explore's filters), and folds away when the panel closes. SidebarNav
+	 * renders it inside a Sidebar.MenuSub, so it should render Sidebar.MenuSubItem rows.
+	 * Hidden when the sidebar is collapsed to icons. Only used with `hasPanel`.
+	 */
+	panelMenu?: Component;
 };

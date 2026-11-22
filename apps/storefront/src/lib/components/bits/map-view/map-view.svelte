@@ -3,22 +3,30 @@
 	inside a sized parent).
 
 	Browser only: the map library loads after the page shows, so the server renders an
-	empty box first. Its look follows the app's light/dark mode.
+	empty box first. Its look can follow the app's light/dark mode (`styles`).
 
-	Floating UI that covers part of the map (a search bar, a bottom sheet) is declared by
-	the layout around it with two CSS variables, and the map keeps its own controls (like
-	the © OpenStreetMap credit, which must stay visible) clear of them:
-	- --background-inset-top: how much of the map's top is covered
-	- --background-inset-bottom: how much of its bottom is covered
+	Floating UI that covers part of the map (sidebars, a search bar, a bottom sheet) is
+	declared by the layout around it with CSS variables:
+	- --background-inset-top / -right / -bottom / -left: how much of each side is covered.
+	The map then
+	- starts with `center` in the middle of the part you can see (read once, so a panel
+	  opening or closing later doesn't move the map), and
+	- keeps its own controls clear of the top and bottom (like the © credit, which must stay
+	  visible).
 
 	Coordinates use GeoJSON order everywhere: [longitude, latitude].
 -->
 <script lang="ts">
 	import 'maplibre-gl/dist/maplibre-gl.css';
-	import type { Map as MapLibreMap } from 'maplibre-gl';
+	import type {
+		Map as MapLibreMap,
+		PaddingOptions,
+		StyleSpecification,
+		TransformStyleFunction
+	} from 'maplibre-gl';
 	import { mode } from 'mode-watcher';
 	import { untrack } from 'svelte';
-	import { openFreeMapStyles, type MapViewStyles } from './map-view-styles.ts';
+	import { openFreeMapStyles, type MapViewStyle, type MapViewStyles } from './map-view-styles.ts';
 
 	let {
 		center,
@@ -30,7 +38,7 @@
 		center: [number, number];
 		/** How far in the map starts: 0 shows the whole world, about 9 a few counties. */
 		zoom: number;
-		/** Style URLs for light and dark mode. Defaults to OpenFreeMap's. */
+		/** The map's look in light and dark mode. Defaults to OpenFreeMap's street maps. */
 		styles?: MapViewStyles;
 		class?: string;
 	} = $props();
@@ -49,24 +57,51 @@
 	let failed = $state(false);
 
 	/**
-	 * The style URL for the current color mode. `mode.current` is undefined on the server and
-	 * until ModeWatcher has run; that counts as light.
+	 * An invisible box covering the part of the map you can see: the whole map minus what the
+	 * --background-inset-* variables say is covered. Measured once, to center the start view.
 	 */
-	const styleUrl = $derived(mode.current === 'dark' ? styles.dark : styles.light);
+	let visibleArea = $state<HTMLDivElement>();
 
 	/**
-	 * The style URL the map is showing now. A plain variable, not state: it only stops the
-	 * effect below from reloading the style the map was just created with.
+	 * The look for the current color mode. `mode.current` is undefined on the server and
+	 * until ModeWatcher has run; that counts as light.
 	 */
-	let shownStyleUrl: string | undefined;
+	const style = $derived(mode.current === 'dark' ? styles.dark : styles.light);
+
+	/**
+	 * The look the map is showing now. A plain variable, not state: it only stops the effect
+	 * below from reloading the look the map was just created with.
+	 */
+	let shownStyle: MapViewStyle | undefined;
+
+	/**
+	 * MapLibre's style hook for a look: applies the look's change, or leaves the style as it
+	 * is. Always a function, because MapLibre reuses the previous hook when given none.
+	 */
+	function transformFor(look: MapViewStyle): TransformStyleFunction {
+		return (_previous, next: StyleSpecification) => (look.transform ? look.transform(next) : next);
+	}
+
+	/** How far in from each edge of `container` the visible area starts, in px. */
+	function coveredEdges(container: HTMLElement, area: HTMLElement | undefined): PaddingOptions {
+		if (!area) return { top: 0, right: 0, bottom: 0, left: 0 };
+		const outer = container.getBoundingClientRect();
+		const inner = area.getBoundingClientRect();
+		return {
+			top: Math.max(0, inner.top - outer.top),
+			right: Math.max(0, outer.right - inner.right),
+			bottom: Math.max(0, outer.bottom - inner.bottom),
+			left: Math.max(0, inner.left - outer.left)
+		};
+	}
 
 	/**
 	 * Attachment: start the map once its box is in the page, and remove it when the box
-	 * goes away. The starting view and style are read untracked, so changing them later
-	 * doesn't rebuild the map (the effect below switches styles in place).
+	 * goes away. The starting view, look and visible area are read untracked, so changing
+	 * them later doesn't rebuild the map (the effect below switches looks in place).
 	 */
 	function startMap(container: HTMLDivElement) {
-		const start = untrack(() => ({ center, zoom, style: styleUrl }));
+		const start = untrack(() => ({ center, zoom, style, area: visibleArea }));
 		/** True once the box is gone, so a map that finishes loading late isn't started. */
 		let removed = false;
 		let instance: MapLibreMap | undefined;
@@ -83,11 +118,15 @@
 				setWorkerUrl(workerUrl);
 				instance = new Map({
 					container,
-					style: start.style,
+					style: start.style.url,
+					transformStyle: transformFor(start.style),
 					center: start.center,
 					zoom: start.zoom
 				});
-				shownStyleUrl = start.style;
+				// Center the start view in the part you can see. Set once and kept, so later
+				// panel changes slide over the map instead of moving it.
+				instance.setPadding(coveredEdges(container, start.area));
+				shownStyle = start.style;
 				map = instance;
 			} catch (error) {
 				console.error('The map could not start:', error);
@@ -102,15 +141,20 @@
 		};
 	}
 
-	/** Switch the map's style when the color mode changes. */
+	/** Switch the map's look when the color mode changes (if the two modes look different). */
 	$effect(() => {
-		if (!map || styleUrl === shownStyleUrl) return;
-		shownStyleUrl = styleUrl;
-		map.setStyle(styleUrl);
+		if (!map || style === shownStyle) return;
+		shownStyle = style;
+		map.setStyle(style.url, { transformStyle: transformFor(style) });
 	});
 </script>
 
 <div data-slot="map-view" class={['map-view relative bg-muted', className]}>
+	<div
+		bind:this={visibleArea}
+		aria-hidden="true"
+		class="pointer-events-none invisible absolute top-(--background-inset-top,0px) right-(--background-inset-right,0px) bottom-(--background-inset-bottom,0px) left-(--background-inset-left,0px)"
+	></div>
 	<!-- size-full, not absolute: MapLibre's CSS makes this element position: relative. -->
 	<div class="size-full" {@attach startMap}></div>
 	{#if failed}
@@ -121,7 +165,7 @@
 </div>
 
 <style>
-	/* Keep MapLibre's corner controls (the © OpenStreetMap credit) clear of floating UI. */
+	/* Keep MapLibre's corner controls (the © credit) clear of floating UI. */
 	.map-view :global(.maplibregl-ctrl-top-left),
 	.map-view :global(.maplibregl-ctrl-top-right) {
 		top: var(--background-inset-top, 0px);
