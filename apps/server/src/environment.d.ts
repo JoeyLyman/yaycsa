@@ -16,6 +16,8 @@ declare global {
             DB_USERNAME: string;
             DB_PASSWORD: string;
             DB_SCHEMA: string;
+            /** Address lookups (location plugin). Server only: never sent to browsers. */
+            GEOAPIFY_API_KEY: string;
         }
     }
 }
