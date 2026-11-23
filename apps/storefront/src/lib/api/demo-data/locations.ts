@@ -221,7 +221,7 @@ export const demoLocations: DemoLocation[] = [
 			postalCode: '97209'
 		},
 		true,
-		'on-request'
+		'on_request'
 	),
 	own('shalom-yall', {
 		key: 'shalom-yall',
@@ -484,7 +484,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'psu-farmers-market',
 			name: 'PSU Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-122.684854, 45.512273],
 			city: 'Portland',
 			address: 'SW Park Ave & Montgomery St',
@@ -498,7 +498,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'corvallis-farmers-market',
 			name: 'Corvallis Saturday Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-123.2582, 44.5652],
 			city: 'Corvallis',
 			address: 'NW 1st St & NW Jackson Ave'
@@ -510,7 +510,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'beaverton-farmers-market',
 			name: 'Beaverton Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-122.805197, 45.484414],
 			city: 'Beaverton',
 			address: 'SW Hall Blvd & 5th St',
@@ -524,7 +524,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'newport-farmers-market',
 			name: 'Newport Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-124.053515, 44.63433],
 			city: 'Newport'
 		},
@@ -535,7 +535,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'hillsdale-farmers-market',
 			name: 'Hillsdale Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-122.693094, 45.479646],
 			city: 'Portland',
 			postalCode: '97239'
@@ -548,7 +548,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'albany-farmers-market',
 			name: 'Albany Saturday Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-123.1068, 44.6395],
 			city: 'Albany',
 			address: 'Water Ave & Ferry St'
@@ -560,7 +560,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'king-farmers-market',
 			name: 'King Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-122.658628, 45.557482],
 			city: 'Portland',
 			address: 'NE 7th Ave & Wygant St',
@@ -573,7 +573,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'shemanski-farmers-market',
 			name: 'Shemanski Park Farmers Market',
-			kind: 'farmers-market',
+			kind: 'farmers_market',
 			at: [-122.682125, 45.51737],
 			city: 'Portland',
 			address: 'SW Park Ave',
@@ -589,7 +589,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-newport',
 			name: 'Newport Wednesday CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-124.053442, 44.636755],
 			city: 'Newport'
 		},
@@ -600,7 +600,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-spring-garden-park',
 			name: 'Spring Garden Park CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-122.710888, 45.462638],
 			city: 'Portland'
 		},
@@ -611,7 +611,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-ne-hassalo',
 			name: 'NE Hassalo St CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-122.534765, 45.530413],
 			city: 'Portland'
 		},
@@ -622,7 +622,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-sellwood-community-house',
 			name: 'Sellwood Community House CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-122.651661, 45.464978],
 			city: 'Portland',
 			address: '1436 SE Spokane St',
@@ -635,7 +635,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-se-25th',
 			name: 'SE 25th Ave CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-122.640581, 45.492046],
 			city: 'Portland'
 		},
@@ -646,7 +646,7 @@ export const demoLocations: DemoLocation[] = [
 		{
 			key: 'csa-irvington',
 			name: 'Irvington CSA pickup',
-			kind: 'pickup-spot',
+			kind: 'pickup_spot',
 			at: [-122.648938, 45.541983],
 			city: 'Portland'
 		},

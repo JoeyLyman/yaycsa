@@ -20,10 +20,10 @@ export type BusinessKind = 'farm' | 'store' | 'restaurant' | 'distributor';
 
 /** What a place is (`Location.locationKind`), not what it is to any one seller. */
 export type LocationKind =
-	'farm' | 'restaurant' | 'store' | 'distributor' | 'farmers-market' | 'farmstand' | 'pickup-spot';
+	'farm' | 'restaurant' | 'store' | 'distributor' | 'farmers_market' | 'farmstand' | 'pickup_spot';
 
 /** Whether other sellers can pick a location, e.g. as their own pickup spot. */
-export type OtherSellersCanUse = 'nobody' | 'anyone' | 'on-request';
+export type OtherSellersCanUse = 'nobody' | 'anyone' | 'on_request';
 
 /** A business: one Vendure Seller record. */
 export type DemoBusiness = {
