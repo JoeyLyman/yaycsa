@@ -11,6 +11,7 @@ import { DashboardPlugin } from '@vendure/dashboard/plugin';
 import { GraphiqlPlugin } from '@vendure/graphiql-plugin';
 import 'dotenv/config';
 import path from 'path';
+import { LocationPlugin } from './plugins/location-plugin/location.plugin';
 import { MarketplacePlugin } from './plugins/marketplace-plugin/marketplace.plugin';
 import { OfferPlugin } from './plugins/offer-plugin/offer.plugin';
 
@@ -98,5 +99,7 @@ export const config: VendureConfig = {
         // Seller.slug which OfferPlugin's entities/queries may reference.
         MarketplacePlugin.init(),
         OfferPlugin,
+        // After MarketplacePlugin: extends ShopSeller and reads Seller.businessKinds.
+        LocationPlugin,
     ],
 };
