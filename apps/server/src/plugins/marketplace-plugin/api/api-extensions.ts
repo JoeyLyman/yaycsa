@@ -1,10 +1,20 @@
 import gql from 'graphql-tag';
 
 export const shopApiExtensions = gql`
+    "What kind of business a seller is. A business can be several."
+    enum BusinessKind {
+        farm
+        store
+        restaurant
+        distributor
+    }
+
     type ShopSeller {
         id: ID!
         name: String!
         slug: String
+        "Empty until the business says what it is."
+        businessKinds: [BusinessKind!]!
     }
 
     input BecomeSellerInput {

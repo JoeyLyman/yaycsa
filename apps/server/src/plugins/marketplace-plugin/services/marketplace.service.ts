@@ -33,10 +33,26 @@ const RESERVED_SLUGS = [
 /** Slug format: lowercase alphanumeric + hyphens, 3–60 chars, no leading/trailing/double hyphens. */
 const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/;
 
+/** What kind of business a seller is (Seller.customFields.businessKinds); several allowed. */
+export const BUSINESS_KINDS = ['farm', 'store', 'restaurant', 'distributor'] as const;
+export type BusinessKind = (typeof BUSINESS_KINDS)[number];
+
 export interface ShopSeller {
     id: ID;
     name: string;
     slug: string | null;
+    /** Empty until the business says what it is. */
+    businessKinds: BusinessKind[];
+}
+
+/** A Seller as the Shop API shows it. */
+export function toShopSeller(seller: Seller): ShopSeller {
+    return {
+        id: seller.id,
+        name: seller.name,
+        slug: seller.customFields.slug ?? null,
+        businessKinds: (seller.customFields.businessKinds ?? []) as BusinessKind[],
+    };
 }
 
 type BecomeSellerResult =
@@ -78,7 +94,7 @@ export class MarketplaceService {
                     deletedAt: IsNull(),
                 },
             });
-        return sellers.map(s => this.toShopSeller(s));
+        return sellers.map(toShopSeller);
     }
 
     /**
@@ -93,7 +109,7 @@ export class MarketplaceService {
                     deletedAt: IsNull(),
                 },
             });
-        return seller ? this.toShopSeller(seller) : null;
+        return seller ? toShopSeller(seller) : null;
     }
 
     /**
@@ -212,7 +228,7 @@ export class MarketplaceService {
 
                 return {
                     __typename: 'BecomeSellerSuccess' as const,
-                    seller: this.toShopSeller(seller),
+                    seller: toShopSeller(seller),
                 };
             });
         } catch (err: any) {
@@ -295,14 +311,6 @@ export class MarketplaceService {
             .andWhere('seller.deletedAt IS NULL')
             .getMany();
 
-        return sellers.map(s => this.toShopSeller(s));
-    }
-
-    private toShopSeller(seller: Seller): ShopSeller {
-        return {
-            id: seller.id,
-            name: seller.name,
-            slug: (seller.customFields as any).slug ?? null,
-        };
+        return sellers.map(toShopSeller);
     }
 }

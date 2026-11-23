@@ -28,6 +28,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomSellerFields {
         timezone: string | null;
         slug: string | null; // Registered in MarketplacePlugin
+        businessKinds: string[] | null; // Registered in MarketplacePlugin
     }
     interface CustomCustomerGroupFields {
         sellerId: string | null;
