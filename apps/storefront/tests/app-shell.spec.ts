@@ -69,6 +69,11 @@ function mapCredit(page: Page) {
 	return page.locator('.maplibregl-ctrl-attrib');
 }
 
+/** The map provider's logo (MapTiler's free plan requires it on the map). */
+function mapLogo(page: Page) {
+	return page.locator('[data-slot="map-view-logo"]');
+}
+
 /** An element's box in whole px, for exact comparisons. */
 async function roundedBox(locator: Locator) {
 	const box = await locator.boundingBox();
@@ -200,6 +205,24 @@ test.describe('app shell, wide', () => {
 		expect(await roundedBox(mapView(page))).toEqual(fullScreen);
 	});
 
+	test("MapTiler's map always comes with MapTiler's logo, in view beside the open panel", async ({
+		page
+	}) => {
+		await open(page, '/');
+		// Which map shows depends on the storefront's .env: MapTiler's with a key
+		// (PUBLIC_MAPTILER_KEY), free USGS imagery without one. Its credit says which.
+		await expect(mapCredit(page)).toContainText(/MapTiler|USGS/);
+		const isMapTiler = (await mapCredit(page).textContent())?.includes('MapTiler');
+		if (!isMapTiler) {
+			await expect(mapLogo(page)).toHaveCount(0);
+			return;
+		}
+		await expect(mapLogo(page)).toBeVisible();
+		const logo = (await mapLogo(page).boundingBox())!;
+		const openPanel = (await panel(page).boundingBox())!;
+		expect(logo.x).toBeGreaterThanOrEqual(openPanel.x + openPanel.width);
+	});
+
 	test('both sidebars are a little see-through, with the map blurred behind them', async ({
 		page
 	}) => {
@@ -261,6 +284,15 @@ test.describe('app shell, wide', () => {
 		await expect(page.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
 		await page.getByRole('checkbox', { name: 'Farms' }).click();
 		await expect(page).toHaveURL(/\/\?q=leeks$/);
+	});
+
+	test('a new search keeps the filters', async ({ page }) => {
+		await open(page, '/?show=farms');
+		const searchBox = panel(page).getByRole('searchbox', { name: 'Search' });
+		await searchBox.fill('Kale');
+		await searchBox.press('Enter');
+		await expect(page).toHaveURL(/\/\?show=farms&q=Kale$/);
+		await expect(page.getByRole('checkbox', { name: 'Stores' })).not.toBeChecked();
 	});
 
 	test("the first tab sits 1px below the center of the panel's search bar", async ({ page }) => {
@@ -493,6 +525,18 @@ test.describe('app shell, narrow', () => {
 		expect(box.y + box.height).toBeLessThanOrEqual(await sheetTop(page));
 	});
 
+	test("MapTiler's logo sits beside the open credit, not under it", async ({ page }) => {
+		await open(page, '/');
+		// Only MapTiler's map (with a key in .env) has a logo; see the wide test.
+		await expect(mapCredit(page)).toContainText(/MapTiler|USGS/);
+		if (!(await mapCredit(page).textContent())?.includes('MapTiler')) return;
+		await expect(mapLogo(page)).toBeVisible();
+		const logo = (await mapLogo(page).boundingBox())!;
+		const credit = (await mapCredit(page).boundingBox())!;
+		expect(logo.x + logo.width).toBeLessThan(credit.x);
+		expect(logo.y + logo.height).toBeLessThanOrEqual(await sheetTop(page));
+	});
+
 	test('tapping the current tab, or the handle, switches the sheet between its heights', async ({
 		page
 	}) => {
@@ -500,12 +544,13 @@ test.describe('app shell, narrow', () => {
 		const handle = sheetHandle(page);
 		const search = page.getByRole('button', { name: 'Search', exact: true });
 
-		// Up: the sheet stops just below the search bar.
+		// Up: the sheet stops below the search bar, with the same 16px gap as above the bar.
 		await navLink(page, 'Explore').click();
 		await expect(handle).toHaveAttribute('aria-expanded', 'true');
-		const searchBottom = (await search.boundingBox())!.y + (await search.boundingBox())!.height;
-		await expect.poll(() => sheetTop(page)).toBeLessThan(searchBottom + 16);
-		expect(await sheetTop(page)).toBeGreaterThanOrEqual(searchBottom);
+		const searchBox = (await search.boundingBox())!;
+		const searchBottom = searchBox.y + searchBox.height;
+		expect(searchBox.y).toBe(16);
+		await expect.poll(async () => Math.round((await sheetTop(page)) - searchBottom)).toBe(16);
 		await expect(page.getByText('The Explore list goes here.')).toBeVisible();
 
 		await navLink(page, 'Explore').click();
@@ -615,6 +660,43 @@ test.describe('app shell, narrow', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(dialog).toBeHidden();
+	});
+
+	test('the search screen has the filters right under the search bar, and closing it keeps them', async ({
+		page
+	}) => {
+		await open(page, '/');
+		const dialog = page.getByRole('dialog', { name: 'Search' });
+		await page.getByRole('button', { name: 'Search', exact: true }).click();
+		await expect(dialog).toBeVisible();
+
+		const filters = dialog.getByRole('group', { name: 'Show' });
+		for (const name of ['Farms', 'Stores', 'Restaurants', 'Distributors']) {
+			await expect(filters.getByRole('checkbox', { name })).toBeChecked();
+		}
+		// Right under the search bar, 16px below it.
+		const searchBox = (await dialog.getByRole('searchbox', { name: 'Search' }).boundingBox())!;
+		const filtersTop = (await filters.boundingBox())!.y;
+		expect(filtersTop).toBeGreaterThan(searchBox.y + searchBox.height);
+		expect(filtersTop).toBeLessThanOrEqual(searchBox.y + searchBox.height + 24);
+
+		// Ticking one changes the address and leaves the screen open.
+		await filters.getByText('Farms', { exact: true }).click();
+		await expect(page).toHaveURL(/\/\?show=stores,restaurants,distributors$/);
+		await expect(dialog).toBeVisible();
+		await expect(filters.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
+
+		// ‹ closes it, and the filter stays.
+		await dialog.getByRole('button', { name: 'Back' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/\/\?show=stores,restaurants,distributors$/);
+
+		// Opening it again shows the same choice; searching keeps it.
+		await page.getByRole('button', { name: 'Search', exact: true }).click();
+		await expect(filters.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
+		await dialog.getByRole('searchbox', { name: 'Search' }).fill('Leeks');
+		await dialog.getByRole('button', { name: 'Submit search' }).click();
+		await expect(page).toHaveURL(/\/\?show=stores,restaurants,distributors&q=Leeks$/);
 	});
 
 	test('the search screen fades in, with a plain gray box right where the map bar was', async ({

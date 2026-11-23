@@ -1,7 +1,8 @@
 export { default as MapView } from './map-view.svelte';
 export {
-	hybridStyles,
+	mapTilerHybridStyles,
 	openFreeMapStyles,
+	usgsHybridStyles,
 	type MapViewStyle,
 	type MapViewStyles
 } from './map-view-styles.ts';

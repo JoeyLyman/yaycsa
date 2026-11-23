@@ -7,6 +7,12 @@ import type { SourceSpecification, StyleSpecification } from 'maplibre-gl';
 export type MapViewStyle = {
 	url: string;
 	transform?: (style: StyleSpecification) => StyleSpecification;
+	/**
+	 * A logo the map's provider requires on the map (MapTiler's free plan), shown in the
+	 * bottom-left corner and linking to the provider. Separate from the © credit, which
+	 * MapLibre shows for every look.
+	 */
+	logo?: { href: string; imageUrl: string; label: string };
 };
 
 /** A map look for each color mode. Use the same look for both when it has no dark version. */
@@ -82,8 +88,28 @@ function toHybrid(style: StyleSpecification): StyleSpecification {
 }
 
 /**
- * Satellite with roads and place names ("hybrid"). The same in light and dark mode: aerial
- * imagery has no dark version.
+ * Satellite with roads and place names ("hybrid"), free: USGS imagery under OpenFreeMap's
+ * roads and names. The same in light and dark mode: aerial imagery has no dark version. The
+ * fallback when there's no MapTiler key (mapTilerHybridStyles looks better).
  */
-const hybrid: MapViewStyle = { url: openFreeMapLiberty, transform: toHybrid };
-export const hybridStyles: MapViewStyles = { light: hybrid, dark: hybrid };
+const usgsHybrid: MapViewStyle = { url: openFreeMapLiberty, transform: toHybrid };
+export const usgsHybridStyles: MapViewStyles = { light: usgsHybrid, dark: usgsHybrid };
+
+/**
+ * MapTiler's "hybrid": sharp satellite imagery (to about zoom 20) with roads and names drawn
+ * for imagery. Same in light and dark mode. Needs a MapTiler key; the free plan is for
+ * building only (non-commercial) and must show MapTiler's logo, so it comes with it. A paid
+ * plan, or another source, before YAYCSA makes money
+ * (apps/docs/library/yaycsa/features/maps.md, "Tiles").
+ */
+export function mapTilerHybridStyles(key: string): MapViewStyles {
+	const hybrid: MapViewStyle = {
+		url: `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(key)}`,
+		logo: {
+			href: 'https://www.maptiler.com',
+			imageUrl: 'https://api.maptiler.com/resources/logo.svg',
+			label: 'MapTiler'
+		}
+	};
+	return { light: hybrid, dark: hybrid };
+}

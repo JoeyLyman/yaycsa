@@ -119,9 +119,10 @@
 	Sizes, as CSS variables:
 	- panel-width: the wide panel's width (the first version's 26rem, made a bit wider).
 	- top-bar-height: room at the top of a narrow screen for the page's top bar (16px top
-	  padding, or 8px below the notch, whichever is lower, + 40px bar + 8px gap), or just the
-	  padding if there's no top bar. The expanded sheet starts below it. FullScreenOverlay
-	  puts its top bar at the same spot, so a search bar seems to stay put when it opens.
+	  padding, or 8px below the notch, whichever is lower, + 40px bar + 16px gap), or just
+	  the padding if there's no top bar. The expanded sheet starts below it, so the gap under
+	  the bar matches the 16px margin above it (Joe, 2026-11-22). FullScreenOverlay puts its
+	  top bar at the same spot, so a search bar seems to stay put when it opens.
 	- sheet-height: the expanded sheet's height.
 	- sheet-peek: how much of the peeking sheet shows: the floating nav's space (from
 	  AppShell), an 8px gap, and the 56px handle row.
@@ -131,7 +132,7 @@
 	class="flex min-h-svh"
 	style:--panel-width="28rem"
 	style:--top-bar-height={topBar
-		? 'calc(max(1rem, calc(env(safe-area-inset-top) + 0.5rem)) + 3rem)'
+		? 'calc(max(1rem, calc(env(safe-area-inset-top) + 0.5rem)) + 3.5rem)'
 		: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))'}
 	style:--sheet-height="calc(100svh - var(--top-bar-height))"
 	style:--sheet-peek="calc(var(--bottom-nav-space, 0px) + 4rem)"

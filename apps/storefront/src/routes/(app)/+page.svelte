@@ -16,8 +16,9 @@
 	it; on a narrow one it's behind the search bar, sheet and nav. The page's heading is for
 	screen readers only, so nothing covers the map.
 
-	Filters (Farms, Stores, Restaurants, Distributors) sit under Explore in the sidebar nav
-	(ExploreFilters) and live in the address (?show=…), like the search.
+	Filters (Farms, Stores, Restaurants, Distributors): wide, under Explore in the sidebar
+	nav; narrow, on the search screen right under the search bar. Both are ExploreFilters,
+	and the choice lives in the address (?show=…), like the search.
 
 	Placeholder until it's sketched: the summary line, the list and the search screen's
 	body only show where things will go, and the map has no pins yet. Searching only puts
@@ -26,10 +27,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { PUBLIC_MAPTILER_KEY } from '$app/env/public';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
-	import { hybridStyles, MapView } from '#lib/components/bits/map-view/index.ts';
+	import {
+		MapView,
+		mapTilerHybridStyles,
+		usgsHybridStyles
+	} from '#lib/components/bits/map-view/index.ts';
 	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
+	import { ExploreFilters, readableQuery } from '#lib/components/bundles/explore-filters/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
 	import { SidePanel } from '#lib/components/layouts/side-panel/index.ts';
@@ -47,6 +54,15 @@
 	const mapStartZoom = 9;
 
 	/**
+	 * The map's look: satellite with roads and place names (Joe, 2026-11-22). MapTiler's
+	 * (Davy Jones Logger's look, free while building) when the storefront has a key in .env
+	 * (PUBLIC_MAPTILER_KEY); otherwise free USGS imagery, so the map works without one.
+	 */
+	const mapStyles = PUBLIC_MAPTILER_KEY
+		? mapTilerHybridStyles(PUBLIC_MAPTILER_KEY)
+		: usgsHybridStyles;
+
+	/**
 	 * True below the md breakpoint, where search has its own full-screen screen. Wide
 	 * screens search right in the panel, so the screen never shows there.
 	 */
@@ -60,24 +76,64 @@
 	 */
 	const searchOpen = $derived(page.state.searchOpen === true && isMobile.current);
 
+	/** The address's query as it is now (without the "?"), e.g. "q=leeks&show=farms". */
+	function currentQuery() {
+		return readableQuery(new URLSearchParams(page.url.search));
+	}
+
+	/**
+	 * The address's query with the search set to `text` ('' drops it), keeping everything
+	 * else, e.g. the filters (?show=…).
+	 */
+	function queryWithSearch(text: string) {
+		// A throwaway copy, only used to build the new query string: nothing reads it
+		// reactively, so Svelte's reactive SvelteURLSearchParams isn't needed.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const params = new URLSearchParams(page.url.search);
+		if (text) params.set('q', text);
+		else params.delete('q');
+		return readableQuery(params);
+	}
+
+	/**
+	 * The address's query when the phone's search screen opened. A plain variable, not
+	 * state: only read when the screen closes, to see whether the filters changed on it.
+	 * Undefined until the screen has been opened from this page.
+	 */
+	let queryWhenSearchOpened: string | undefined;
+
 	function openSearch() {
-		goto(query ? resolve(`?q=${encodeURIComponent(query)}`) : resolve(''), {
+		const query = currentQuery();
+		queryWhenSearchOpened = query;
+		goto(query ? resolve(`?${query}`) : resolve(''), {
 			shallow: true,
 			state: { searchOpen: true }
 		});
 	}
 
+	/**
+	 * Close the phone's search screen (its ‹ back arrow, or Escape). Normally that's one step
+	 * back in the history, to the map from before it. But if the filters changed while it
+	 * was open, going back would undo them, so the screen's step is replaced by the address
+	 * with the new filters instead. (The phone's own back button still goes one step back.)
+	 */
 	function closeSearch() {
-		history.back();
+		const query = currentQuery();
+		if (queryWhenSearchOpened === undefined || query === queryWhenSearchOpened) {
+			history.back();
+			return;
+		}
+		goto(query ? resolve(`?${query}`) : resolve(''), { replace: true });
 	}
 
-	/** Run a search: put it in the address ('' clears it). */
+	/** Run a search: put it in the address ('' clears it), keeping the filters. */
 	function search(text: string) {
 		// From the phone's search screen, the results take its place in the history (so back
 		// returns to the map from before it), and focus resets so the keyboard goes away. On
 		// a wide screen it's a new history step and the search box keeps the focus.
 		const fromSearchScreen = searchOpen;
-		goto(text ? resolve(`?q=${encodeURIComponent(text)}`) : resolve(''), {
+		const query = queryWithSearch(text);
+		goto(query ? resolve(`?${query}`) : resolve(''), {
 			replace: fromSearchScreen,
 			reset: fromSearchScreen
 		});
@@ -117,8 +173,7 @@
 	{/snippet}
 
 	{#snippet background()}
-		<!-- Satellite with roads and place names (Joe, 2026-11-22). -->
-		<MapView center={mapStartCenter} zoom={mapStartZoom} styles={hybridStyles} class="size-full" />
+		<MapView center={mapStartCenter} zoom={mapStartZoom} styles={mapStyles} class="size-full" />
 	{/snippet}
 
 	<h1 class="sr-only">Explore</h1>
@@ -129,5 +184,9 @@
 		<!-- Reddit-style plain gray box, ‹ inside it. ✕ here only empties the box, to type anew. -->
 		<SearchField look="filled" value={query} onsearch={search} onback={closeSearch} />
 	{/snippet}
-	<p class="text-muted-foreground">Search suggestions and recent searches go here.</p>
+	<!-- The filters, right under the search bar (Joe, 2026-11-22); wide screens have them in the sidebar. -->
+	<div class="flex flex-col gap-4">
+		<ExploreFilters placement="search" />
+		<p class="text-muted-foreground">Search suggestions and recent searches go here.</p>
+	</div>
 </FullScreenOverlay>

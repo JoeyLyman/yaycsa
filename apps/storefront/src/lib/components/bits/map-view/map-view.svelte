@@ -12,7 +12,7 @@
 	- starts with `center` in the middle of the part you can see (read once, so a panel
 	  opening or closing later doesn't move the map), and
 	- keeps its own controls clear of the top and bottom (like the © credit, which must stay
-	  visible).
+	  visible), and the provider's logo, when the look requires one, clear of all four.
 
 	Coordinates use GeoJSON order everywhere: [longitude, latitude].
 -->
@@ -149,7 +149,10 @@
 	});
 </script>
 
-<div data-slot="map-view" class={['map-view relative bg-muted', className]}>
+<div
+	data-slot="map-view"
+	class={['map-view relative bg-muted', map && style.logo && 'has-logo', className]}
+>
 	<div
 		bind:this={visibleArea}
 		aria-hidden="true"
@@ -157,6 +160,21 @@
 	></div>
 	<!-- size-full, not absolute: MapLibre's CSS makes this element position: relative. -->
 	<div class="size-full" {@attach startMap}></div>
+	{#if map && style.logo}
+		<!-- Required by the map's provider (MapTiler's free plan): keep it visible. -->
+		<!-- An outside website, not a page of this app, so resolve() doesn't apply. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a
+			data-slot="map-view-logo"
+			href={style.logo.href}
+			target="_blank"
+			rel="noopener"
+			class="map-view-logo absolute z-2"
+		>
+			<img src={style.logo.imageUrl} alt={style.logo.label} class="h-6 w-auto" />
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
 	{#if failed}
 		<p class="absolute inset-x-4 top-1/2 text-center text-sm text-muted-foreground">
 			The map couldn't load in this browser.
@@ -173,6 +191,19 @@
 	.map-view :global(.maplibregl-ctrl-bottom-left),
 	.map-view :global(.maplibregl-ctrl-bottom-right) {
 		bottom: var(--background-inset-bottom, 0px);
+	}
+	/* The provider's logo: bottom-left of the part you can see, clear of sidebars and sheets. */
+	.map-view-logo {
+		left: calc(var(--background-inset-left, 0px) + 0.625rem);
+		bottom: calc(var(--background-inset-bottom, 0px) + 0.625rem);
+	}
+	/*
+		With a logo, the © credit (bottom-right) wraps before reaching it instead of covering it.
+		MapLibre shows the credit open on narrow screens at first, as wide as the screen.
+		7rem: the logo's width plus the space around it and the credit.
+	*/
+	.map-view.has-logo :global(.maplibregl-ctrl-bottom-right) {
+		max-width: calc(100% - var(--background-inset-left, 0px) - 7rem);
 	}
 	/* The data credit is required wording: keep it as written, not in the app's lowercase. */
 	.map-view :global(.maplibregl-ctrl-attrib) {

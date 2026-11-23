@@ -35,17 +35,25 @@ export function shownKinds(url: Pick<URL, 'search'>): ExploreKind[] {
 /**
  * The address's query (without the "?", or '' when there's none) after showing just
  * `kinds`. Keeps the other parameters, e.g. the search. Showing every kind drops `show`.
- * The kinds are joined with plain commas (not %2C), so the address stays readable.
  */
 export function queryWithShownKinds(
 	url: Pick<URL, 'search'>,
 	kinds: readonly ExploreKind[]
 ): string {
-	const others = new URLSearchParams(url.search);
-	others.delete(showParam);
-	const parts = others.size > 0 ? [others.toString()] : [];
+	const params = new URLSearchParams(url.search);
 	if (kinds.length < allKinds.length) {
-		parts.push(`${showParam}=${allKinds.filter((kind) => kinds.includes(kind)).join(',')}`);
+		params.set(showParam, allKinds.filter((kind) => kinds.includes(kind)).join(','));
+	} else {
+		params.delete(showParam);
 	}
-	return parts.join('&');
+	return readableQuery(params);
+}
+
+/**
+ * A query string (without the "?", or '' when empty) with commas left as plain commas, not
+ * %2C, so `show=farms,stores` stays readable in the address. A comma is allowed as-is in a
+ * query, and reading it back gives the same value either way.
+ */
+export function readableQuery(params: URLSearchParams): string {
+	return params.toString().replaceAll('%2C', ',');
 }
