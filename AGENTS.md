@@ -148,6 +148,7 @@ Rule of thumb:
   - **Narrow-screen gestures must also work with a mouse** (a narrowed desktop window has no touch): e.g. a draggable sheet is also click-to-expand.
   - **Check every layout at both widths** (e.g. 390px and 1280px) in smoke tests and Playwright, including resizing across the breakpoint.
 - **Table-based UI everywhere.** Wholesale is NOT image-grid e-commerce. Buyers buy from tables, sellers manage from tables. Inline editing, bulk edits, no navigating to detail pages for common ops. Think spreadsheet, not Shopify. Tables must be responsive (horizontal scroll or stacked cards on mobile).
+  - **Exception: Explore's search results are a list**, one business per row at every screen size, like Apple Maps (Joe, 2026-11-22). Not a table, not a grid. Ordering and seller tools stay tables. See `apps/docs/library/yaycsa/design/explore.md`.
 - **No unnecessary UI chrome.** Minimize clicks. Common operations should be inline, not behind modals or detail pages.
 
 ## Vendure Tooling
