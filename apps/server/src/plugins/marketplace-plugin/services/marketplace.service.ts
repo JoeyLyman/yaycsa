@@ -21,6 +21,7 @@ import { IsNull, Not } from 'typeorm';
 
 import { Offer } from '../../offer-plugin/entities/offer.entity';
 import { MarketplacePlugin } from '../marketplace.plugin';
+import { ShopSeller, toShopSeller } from '../shop-seller';
 
 /** Slugs that collide with current or likely future top-level routes. Add any new top-level routes here. */
 const RESERVED_SLUGS = [
@@ -32,28 +33,6 @@ const RESERVED_SLUGS = [
 
 /** Slug format: lowercase alphanumeric + hyphens, 3–60 chars, no leading/trailing/double hyphens. */
 const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/;
-
-/** What kind of business a seller is (Seller.customFields.businessKinds); several allowed. */
-export const BUSINESS_KINDS = ['farm', 'store', 'restaurant', 'distributor'] as const;
-export type BusinessKind = (typeof BUSINESS_KINDS)[number];
-
-export interface ShopSeller {
-    id: ID;
-    name: string;
-    slug: string | null;
-    /** Empty until the business says what it is. */
-    businessKinds: BusinessKind[];
-}
-
-/** A Seller as the Shop API shows it. */
-export function toShopSeller(seller: Seller): ShopSeller {
-    return {
-        id: seller.id,
-        name: seller.name,
-        slug: seller.customFields.slug ?? null,
-        businessKinds: (seller.customFields.businessKinds ?? []) as BusinessKind[],
-    };
-}
 
 type BecomeSellerResult =
     | { __typename: 'BecomeSellerSuccess'; seller: ShopSeller }

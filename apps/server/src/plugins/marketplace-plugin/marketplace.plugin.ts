@@ -4,7 +4,8 @@ import { adminApiExtensions } from './api/admin-api-extensions';
 import { shopApiExtensions } from './api/api-extensions';
 import { MarketplaceAdminResolver } from './api/marketplace-admin.resolver';
 import { MarketplaceShopResolver } from './api/marketplace-shop.resolver';
-import { BUSINESS_KINDS, MarketplaceService } from './services/marketplace.service';
+import { MarketplaceService } from './services/marketplace.service';
+import { BUSINESS_KINDS } from './shop-seller';
 
 export interface MarketplacePluginOptions {
     /** Whether any authenticated customer can self-service become a seller. Default: true. */
