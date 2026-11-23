@@ -2,20 +2,18 @@ import { Args, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext } from '@vendure/core';
 
 import type { ShopSeller } from '../../marketplace-plugin/shop-seller';
-import { GeoPointInput, LocationService, NearbySort } from '../services/location.service';
+import { GeoPointInput, LocationService, NearbySellersFilter } from '../services/location.service';
 
-/** Shop API (public): sellers near a point. */
+/** Shop API (public): businesses near a point. */
 @Resolver()
 export class LocationShopResolver {
     constructor(private locationService: LocationService) {}
 
     @Query()
     @Allow(Permission.Public)
-    nearbySellers(
-        @Ctx() ctx: RequestContext,
-        @Args() args: { near: GeoPointInput; sort: NearbySort; withinMeters?: number; take?: number },
-    ) {
-        return this.locationService.findNearbySellers(ctx, args.near, args.sort, args.withinMeters, args.take);
+    nearbySellers(@Ctx() ctx: RequestContext, @Args() args: { near: GeoPointInput } & NearbySellersFilter) {
+        const { near, ...filter } = args;
+        return this.locationService.findNearbySellers(ctx, near, filter);
     }
 }
 

@@ -53,7 +53,6 @@ const commonTypes = gql`
         isMainLocationOfBusiness: Boolean!
         isShownOnPublicMap: Boolean!
         otherSellersCanUse: OtherSellersCanUse!
-        deletedAt: DateTime
     }
 `;
 
@@ -101,7 +100,7 @@ export const adminApiExtensions = gql`
 
     extend type Query {
         "The locations a seller created, newest first."
-        locations(createdBySellerId: ID!, includeDeleted: Boolean): [Location!]!
+        locations(createdBySellerId: ID!): [Location!]!
     }
 
     extend type Mutation {
@@ -109,7 +108,7 @@ export const adminApiExtensions = gql`
         createLocation(input: CreateLocationInput!, actingSellerId: ID!): Location!
         "Only the location's creator (actingSellerId) can change it."
         updateLocation(input: UpdateLocationInput!, actingSellerId: ID!): Location!
-        "Soft delete. Only the location's creator (actingSellerId) can delete it."
+        "Deletes it for good. Only the location's creator (actingSellerId) can delete it."
         deleteLocation(id: ID!, actingSellerId: ID!): DeletionResponse!
     }
 `;
@@ -117,17 +116,17 @@ export const adminApiExtensions = gql`
 export const shopApiExtensions = gql`
     ${commonTypes}
 
-    """
-    CLOSEST_FARM: farms (businessKinds has farm) by distance to their main location.
-    The two pickup sorts come once pickup options point at locations.
-    """
-    enum NearbySort {
-        CLOSEST_FARM
+    "A rectangle on the map, edges in degrees, e.g. the visible part of the map."
+    input GeoBoundsInput {
+        west: Float!
+        south: Float!
+        east: Float!
+        north: Float!
     }
 
     type NearbySeller {
         seller: ShopSeller!
-        "The location the distance is measured to."
+        "The location the distance is measured to: the business's main location."
         location: Location!
         distanceMeters: Float!
     }
@@ -138,7 +137,18 @@ export const shopApiExtensions = gql`
     }
 
     extend type Query {
-        "Closest first. take: how many (default 50, at most 200)."
-        nearbySellers(near: GeoPointInput!, sort: NearbySort!, withinMeters: Int, take: Int): [NearbySeller!]!
+        """
+        Businesses by distance from near to their main location (public ones only), closest first.
+        kinds: only businesses that are any of these; all businesses when left out. "Closest
+        farms" is kinds: [farm]. inBounds: only main locations inside this rectangle (Explore's
+        map). withinMeters: only this close. take: how many (default 50, at most 200).
+        """
+        nearbySellers(
+            near: GeoPointInput!
+            kinds: [BusinessKind!]
+            inBounds: GeoBoundsInput
+            withinMeters: Int
+            take: Int
+        ): [NearbySeller!]!
     }
 `;

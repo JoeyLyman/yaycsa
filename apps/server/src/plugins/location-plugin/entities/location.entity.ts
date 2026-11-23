@@ -22,12 +22,14 @@ export type OtherSellersCanUse = 'nobody' | 'anyone' | 'on_request';
  *
  * Links point one way, from the location to sellers: the Seller stores no location ids.
  * Not channel-aware: locations are public, and ownership is in the `…SellerId` fields.
+ * Deleting is permanent: nothing points at locations yet. Once pickup options do, a
+ * location in use can't be deleted (orders keep their own copy of the address).
  */
 @Entity()
-// A business has at most one main location (deleted ones don't count).
+// A business has at most one main location.
 @Index('IDX_location_one_main_per_business', ['businessSellerId'], {
     unique: true,
-    where: `"isMainLocationOfBusiness" = true AND "deletedAt" IS NULL`,
+    where: `"isMainLocationOfBusiness" = true`,
 })
 export class Location extends VendureEntity {
     constructor(input?: DeepPartial<Location>) {
@@ -99,8 +101,4 @@ export class Location extends VendureEntity {
 
     @Column({ type: 'varchar', default: 'nobody' })
     otherSellersCanUse: OtherSellersCanUse;
-
-    /** Soft delete: orders and pickup options may still point at it. */
-    @Column({ type: 'timestamptz', nullable: true })
-    deletedAt: Date | null;
 }

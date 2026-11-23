@@ -14,8 +14,8 @@ export class LocationAdminResolver {
 
     @Query()
     @Allow(Permission.ReadCatalog)
-    locations(@Ctx() ctx: RequestContext, @Args() args: { createdBySellerId: ID; includeDeleted?: boolean }) {
-        return this.locationService.findCreatedBy(ctx, args.createdBySellerId, args.includeDeleted ?? false);
+    locations(@Ctx() ctx: RequestContext, @Args() args: { createdBySellerId: ID }) {
+        return this.locationService.findCreatedBy(ctx, args.createdBySellerId);
     }
 
     @Mutation()
@@ -36,6 +36,6 @@ export class LocationAdminResolver {
     @Transaction()
     @Allow(Permission.DeleteCatalog)
     deleteLocation(@Ctx() ctx: RequestContext, @Args() args: { id: ID; actingSellerId: ID }) {
-        return this.locationService.softDelete(ctx, args.id, args.actingSellerId);
+        return this.locationService.delete(ctx, args.id, args.actingSellerId);
     }
 }

@@ -9,7 +9,7 @@ import {
 } from '@vendure/core';
 import { IsNull, Point } from 'typeorm';
 
-import { toShopSeller, type ShopSeller } from '../../marketplace-plugin/shop-seller';
+import { BusinessKind, toShopSeller, type ShopSeller } from '../../marketplace-plugin/shop-seller';
 import { Location, LocationKind, OtherSellersCanUse } from '../entities/location.entity';
 
 /** A GeoJSON Point as the API takes it: { type: "Point", coordinates: [longitude, latitude] }. */
@@ -46,8 +46,25 @@ export interface UpdateLocationInput extends LocationFields {
     id: ID;
 }
 
-/** How nearbySellers orders and picks sellers. Only "closest farms" until pickups point at locations. */
-export type NearbySort = 'CLOSEST_FARM';
+/** A rectangle on the map, edges in degrees (GraphQL GeoBoundsInput). */
+export interface GeoBoundsInput {
+    west: number;
+    south: number;
+    east: number;
+    north: number;
+}
+
+/** Which sellers nearbySellers returns (all optional). */
+export interface NearbySellersFilter {
+    /** Only businesses that are any of these; all businesses when left out. */
+    kinds?: BusinessKind[] | null;
+    /** Only main locations inside this rectangle. */
+    inBounds?: GeoBoundsInput | null;
+    /** Only main locations this close. */
+    withinMeters?: number | null;
+    /** How many, closest first. */
+    take?: number | null;
+}
 
 export interface NearbySeller {
     seller: ShopSeller;
@@ -75,9 +92,9 @@ export class LocationService {
     constructor(private connection: TransactionalConnection) {}
 
     /** The locations a seller created, newest first (their own list, including private ones). */
-    findCreatedBy(ctx: RequestContext, createdBySellerId: ID, includeDeleted = false): Promise<Location[]> {
+    findCreatedBy(ctx: RequestContext, createdBySellerId: ID): Promise<Location[]> {
         return this.connection.getRepository(ctx, Location).find({
-            where: { createdBySellerId, ...(includeDeleted ? {} : { deletedAt: IsNull() }) },
+            where: { createdBySellerId },
             relations: ['createdBySeller', 'businessSeller'],
             order: { createdAt: 'DESC' },
         });
@@ -86,7 +103,7 @@ export class LocationService {
     /** A business's locations shown on the public map: main location first, then by name. */
     findPublicForBusiness(ctx: RequestContext, businessSellerId: ID): Promise<Location[]> {
         return this.connection.getRepository(ctx, Location).find({
-            where: { businessSellerId, isShownOnPublicMap: true, deletedAt: IsNull() },
+            where: { businessSellerId, isShownOnPublicMap: true },
             relations: ['createdBySeller', 'businessSeller'],
             order: { isMainLocationOfBusiness: 'DESC', locationName: 'ASC' },
         });
@@ -107,7 +124,6 @@ export class LocationService {
             isMainLocationOfBusiness: false,
             isShownOnPublicMap: true,
             otherSellersCanUse: 'nobody',
-            deletedAt: null,
         });
         await this.applyFields(ctx, location, input, actingSellerId);
         const saved = await this.connection.getRepository(ctx, Location).save(location);
@@ -121,34 +137,29 @@ export class LocationService {
         return this.findOneOrThrow(ctx, location.id);
     }
 
-    /** Soft delete: orders and pickup options may still point at it. */
-    async softDelete(
+    /** Delete for good. Nothing points at locations yet (pickup options will: build step 5). */
+    async delete(
         ctx: RequestContext,
         id: ID,
         actingSellerId: ID,
     ): Promise<{ result: 'DELETED' | 'NOT_DELETED'; message?: string }> {
         const location = await this.findEditable(ctx, id, actingSellerId);
-        location.deletedAt = new Date();
-        await this.connection.getRepository(ctx, Location).save(location);
+        await this.connection.getRepository(ctx, Location).remove(location);
         return { result: 'DELETED' };
     }
 
     /**
-     * Sellers near a point, closest first, with the location the distance is measured to.
-     * CLOSEST_FARM: sellers whose businessKinds include farm, measured to their main
-     * location (public, not deleted).
+     * Businesses near a point, closest first, each with the location the distance is measured
+     * to: its main location (public ones only). "Closest farms" is kinds: ['farm'].
      */
     async findNearbySellers(
         ctx: RequestContext,
         near: GeoPointInput,
-        sort: NearbySort,
-        withinMeters?: number | null,
-        take?: number | null,
+        filter: NearbySellersFilter = {},
     ): Promise<NearbySeller[]> {
-        if (sort !== 'CLOSEST_FARM') {
-            throw new UserInputError(`Unknown sort '${sort as string}'`);
-        }
         const [longitude, latitude] = this.toPoint(near, 'near').coordinates;
+        const { kinds, inBounds, withinMeters, take } = filter;
+        if (kinds?.length === 0) return [];
         if (withinMeters != null && withinMeters <= 0) {
             throw new UserInputError('withinMeters must be more than 0');
         }
@@ -164,15 +175,25 @@ export class LocationService {
             .addSelect(`ST_Distance(location.point, ${nearSql})`, 'distance_meters')
             .where('location.isMainLocationOfBusiness = true')
             .andWhere('location.isShownOnPublicMap = true')
-            .andWhere('location.deletedAt IS NULL')
             .andWhere('businessSeller.deletedAt IS NULL')
-            // businessKinds is stored as a JSON list in a text column.
-            .andWhere('CAST(businessSeller.customFields.businessKinds AS jsonb) @> CAST(:kinds AS jsonb)', {
-                kinds: JSON.stringify(['farm']),
-            })
             .setParameters({ longitude, latitude })
             .orderBy('distance_meters', 'ASC')
             .limit(limit);
+        if (kinds) {
+            // businessKinds is stored as a JSON list in a text column: any of the given kinds.
+            query.andWhere(
+                'jsonb_exists_any(CAST(businessSeller.customFields.businessKinds AS jsonb), CAST(:kinds AS text[]))',
+                { kinds },
+            );
+        }
+        if (inBounds) {
+            const { west, south, east, north } = this.toBounds(inBounds);
+            // Compared as flat longitude/latitude, the same rectangle the map shows.
+            query.andWhere(
+                'ST_Intersects(CAST(location.point AS geometry), ST_MakeEnvelope(:west, :south, :east, :north, 4326))',
+                { west, south, east, north },
+            );
+        }
         if (withinMeters != null) {
             query.andWhere(`ST_DWithin(location.point, ${nearSql}, :withinMeters)`, { withinMeters });
         }
@@ -196,11 +217,9 @@ export class LocationService {
         return location;
     }
 
-    /** A location the acting seller may change: not deleted, and created by them. */
+    /** A location the acting seller may change: one they created. */
     private async findEditable(ctx: RequestContext, id: ID, actingSellerId: ID): Promise<Location> {
-        const location = await this.connection
-            .getRepository(ctx, Location)
-            .findOne({ where: { id, deletedAt: IsNull() } });
+        const location = await this.connection.getRepository(ctx, Location).findOne({ where: { id } });
         if (!location) {
             throw new UserInputError(`Location '${id as string}' not found`);
         }
@@ -277,7 +296,7 @@ export class LocationService {
             );
         }
         const currentMain = await this.connection.getRepository(ctx, Location).findOne({
-            where: { businessSellerId: location.businessSellerId, isMainLocationOfBusiness: true, deletedAt: IsNull() },
+            where: { businessSellerId: location.businessSellerId, isMainLocationOfBusiness: true },
         });
         if (currentMain && (location.id == null || !idsAreEqual(currentMain.id, location.id))) {
             throw new UserInputError(
@@ -293,6 +312,25 @@ export class LocationService {
         if (!seller) {
             throw new UserInputError(`${field}: seller '${id as string}' not found`);
         }
+    }
+
+    /** Check a map rectangle from the API: west of east, south of north, within the globe. */
+    private toBounds(input: GeoBoundsInput): GeoBoundsInput {
+        const { west, south, east, north } = input;
+        const valid =
+            [west, south, east, north].every(Number.isFinite) &&
+            west >= -180 &&
+            east <= 180 &&
+            south >= -90 &&
+            north <= 90 &&
+            west < east &&
+            south < north;
+        if (!valid) {
+            throw new UserInputError(
+                'inBounds must be { west, south, east, north } in degrees, with west < east and south < north',
+            );
+        }
+        return { west, south, east, north };
     }
 
     /** Check a GeoJSON Point from the API and return it as stored (only type and coordinates). */
