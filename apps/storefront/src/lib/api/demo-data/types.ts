@@ -1,0 +1,113 @@
+/**
+ * Shapes for Explore's demo data (design/explore.md, "Demo data").
+ *
+ * They follow the location plugin's spec (plugins/location-plugin.md) field for field, so a
+ * seed script can later load the same records through the Admin API. Records point at each
+ * other by slug (a stand-in for ids, which only exist once the records are in Vendure).
+ *
+ * Facts only, never counts: the card's "14 direct pickup · through 5 restaurants" is
+ * counted from fulfillment options and sales, the way it will be from the real data.
+ */
+
+/** A GeoJSON point. Coordinates are [longitude, latitude], GeoJSON's order. */
+export type GeoPoint = { type: 'Point'; coordinates: [number, number] };
+
+/**
+ * What a business is, on the Seller (`businessKinds`, several allowed). Drives the card's
+ * kinds line and Explore's filters.
+ */
+export type BusinessKind = 'farm' | 'store' | 'restaurant' | 'distributor';
+
+/** What a place is (`Location.locationKind`), not what it is to any one seller. */
+export type LocationKind =
+	'farm' | 'restaurant' | 'store' | 'distributor' | 'farmers-market' | 'farmstand' | 'pickup-spot';
+
+/** Whether other sellers can pick a location, e.g. as their own pickup spot. */
+export type OtherSellersCanUse = 'nobody' | 'anyone' | 'on-request';
+
+/** A business: one Vendure Seller record. */
+export type DemoBusiness = {
+	/** The seller's URL slug: `/@slug`. Also the key other records point at. */
+	slug: string;
+	/** The business's name, as it writes it. */
+	name: string;
+	/** What it is. A farm with a farmstand and a lunch counter is all three. */
+	businessKinds: BusinessKind[];
+	/** Its own website, where its photos come from. */
+	website?: string;
+	/**
+	 * Photo links, best first, taken from the business's own website (Joe, 2026-11-22: local
+	 * demo only). Linked, never copied into the repo.
+	 */
+	photos: string[];
+};
+
+/** A place on the map: one `Location` record. */
+export type DemoLocation = {
+	/** Our key for the place, so fulfillment options can point at it. */
+	key: string;
+	/** The business that created it (`createdBySellerId`); only it can edit the place. */
+	createdBySlug: string;
+	/**
+	 * The business at this place (`businessSellerId`), or null for a place with no business,
+	 * like a farmers market or a CSA pickup at someone's home.
+	 */
+	businessSlug: string | null;
+	/** The place's own name: "The farm", "PSU Farmers Market". */
+	locationName: string;
+	locationKind: LocationKind;
+	addressLine1?: string;
+	city: string;
+	/** Two-letter state, e.g. "OR", so lists can show "Philomath, OR". */
+	region: string;
+	postalCode?: string;
+	point: GeoPoint;
+	/** True for the one pin that stands for the business on Explore, and that distance is measured to. */
+	isMainLocationOfBusiness: boolean;
+	/** False only for places the creator alone should see (e.g. a customer's home). */
+	isShownOnPublicMap: boolean;
+	otherSellersCanUse: OtherSellersCanUse;
+};
+
+/** One way to get a seller's food straight from the seller. */
+export type DemoFulfillmentOption = {
+	/** The seller offering it. */
+	sellerSlug: string;
+	/** Pickup at a place, or delivery to the buyer. */
+	kind: 'pickup' | 'delivery';
+	/** As the seller names it: "Portland delivery", "PSU market pickup". */
+	name: string;
+	/** Where a pickup happens (a DemoLocation key). Deliveries have none. */
+	locationKey?: string;
+};
+
+/**
+ * A business buying from another, the stand-in for orders. "Through 5 restaurants" counts the
+ * distinct restaurant buyers of a seller within the date range; the business panel shows
+ * their pins.
+ */
+export type DemoSale = {
+	sellerSlug: string;
+	buyerSlug: string;
+	/** When the latest order between them was placed (ISO timestamp, UTC). */
+	lastSoldAt: string;
+};
+
+/**
+ * Numbers that will be counted from data the app doesn't have yet. Made up for the demo, and
+ * never stored by the seed script.
+ */
+export type DemoStandIns = {
+	/** Average rating, out of 5. Ratings don't exist yet (features/seller-trust.md). */
+	rating: number;
+	/** How many sales it has made; later counted from orders. */
+	salesCount: number;
+	/** Average share of its sales it pays YAYCSA, in percent (features/pricing-model.md). */
+	averagePercentToYaycsa: number;
+	/**
+	 * What it has available right now, as taxonomy bit codes (server/src/seed-taxonomy.ts),
+	 * e.g. "leeks". Later this comes from its live offers. Searching for a product narrows the
+	 * list to businesses that have it.
+	 */
+	availableBitCodes: string[];
+};

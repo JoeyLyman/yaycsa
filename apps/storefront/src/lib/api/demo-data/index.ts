@@ -1,0 +1,11 @@
+/**
+ * Explore's demo data (design/explore.md, "Demo data"): real businesses around the
+ * Willamette Valley and Portland, in the location plugin's shapes. Explore reads it now;
+ * later the same records feed a seed script that loads them through the Admin API.
+ */
+export { demoBusinesses } from './businesses.ts';
+export { demoFulfillmentOptions } from './fulfillment-options.ts';
+export { demoLocations } from './locations.ts';
+export { demoSales } from './sales.ts';
+export { demoStandIns } from './stand-ins.ts';
+export type * from './types.ts';
