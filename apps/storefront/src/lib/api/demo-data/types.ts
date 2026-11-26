@@ -46,13 +46,11 @@ export type DemoBusiness = {
 export type DemoLocation = {
 	/** Our key for the place, so fulfillment options can point at it. */
 	key: string;
-	/** The business that created it (`createdBySellerId`); only it can edit the place. */
-	createdBySlug: string;
 	/**
-	 * The business at this place (`businessSellerId`), or null for a place with no business,
-	 * like a farmers market or a CSA pickup at someone's home.
+	 * The seller that created it (`createdBySellerId`), its only link to a seller (Joe,
+	 * 2026-11-26: sellers make their own locations). Only it can edit the place.
 	 */
-	businessSlug: string | null;
+	createdBySlug: string;
 	/** The place's own name: "The farm", "PSU Farmers Market". */
 	locationName: string;
 	locationKind: LocationKind;
@@ -62,7 +60,7 @@ export type DemoLocation = {
 	region: string;
 	postalCode?: string;
 	point: GeoPoint;
-	/** True for the one pin that stands for the business on Explore, and that distance is measured to. */
+	/** True for the one pin that stands for its seller on Explore, and that distance is measured to. */
 	isMainLocationOfBusiness: boolean;
 	/** False only for places the creator alone should see (e.g. a customer's home). */
 	isShownOnPublicMap: boolean;

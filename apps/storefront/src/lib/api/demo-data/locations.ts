@@ -25,7 +25,6 @@ function own(
 	return {
 		key: place.key,
 		createdBySlug: businessSlug,
-		businessSlug,
 		locationName: place.name,
 		locationKind: place.kind,
 		addressLine1: place.address,
@@ -39,7 +38,10 @@ function own(
 	};
 }
 
-/** A place with no business of its own (a market, a CSA pickup), added by a seller. */
+/**
+ * A spot a seller added for its pickups (a market, a CSA pickup): never its main location,
+ * and usually open to other sellers too.
+ */
 function shared(
 	createdBySlug: string,
 	place: Place,
@@ -48,7 +50,6 @@ function shared(
 	return {
 		key: place.key,
 		createdBySlug,
-		businessSlug: null,
 		locationName: place.name,
 		locationKind: place.kind,
 		addressLine1: place.address,

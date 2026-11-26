@@ -118,7 +118,6 @@ for (const location of demoLocations) {
 		{
 			actingSellerId: sellerId(location.createdBySlug),
 			input: {
-				businessSellerId: location.businessSlug ? sellerId(location.businessSlug) : null,
 				locationName: location.locationName,
 				locationKind: location.locationKind,
 				addressLine1: location.addressLine1,

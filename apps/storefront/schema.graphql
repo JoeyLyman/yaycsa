@@ -3782,7 +3782,9 @@ type ShopSeller {
   """Empty until the business says what it is."""
   businessKinds: [BusinessKind!]!
 
-  """The business's locations shown on the public map."""
+  """
+  The locations this seller added that are shown on the public map: its own places and its pickup spots, main one first.
+  """
   locations: [Location!]!
 }
 
@@ -3969,15 +3971,9 @@ type Location implements Node {
   updatedAt: DateTime!
 
   """
-  The business that created it; only it can edit it. Pins show it ("Added by …").
+  The seller that created it, its only link to a seller; only it can edit it. Pins show it ("Added by …").
   """
   createdBySeller: Seller!
-
-  """The business at this place, when it has a Seller record."""
-  businessSeller: Seller
-
-  """The business's name when it has no Seller record."""
-  businessNameWhenNoSellerId: String
   locationName: String!
   locationKind: LocationKind!
   addressLine1: String
@@ -3987,6 +3983,10 @@ type Location implements Node {
   postalCode: String
   countryCode: String
   point: GeoPoint!
+
+  """
+  The pin for its seller's business, and what distances are measured to. At most one per seller.
+  """
   isMainLocationOfBusiness: Boolean!
   isShownOnPublicMap: Boolean!
   otherSellersCanUse: OtherSellersCanUse!
