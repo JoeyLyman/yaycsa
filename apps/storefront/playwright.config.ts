@@ -56,7 +56,12 @@ export default defineConfig({
 		// Current-design tests (none of them need a logged-in user)
 		{
 			name: 'public',
-			testMatch: ['**/auth.spec.ts', '**/offer-parity.spec.ts', '**/app-shell.spec.ts']
+			testMatch: [
+				'**/auth.spec.ts',
+				'**/offer-parity.spec.ts',
+				'**/app-shell.spec.ts',
+				'**/explore-map.spec.ts'
+			]
 		},
 		...(includeOldSpecs ? oldProjects : [])
 	]

@@ -14,6 +14,10 @@
 	- keeps its own controls clear of the top and bottom (like the © credit, which must stay
 	  visible), and the provider's logo, when the look requires one, clear of all four.
 
+	Pins (`pins`, GeoJSON points with a label) show in the theme's primary color; close ones
+	group into a numbered circle, which zooms in when clicked. `onviewchange` reports what
+	the map shows once it loads and after every move, so the page can load what's in view.
+
 	Coordinates use GeoJSON order everywhere: [longitude, latitude].
 -->
 <script lang="ts">
@@ -26,12 +30,26 @@
 	} from 'maplibre-gl';
 	import { mode } from 'mode-watcher';
 	import { untrack } from 'svelte';
+	import {
+		addPinLayers,
+		clusterLayer,
+		noPins,
+		setPinColor,
+		setPins,
+		themeColor,
+		viewArea,
+		zoomIntoCluster,
+		type MapViewArea,
+		type MapViewPins
+	} from './map-view-pins.ts';
 	import { openFreeMapStyles, type MapViewStyle, type MapViewStyles } from './map-view-styles.ts';
 
 	let {
 		center,
 		zoom,
 		styles = openFreeMapStyles,
+		pins,
+		onviewchange,
 		class: className
 	}: {
 		/** Where the map starts: [longitude, latitude] (GeoJSON order). */
@@ -40,6 +58,10 @@
 		zoom: number;
 		/** The map's look in light and dark mode. Defaults to OpenFreeMap's street maps. */
 		styles?: MapViewStyles;
+		/** Points to mark, e.g. businesses. None when left out. */
+		pins?: MapViewPins;
+		/** Called once the map has loaded and after every move, with what it shows. */
+		onviewchange?: (area: MapViewArea) => void;
 		class?: string;
 	} = $props();
 
@@ -116,18 +138,33 @@
 				]);
 				if (removed) return;
 				setWorkerUrl(workerUrl);
-				instance = new Map({
+				const created = new Map({
 					container,
 					style: start.style.url,
 					transformStyle: transformFor(start.style),
 					center: start.center,
 					zoom: start.zoom
 				});
+				instance = created;
 				// Center the start view in the part you can see. Set once and kept, so later
 				// panel changes slide over the map instead of moving it.
-				instance.setPadding(coveredEdges(container, start.area));
+				created.setPadding(coveredEdges(container, start.area));
+				// Pins sit on top of every look; a new look drops them, so add them each time.
+				created.on('style.load', () => {
+					const current = $state.snapshot(untrack(() => pins)) ?? noPins;
+					addPinLayers(created, current, themeColor(container, '--primary'));
+				});
+				created.on('load', () => onviewchange?.(viewArea(created)));
+				created.on('moveend', () => onviewchange?.(viewArea(created)));
+				created.on('click', clusterLayer, (event) => zoomIntoCluster(created, event));
+				created.on(
+					'mouseenter',
+					clusterLayer,
+					() => (created.getCanvas().style.cursor = 'pointer')
+				);
+				created.on('mouseleave', clusterLayer, () => (created.getCanvas().style.cursor = ''));
 				shownStyle = start.style;
-				map = instance;
+				map = created;
 			} catch (error) {
 				console.error('The map could not start:', error);
 				failed = true;
@@ -147,10 +184,26 @@
 		shownStyle = style;
 		map.setStyle(style.url, { transformStyle: transformFor(style) });
 	});
+
+	/**
+	 * Show the pins whenever they change. A plain copy goes to MapLibre: it hands the data to
+	 * a worker, which can't take Svelte's reactive objects.
+	 */
+	$effect(() => {
+		const next = $state.snapshot(pins) ?? noPins;
+		if (map) setPins(map, next);
+	});
+
+	/** Recolor the pins when the color mode changes (the theme's primary differs by mode). */
+	$effect(() => {
+		void mode.current;
+		if (map && visibleArea) setPinColor(map, themeColor(visibleArea, '--primary'));
+	});
 </script>
 
 <div
 	data-slot="map-view"
+	data-pin-count={pins?.features.length ?? 0}
 	class={['map-view relative bg-muted', map && style.logo && 'has-logo', className]}
 >
 	<div

@@ -20,23 +20,35 @@
 	nav; narrow, on the search screen right under the search bar. Both are ExploreFilters,
 	and the choice lives in the address (?show=…), like the search.
 
+	Pins: each business whose main location is on the map and whose kinds are shown, loaded
+	again whenever the map moves or the filters change (design/explore.md: the list follows
+	the map). Close pins group into numbered circles.
+
 	Placeholder until it's sketched: the summary line, the list and the search screen's
-	body only show where things will go, and the map has no pins yet. Searching only puts
-	the text in the address and shows it; nothing is searched yet.
+	body only show where things will go. Searching only puts the text in the address and
+	shows it; nothing is searched yet.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { PUBLIC_MAPTILER_KEY } from '$app/env/public';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { exploreBusinesses } from '#lib/api/shop/explore.remote.ts';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 	import {
 		MapView,
 		mapTilerHybridStyles,
-		usgsHybridStyles
+		usgsHybridStyles,
+		type MapViewArea,
+		type MapViewPins
 	} from '#lib/components/bits/map-view/index.ts';
 	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
-	import { ExploreFilters, readableQuery } from '#lib/components/bundles/explore-filters/index.ts';
+	import {
+		ExploreFilters,
+		readableQuery,
+		shownBusinessKinds
+	} from '#lib/components/bundles/explore-filters/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
 	import { SidePanel } from '#lib/components/layouts/side-panel/index.ts';
@@ -61,6 +73,60 @@
 	const mapStyles = PUBLIC_MAPTILER_KEY
 		? mapTilerHybridStyles(PUBLIC_MAPTILER_KEY)
 		: usgsHybridStyles;
+
+	/**
+	 * What the map shows now (its edges and center), reported by the map once it has loaded
+	 * and after every move. Undefined until then (and always on the server).
+	 */
+	let mapArea = $state.raw<MapViewArea>();
+
+	/**
+	 * The kinds of business shown (?show=…), as the API spells them, joined into one string
+	 * ("farm,store"). A string, so a change elsewhere in the address (the search) doesn't
+	 * look like a filter change and load the pins again.
+	 */
+	const shownKindsKey = $derived(shownBusinessKinds(page.url).join(','));
+
+	/**
+	 * The businesses on the map: main location in the map's area, kinds shown, closest to the
+	 * map's center first. Raw state: replaced whole on each load, never changed in place.
+	 */
+	let businesses = $state.raw<Awaited<ReturnType<typeof exploreBusinesses>>>([]);
+
+	/** One pin per business, at its main location, labeled with its name. */
+	const businessPins: MapViewPins = $derived({
+		type: 'FeatureCollection',
+		features: businesses.map((business) => ({
+			type: 'Feature',
+			id: Number(business.location.id),
+			geometry: {
+				type: 'Point',
+				coordinates: business.location.point.coordinates
+			},
+			properties: { label: business.seller.name }
+		}))
+	});
+
+	/**
+	 * Load the businesses again when the map moves or the filters change. Only the latest
+	 * load counts: one that comes back after a newer one started is ignored.
+	 */
+	$effect(() => {
+		const area = mapArea;
+		void shownKindsKey; // load again when the shown kinds change
+		if (!area) return;
+		const kinds = untrack(() => shownBusinessKinds(page.url));
+		/** True once a newer load has started (or the page has gone). */
+		let outdated = false;
+		exploreBusinesses({ bounds: area.bounds, center: area.center, kinds })
+			.then((loaded) => {
+				if (!outdated) businesses = loaded;
+			})
+			.catch((error) => console.error('Explore could not load businesses:', error));
+		return () => {
+			outdated = true;
+		};
+	});
 
 	/**
 	 * True below the md breakpoint, where search has its own full-screen screen. Wide
@@ -173,7 +239,14 @@
 	{/snippet}
 
 	{#snippet background()}
-		<MapView center={mapStartCenter} zoom={mapStartZoom} styles={mapStyles} class="size-full" />
+		<MapView
+			center={mapStartCenter}
+			zoom={mapStartZoom}
+			styles={mapStyles}
+			pins={businessPins}
+			onviewchange={(area) => (mapArea = area)}
+			class="size-full"
+		/>
 	{/snippet}
 
 	<h1 class="sr-only">Explore</h1>

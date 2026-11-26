@@ -2,6 +2,8 @@ export { default as ExploreFilters } from './explore-filters.svelte';
 export {
 	exploreKinds,
 	readableQuery,
+	shownBusinessKinds,
 	shownKinds,
+	type ExploreBusinessKind,
 	type ExploreKind
 } from './explore-filters-kinds.ts';

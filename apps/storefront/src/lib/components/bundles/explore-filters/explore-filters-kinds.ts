@@ -1,16 +1,27 @@
 /**
  * The kinds of business Explore can show, in the order the filters list them
- * (Joe, 2026-11-22; more filters come later).
+ * (Joe, 2026-11-22; more filters come later). `value` is the word in the address (plural,
+ * so `?show=farms,stores` reads well); `businessKind` is the same kind as the API spells
+ * it (a seller's `businessKinds`).
  */
 export const exploreKinds = [
-	{ value: 'farms', label: 'Farms' },
-	{ value: 'stores', label: 'Stores' },
-	{ value: 'restaurants', label: 'Restaurants' },
-	{ value: 'distributors', label: 'Distributors' }
+	{ value: 'farms', label: 'Farms', businessKind: 'farm' },
+	{ value: 'stores', label: 'Stores', businessKind: 'store' },
+	{ value: 'restaurants', label: 'Restaurants', businessKind: 'restaurant' },
+	{ value: 'distributors', label: 'Distributors', businessKind: 'distributor' }
 ] as const;
 
 /** One kind's value as it appears in the address, e.g. "farms". */
 export type ExploreKind = (typeof exploreKinds)[number]['value'];
+
+/** One kind as the API spells it, e.g. "farm". */
+export type ExploreBusinessKind = (typeof exploreKinds)[number]['businessKind'];
+
+/** The kinds shown, as the API spells them (for asking it for businesses). */
+export function shownBusinessKinds(url: Pick<URL, 'search'>): ExploreBusinessKind[] {
+	const shown = shownKinds(url);
+	return exploreKinds.filter((kind) => shown.includes(kind.value)).map((kind) => kind.businessKind);
+}
 
 /** Every kind's value, in list order. */
 const allKinds: readonly ExploreKind[] = exploreKinds.map((kind) => kind.value);
