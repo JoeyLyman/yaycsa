@@ -61,7 +61,7 @@
 	<ul
 		data-slot="explore-results"
 		class={[
-			'flex flex-col gap-2 motion-safe:transition-opacity motion-safe:duration-200',
+			'flex flex-col gap-3 motion-safe:transition-opacity motion-safe:duration-200',
 			slow && 'opacity-50'
 		]}
 	>
