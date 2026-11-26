@@ -1,11 +1,31 @@
-import type { FeatureCollection, Point } from 'geojson';
-import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
+import type { Feature, FeatureCollection, Point } from 'geojson';
+import type {
+	ExpressionSpecification,
+	GeoJSONSource,
+	Map as MapLibreMap,
+	MapLayerMouseEvent
+} from 'maplibre-gl';
 
-/**
- * Points to mark on the map, in GeoJSON (the shape the API gives points in). Each has a
- * `label`, shown beside its pin.
- */
-export type MapViewPins = FeatureCollection<Point, { label: string }>;
+/** What each pin carries, besides its point. */
+export type MapViewPinProperties = {
+	/** Shown beside the pin (it drops out when crowded; the pin stays). */
+	label: string;
+	/**
+	 * The pin's own key, e.g. "business:gathering-together-farm": what `onpinclick` and
+	 * `onpinhover` report, and what `highlightedPin` names. Pins without one can't be clicked.
+	 */
+	key?: string;
+	/**
+	 * Its color, by name: one of MapView's `pinTones` (e.g. "pickup"). Pins without one, or
+	 * with a name `pinTones` doesn't have, use the theme's primary color.
+	 */
+	tone?: string;
+	/** True for the pin a page is about (e.g. the open business): bigger, with a ring. */
+	emphasis?: boolean;
+};
+
+/** Points to mark on the map, in GeoJSON (the shape the API gives points in). */
+export type MapViewPins = FeatureCollection<Point, MapViewPinProperties>;
 
 /** No pins. */
 export const noPins: MapViewPins = { type: 'FeatureCollection', features: [] };
@@ -17,6 +37,12 @@ export const noPins: MapViewPins = { type: 'FeatureCollection', features: [] };
 export type MapViewArea = {
 	bounds: { west: number; south: number; east: number; north: number };
 	center: [number, number];
+};
+
+/** Where the camera is, to put the map back later (e.g. when a business's sheet closes). */
+export type MapViewCamera = {
+	center: [number, number];
+	zoom: number;
 };
 
 /** The map's area now, kept within the globe's edges. */
@@ -34,80 +60,95 @@ export function viewArea(map: MapLibreMap): MapViewArea {
 	};
 }
 
-const pinSource = 'map-view-pins';
+/** Pins that group into numbered circles when close (Explore's list). */
+const clusteredSource = 'map-view-pins';
+/** Pins that never group (a business's activity, where every place should show). */
+const plainSource = 'map-view-pins-plain';
+/** The one pin being pointed at (a hovered card or row), drawn above everything. */
+const highlightSource = 'map-view-pin-highlight';
+
 /** A numbered circle standing for pins too close together to show apart. */
 export const clusterLayer = 'map-view-pin-clusters';
 const clusterCountLayer = 'map-view-pin-cluster-counts';
-const pinLayer = 'map-view-pin-dots';
-const pinLabelLayer = 'map-view-pin-labels';
+
+/** The layers that draw single pins (dots and labels), for both sources: clickable, hoverable. */
+export const pinLayers = [
+	'map-view-pin-dots',
+	'map-view-pin-labels',
+	'map-view-plain-pin-dots',
+	'map-view-plain-pin-labels'
+];
 /** In both MapTiler's and OpenFreeMap's font sets. */
 const labelFont = ['Noto Sans Regular'];
 
-/**
- * Add the pins' source and layers on top of the map's style. Called each time a style loads
- * (switching styles drops them). Pins closer than about 40px group into numbered circles
- * until zoom 13.
- */
-export function addPinLayers(map: MapLibreMap, pins: MapViewPins, color: string) {
-	if (map.getSource(pinSource)) return;
-	map.addSource(pinSource, {
-		type: 'geojson',
-		data: pins,
-		cluster: true,
-		clusterRadius: 40,
-		clusterMaxZoom: 12
-	});
+/** A pin's color: its tone's color, or the primary color. */
+function colorExpression(primary: string, tones: Record<string, string>): ExpressionSpecification {
+	const pairs = Object.entries(tones).flat();
+	if (pairs.length === 0) return ['to-color', primary];
+	// ['match', tone, 'pickup', color, 'buyer', color, …, fallback]; TypeScript can't type a
+	// match with a variable number of cases, hence the cast.
+	return [
+		'match',
+		['coalesce', ['get', 'tone'], ''],
+		...pairs,
+		primary
+	] as unknown as ExpressionSpecification;
+}
+
+/** True for pins that aren't clusters. */
+const notCluster: ExpressionSpecification = ['!', ['has', 'point_count']];
+
+/** True for the emphasized pin (the open business). */
+const isEmphasis: ExpressionSpecification = ['==', ['get', 'emphasis'], true];
+
+/** The dot and label layers for one source's single pins. */
+function addSinglePinLayers(
+	map: MapLibreMap,
+	source: string,
+	ids: { ring: string; dot: string; label: string },
+	color: ExpressionSpecification
+) {
+	// A ring around the emphasized pin, in its own color, with a gap.
 	map.addLayer({
-		id: clusterLayer,
+		id: ids.ring,
 		type: 'circle',
-		source: pinSource,
-		filter: ['has', 'point_count'],
+		source,
+		filter: ['all', notCluster, isEmphasis],
 		paint: {
-			'circle-color': color,
-			'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 30, 19],
-			'circle-stroke-color': '#ffffff',
-			'circle-stroke-width': 2
+			'circle-color': 'rgba(0, 0, 0, 0)',
+			'circle-radius': 16,
+			'circle-stroke-color': color,
+			'circle-stroke-width': 3
 		}
 	});
 	map.addLayer({
-		id: clusterCountLayer,
-		type: 'symbol',
-		source: pinSource,
-		filter: ['has', 'point_count'],
-		layout: {
-			'text-field': ['get', 'point_count_abbreviated'],
-			'text-font': labelFont,
-			'text-size': 12,
-			'text-allow-overlap': true
-		},
-		paint: { 'text-color': '#ffffff' }
-	});
-	map.addLayer({
-		id: pinLayer,
+		id: ids.dot,
 		type: 'circle',
-		source: pinSource,
-		filter: ['!', ['has', 'point_count']],
+		source,
+		filter: notCluster,
 		paint: {
 			'circle-color': color,
-			'circle-radius': 7,
+			'circle-radius': ['case', isEmphasis, 10, 7],
 			'circle-stroke-color': '#ffffff',
-			'circle-stroke-width': 2
+			'circle-stroke-width': ['case', isEmphasis, 3, 2]
 		}
 	});
 	map.addLayer({
-		id: pinLabelLayer,
+		id: ids.label,
 		type: 'symbol',
-		source: pinSource,
-		filter: ['!', ['has', 'point_count']],
+		source,
+		filter: notCluster,
 		layout: {
 			'text-field': ['get', 'label'],
 			'text-font': labelFont,
-			'text-size': 12,
+			'text-size': ['case', isEmphasis, 14, 12],
 			'text-anchor': 'left',
-			'text-offset': [0.9, 0],
+			'text-offset': ['case', isEmphasis, ['literal', [1.4, 0]], ['literal', [0.9, 0]]],
 			'text-max-width': 10,
-			// A crowded label drops out; its pin stays.
-			'text-optional': true
+			// A crowded label drops out; its pin stays. The emphasized pin's label is placed
+			// first, so it wins over its neighbors.
+			'text-optional': true,
+			'symbol-sort-key': ['case', isEmphasis, 0, 1]
 		},
 		paint: {
 			'text-color': '#ffffff',
@@ -117,22 +158,136 @@ export function addPinLayers(map: MapLibreMap, pins: MapViewPins, color: string)
 	});
 }
 
-/** Show these pins (once the pins' source exists). */
-export function setPins(map: MapLibreMap, pins: MapViewPins) {
-	map.getSource<GeoJSONSource>(pinSource)?.setData(pins);
+/**
+ * Add the pins' sources and layers on top of the map's style. Called each time a style
+ * loads (switching styles drops them). Clustered pins closer than about 40px group into
+ * numbered circles until zoom 13; plain pins never group.
+ */
+export function addPinLayers(
+	map: MapLibreMap,
+	pins: { clustered: MapViewPins; plain: MapViewPins; highlight: MapViewPins },
+	primary: string,
+	tones: Record<string, string>
+) {
+	if (map.getSource(clusteredSource)) return;
+	const color = colorExpression(primary, tones);
+	map.addSource(clusteredSource, {
+		type: 'geojson',
+		data: pins.clustered,
+		cluster: true,
+		clusterRadius: 40,
+		clusterMaxZoom: 12
+	});
+	map.addSource(plainSource, { type: 'geojson', data: pins.plain });
+	map.addSource(highlightSource, { type: 'geojson', data: pins.highlight });
+
+	map.addLayer({
+		id: clusterLayer,
+		type: 'circle',
+		source: clusteredSource,
+		filter: ['has', 'point_count'],
+		paint: {
+			'circle-color': primary,
+			'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 30, 19],
+			'circle-stroke-color': '#ffffff',
+			'circle-stroke-width': 2
+		}
+	});
+	map.addLayer({
+		id: clusterCountLayer,
+		type: 'symbol',
+		source: clusteredSource,
+		filter: ['has', 'point_count'],
+		layout: {
+			'text-field': ['get', 'point_count_abbreviated'],
+			'text-font': labelFont,
+			'text-size': 12,
+			'text-allow-overlap': true
+		},
+		paint: { 'text-color': '#ffffff' }
+	});
+	addSinglePinLayers(
+		map,
+		clusteredSource,
+		{ ring: 'map-view-pin-rings', dot: pinLayers[0], label: pinLayers[1] },
+		color
+	);
+	addSinglePinLayers(
+		map,
+		plainSource,
+		{ ring: 'map-view-plain-pin-rings', dot: pinLayers[2], label: pinLayers[3] },
+		color
+	);
+
+	// The pointed-at pin: bigger, with a dark ring, its label always showing.
+	map.addLayer({
+		id: 'map-view-pin-highlight-dot',
+		type: 'circle',
+		source: highlightSource,
+		paint: {
+			'circle-color': color,
+			'circle-radius': 11,
+			'circle-stroke-color': '#111111',
+			'circle-stroke-width': 3
+		}
+	});
+	map.addLayer({
+		id: 'map-view-pin-highlight-label',
+		type: 'symbol',
+		source: highlightSource,
+		layout: {
+			'text-field': ['get', 'label'],
+			'text-font': labelFont,
+			'text-size': 14,
+			'text-anchor': 'left',
+			'text-offset': [1.3, 0],
+			'text-max-width': 12,
+			'text-allow-overlap': true
+		},
+		paint: {
+			'text-color': '#ffffff',
+			'text-halo-color': 'rgba(0, 0, 0, 0.9)',
+			'text-halo-width': 2
+		}
+	});
+}
+
+/** Show these pins (once the sources exist): clustered ones, plain ones, and the highlighted one. */
+export function setPins(
+	map: MapLibreMap,
+	pins: { clustered: MapViewPins; plain: MapViewPins; highlight: MapViewPins }
+) {
+	map.getSource<GeoJSONSource>(clusteredSource)?.setData(pins.clustered);
+	map.getSource<GeoJSONSource>(plainSource)?.setData(pins.plain);
+	map.getSource<GeoJSONSource>(highlightSource)?.setData(pins.highlight);
 }
 
 /** Recolor the pins and clusters, e.g. after the color mode changes. */
-export function setPinColor(map: MapLibreMap, color: string) {
-	if (!map.getLayer(pinLayer)) return;
-	map.setPaintProperty(pinLayer, 'circle-color', color);
-	map.setPaintProperty(clusterLayer, 'circle-color', color);
+export function setPinColors(map: MapLibreMap, primary: string, tones: Record<string, string>) {
+	if (!map.getLayer(clusterLayer)) return;
+	const color = colorExpression(primary, tones);
+	map.setPaintProperty(clusterLayer, 'circle-color', primary);
+	for (const id of ['map-view-pin-rings', 'map-view-plain-pin-rings']) {
+		map.setPaintProperty(id, 'circle-stroke-color', color);
+	}
+	for (const id of [pinLayers[0], pinLayers[2], 'map-view-pin-highlight-dot']) {
+		map.setPaintProperty(id, 'circle-color', color);
+	}
+}
+
+/** The one pin with this key, as its own collection (for the highlight), or none. */
+export function highlightedPins(pins: MapViewPins, key: string | null | undefined): MapViewPins {
+	const feature = key ? pins.features.find((pin) => pin.properties.key === key) : undefined;
+	return {
+		type: 'FeatureCollection',
+		features: feature ? [feature as Feature<Point, MapViewPinProperties>] : []
+	};
 }
 
 /** Zoom in far enough that a clicked cluster's pins come apart. */
 export async function zoomIntoCluster(map: MapLibreMap, event: MapLayerMouseEvent) {
 	const cluster = event.features?.[0];
-	const source = map.getSource<GeoJSONSource>(pinSource);
+	const source = map.getSource<GeoJSONSource>(clusteredSource);
 	if (!cluster || !source || cluster.geometry.type !== 'Point') return;
 	const zoom = await source.getClusterExpansionZoom(cluster.properties.cluster_id);
 	map.easeTo({ center: cluster.geometry.coordinates as [number, number], zoom });
