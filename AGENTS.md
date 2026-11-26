@@ -150,6 +150,7 @@ Rule of thumb:
 - **Table-based UI everywhere.** Wholesale is NOT image-grid e-commerce. Buyers buy from tables, sellers manage from tables. Inline editing, bulk edits, no navigating to detail pages for common ops. Think spreadsheet, not Shopify. Tables must be responsive (horizontal scroll or stacked cards on mobile).
   - **Exception: Explore's search results are a list**, one business per row at every screen size, like Apple Maps (Joe, 2026-11-22). Not a table, not a grid. Ordering and seller tools stay tables. See `apps/docs/library/yaycsa/design/explore.md`.
 - **No unnecessary UI chrome.** Minimize clicks. Common operations should be inline, not behind modals or detail pages.
+- **All text is lowercase except proper nouns** (Joe, 2026-11-26). The app lowercases everything with CSS (`src/routes/layout.css`). Business names, place and market names, towns and states ("Albany, OR") and addresses keep their capitals: give them Tailwind's `normal-case`.
 
 ## Vendure Tooling
 
