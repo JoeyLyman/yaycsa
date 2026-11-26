@@ -4,6 +4,7 @@ import { adminApiExtensions, shopApiExtensions } from './api/api-extensions';
 import { LocationAdminResolver } from './api/location-admin.resolver';
 import { LocationShopResolver, ShopSellerLocationsResolver } from './api/location-shop.resolver';
 import { Location } from './entities/location.entity';
+import { AddressLookupService } from './services/address-lookup.service';
 import { LocationService } from './services/location.service';
 
 /**
@@ -17,7 +18,7 @@ import { LocationService } from './services/location.service';
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [Location],
-    providers: [LocationService],
+    providers: [LocationService, AddressLookupService],
     compatibility: '^3.0.0',
     adminApiExtensions: {
         schema: adminApiExtensions,

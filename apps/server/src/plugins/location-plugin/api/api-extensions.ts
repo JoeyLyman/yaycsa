@@ -124,6 +124,27 @@ export const shopApiExtensions = gql`
         distanceMeters: Float!
     }
 
+    "A rectangle on the map, edges in degrees."
+    type GeoBounds {
+        west: Float!
+        south: Float!
+        east: Float!
+        north: Float!
+    }
+
+    "A place the address lookup suggests: a town, a street or an address."
+    type AddressSuggestion {
+        "What to show first: \\"Corvallis, OR\\" for a town, \\"25159 Grange Hall Road\\" for an address."
+        label: String!
+        "What to show under it: the town of an address, empty for a town."
+        detail: String!
+        "What it is, in Geoapify's words: city, street, building, postcode, …"
+        kind: String!
+        point: GeoPoint!
+        "The area it covers (a town, a postcode), to fit the map to; null for a single spot."
+        bounds: GeoBounds
+    }
+
     extend type ShopSeller {
         "The locations this seller added that are shown on the public map: its own places and its pickup spots, main one first."
         locations: [Location!]!
@@ -143,5 +164,12 @@ export const shopApiExtensions = gql`
             withinMeters: Int
             take: Int
         ): [NearbySeller!]!
+
+        """
+        Towns and addresses matching what someone typed (Geoapify), in the US, closest to near
+        first (e.g. the map's center). Empty for fewer than 2 letters, and when the lookup is
+        unavailable or the visitor has made too many lookups in the last minute.
+        """
+        lookupAddress(text: String!, near: GeoPointInput): [AddressSuggestion!]!
     }
 `;
