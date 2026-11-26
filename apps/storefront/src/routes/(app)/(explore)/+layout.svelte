@@ -1,0 +1,785 @@
+<!--
+	Explore: the home page ("/") and a business's page ("/@slug") share this layout, so the
+	map stays put while sheets open and close over the list (design/explore.md).
+
+	The list goes in the secondary panel (a bottom sheet on phones), the map in the page:
+	- The list follows the map, like Airbnb: the businesses whose main location is on the map
+	  and whose kinds are shown (?show=), closest to the map's center first, loaded again after
+	  every move. The pins come from the same load. Close pins group into numbered circles.
+	- With a mouse, pointing at a card lights up its pin and pointing at a pin lights up its
+	  card.
+
+	Opening a business (a card, a pin, a search suggestion) goes to /@slug and slides its
+	sheet over the list (SidePanelLayer): over the panel on a wide screen, a new bottom sheet
+	on a narrow one. Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
+	so sheets stack; ✕ or Back closes them one at a time. The stack lives in the history
+	(page.state.exploreLayers), so Back works; a market's sheet doesn't change the address yet.
+	While a sheet is open, the map shows only its pins (the business bigger with a ring, its
+	activity in their own colors) and fits them into view; closing it puts the map back.
+
+	Search (?q=…, in the address so it can be shared, reloaded and undone with Back):
+	- wide: a search box under the panel's title; while typing, suggestions take the list's
+	  place;
+	- narrow: a search bar floats at the top of the map; tapping it fades in a full-screen
+	  search screen (‹ back inside on the left, the magnifying glass on the right), with the
+	  filters and the suggestions.
+	Suggestions: Businesses, Markets & pickup spots, Products, then Places (the address lookup).
+	Picking a business or market opens its sheet; a product filters the list (?q=); a place
+	moves the map there and clears the box. Enter picks the highlighted suggestion (the first,
+	unless the arrow keys moved it); with none, it filters the list by the text.
+
+	The map (satellite with roads) fills the whole screen behind everything (SidePanel's
+	background). The page's heading is for screen readers only, so nothing covers the map.
+
+	Filters (Farms, Stores, Restaurants, Distributors): wide, under Explore in the sidebar
+	nav; narrow, on the search screen right under the search bar. Both are ExploreFilters,
+	and the choice lives in the address (?show=…), like the search.
+-->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { PUBLIC_MAPTILER_KEY } from '$app/env/public';
+	import { page } from '$app/state';
+	import { tick, untrack } from 'svelte';
+	import {
+		exploreBusiness,
+		exploreBusinesses,
+		exploreLocation
+	} from '#lib/api/shop/explore.remote.ts';
+	import type {
+		ExploreBusiness,
+		ExploreBusinessDetail,
+		ExploreLocationDetail,
+		ExploreSuggestion
+	} from '#lib/api/shop/explore-types.ts';
+	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
+	import {
+		MapView,
+		mapTilerHybridStyles,
+		noPins,
+		usgsHybridStyles,
+		type MapViewArea,
+		type MapViewPins
+	} from '#lib/components/bits/map-view/index.ts';
+	import { SearchField, SearchFieldTrigger } from '#lib/components/blocks/search-field/index.ts';
+	import {
+		ExploreFilters,
+		readableQuery,
+		shownBusinessKinds
+	} from '#lib/components/bundles/explore-filters/index.ts';
+	import { ExploreResults, summaryLine } from '#lib/components/bundles/explore-results/index.ts';
+	import {
+		ExploreSearchState,
+		ExploreSearchSuggestions
+	} from '#lib/components/bundles/explore-search/index.ts';
+	import {
+		businessPinKey,
+		businessPins,
+		ExploreSheetsBusiness,
+		ExploreSheetsPlace,
+		placePins,
+		sheetPinTones
+	} from '#lib/components/bundles/explore-sheets/index.ts';
+	import { Spinner } from '#lib/components/bits/spinner/index.ts';
+	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
+	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
+	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
+	import { SidePanel, SidePanelLayer } from '#lib/components/layouts/side-panel/index.ts';
+
+	let { children } = $props();
+
+	/** One sheet in the stack over the list (see App.PageState.exploreLayers). */
+	type Layer = NonNullable<App.PageState['exploreLayers']>[number];
+
+	/** The current search, from the address (?q=…), or '' when there's none. */
+	const query = $derived(page.url.searchParams.get('q') ?? '');
+
+	/**
+	 * Where the map starts until there are pins to fit: the mid-Willamette Valley, between
+	 * Corvallis and Albany. [longitude, latitude], GeoJSON order.
+	 */
+	const mapStartCenter: [number, number] = [-123.18, 44.6];
+
+	/** How far in the map starts: about the valley from Eugene to Salem on a wide screen. */
+	const mapStartZoom = 9;
+
+	/**
+	 * The map's look: satellite with roads and place names (Joe, 2026-11-22). MapTiler's
+	 * (Davy Jones Logger's look, free while building) when the storefront has a key in .env
+	 * (PUBLIC_MAPTILER_KEY); otherwise free USGS imagery, so the map works without one.
+	 */
+	const mapStyles = PUBLIC_MAPTILER_KEY
+		? mapTilerHybridStyles(PUBLIC_MAPTILER_KEY)
+		: usgsHybridStyles;
+
+	/** The map component, to move its camera (fit a business's pins, put the view back). */
+	let mapView = $state<ReturnType<typeof MapView>>();
+
+	/**
+	 * What the map shows now (its edges and center), reported by the map once it has loaded
+	 * and after every move. Undefined until then (and always on the server).
+	 */
+	let mapArea = $state.raw<MapViewArea>();
+
+	/** The shell's panel state: a sheet opening on a wide screen opens the panel too. */
+	const panelState = usePanel();
+
+	/**
+	 * True below the md breakpoint: search has its own full-screen screen, and an open sheet
+	 * covers the bottom half of the map (fits leave room for it).
+	 */
+	const isMobile = new IsMobile();
+
+	// ── The list ────────────────────────────────────────────────────────────────────────
+
+	/**
+	 * The kinds of business shown (?show=…), as the API spells them, joined into one string
+	 * ("farm,store"). A string, so a change elsewhere in the address doesn't look like a
+	 * filter change and load the list again.
+	 */
+	const shownKindsKey = $derived(shownBusinessKinds(page.url).join(','));
+
+	/**
+	 * The businesses on the map: main location in the map's area, kinds shown, matching the
+	 * search, closest to the map's center first. Raw state: replaced whole on each load.
+	 */
+	let businesses = $state.raw<ExploreBusiness[]>([]);
+
+	/** True once the first load is back, so the list's "nothing here" doesn't flash first. */
+	let businessesLoaded = $state(false);
+
+	/**
+	 * True while a load has taken longer than SLOW_LOAD_MS: the list shows a spinner and
+	 * dims, so a slow update isn't mistaken for the final list. Quick loads never set it.
+	 */
+	let businessesSlow = $state(false);
+
+	/** How long (ms) a load may take before it counts as slow. */
+	const SLOW_LOAD_MS = 400;
+
+	/**
+	 * Load the businesses again when the map moves, the filters change or the search
+	 * changes. Only the latest load counts: one that comes back after a newer one started is
+	 * ignored.
+	 */
+	$effect(() => {
+		const area = mapArea;
+		const search = query;
+		void shownKindsKey; // load again when the shown kinds change
+		if (!area) return;
+		const kinds = untrack(() => shownBusinessKinds(page.url));
+		/** True once a newer load has started (or the page has gone). */
+		let outdated = false;
+		const slowTimer = setTimeout(() => {
+			if (!outdated) businessesSlow = true;
+		}, SLOW_LOAD_MS);
+		exploreBusinesses({ bounds: area.bounds, center: area.center, kinds, q: search })
+			.then((loaded) => {
+				if (outdated) return;
+				businesses = loaded;
+				businessesLoaded = true;
+			})
+			.catch((error) => console.error('Explore could not load businesses:', error))
+			.finally(() => {
+				clearTimeout(slowTimer);
+				if (!outdated) businessesSlow = false;
+			});
+		return () => {
+			outdated = true;
+			clearTimeout(slowTimer);
+		};
+	});
+
+	/** The phone's summary line: "12 farms · 20 restaurants · 6 stores". */
+	const summaryText = $derived(
+		businessesLoaded ? summaryLine(businesses, shownBusinessKinds(page.url)) : 'Explore'
+	);
+
+	/**
+	 * The pin pointed at: the card or sheet row the mouse is over, or the pin itself (e.g.
+	 * "business:coquine"). That pin draws bigger and its card or row lights up. null for none.
+	 */
+	let highlightedKey = $state<string | null>(null);
+
+	/** The business whose card lights up (its pin is pointed at), or null. */
+	const highlightedSlug = $derived(
+		highlightedKey?.startsWith('business:') ? highlightedKey.slice('business:'.length) : null
+	);
+
+	// ── Sheets over the list ────────────────────────────────────────────────────────────
+
+	/**
+	 * The sheets open over the list, bottom first. From the history entry (page.state) when
+	 * there is one; otherwise, on /@slug opened straight from a link or reload, just that
+	 * business's sheet.
+	 */
+	const layers: Layer[] = $derived.by(() => {
+		const fromHistory = page.state.exploreLayers;
+		if (fromHistory) return fromHistory;
+		const slug = (page.params as { slug?: string }).slug;
+		return slug ? [{ kind: 'business', id: slug }] : [];
+	});
+
+	/** The sheet on top, or undefined when only the list shows. */
+	const topLayer = $derived(layers.at(-1));
+
+	/** Loaded businesses' sheets by slug (null: no such business). Raw: replaced on each load. */
+	let businessDetails = $state.raw<Record<string, ExploreBusinessDetail | null>>({});
+
+	/** Loaded places' sheets by key (null: no such place). */
+	let placeDetails = $state.raw<Record<string, ExploreLocationDetail | null>>({});
+
+	/**
+	 * Sheets being loaded now ("business:slug"), so each is only asked for once. Bookkeeping
+	 * for the effect below, never shown, so it's a plain Set, not reactive.
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const loadingDetails = new Set<string>();
+
+	/** Load each open sheet's data that isn't loaded yet. */
+	$effect(() => {
+		for (const layer of layers) {
+			const id = `${layer.kind}:${layer.id}`;
+			const known =
+				layer.kind === 'business'
+					? untrack(() => layer.id in businessDetails)
+					: untrack(() => layer.id in placeDetails);
+			if (known || loadingDetails.has(id)) continue;
+			loadingDetails.add(id);
+			if (layer.kind === 'business') {
+				exploreBusiness(layer.id)
+					.then((detail) => (businessDetails = { ...businessDetails, [layer.id]: detail }))
+					.catch((error) => console.error('Explore could not load a business:', error))
+					.finally(() => loadingDetails.delete(id));
+			} else {
+				exploreLocation(layer.id)
+					.then((detail) => (placeDetails = { ...placeDetails, [layer.id]: detail }))
+					.catch((error) => console.error('Explore could not load a place:', error))
+					.finally(() => loadingDetails.delete(id));
+			}
+		}
+	});
+
+	/** A sheet's data: undefined while it loads, null if there's no such business or place. */
+	function detailOf(layer: Layer) {
+		return layer.kind === 'business' ? businessDetails[layer.id] : placeDetails[layer.id];
+	}
+
+	/** What a sheet is called: the business's or place's name, once it has loaded. */
+	function titleOf(layer: Layer) {
+		return detailOf(layer)?.name ?? '';
+	}
+
+	/**
+	 * The top sheet's pins (the business or place, and its activity) and the points to fit,
+	 * or null while it loads or when only the list shows.
+	 */
+	const sheetPins = $derived.by(() => {
+		if (!topLayer) return null;
+		if (topLayer.kind === 'business') {
+			const detail = businessDetails[topLayer.id];
+			return detail ? businessPins(detail) : null;
+		}
+		const detail = placeDetails[topLayer.id];
+		return detail ? placePins(detail) : null;
+	});
+
+	/** The map's pins: the top sheet's, or every business on the map when only the list shows. */
+	const pins: MapViewPins = $derived.by(() => {
+		if (topLayer) return sheetPins?.pins ?? noPins;
+		return {
+			type: 'FeatureCollection',
+			features: businesses.map((business) => ({
+				type: 'Feature',
+				geometry: { type: 'Point', coordinates: business.point },
+				properties: { label: business.name, key: businessPinKey(business.slug) }
+			}))
+		};
+	});
+
+	/**
+	 * The stack as it was the last time it changed, to tell a sheet closing from one
+	 * opening. A plain variable: only the effect below reads and writes it.
+	 */
+	let previousLayers: Layer[] = [];
+
+	/**
+	 * Which sheet the map was last fitted to ("2:business:coquine": its depth and id), so each
+	 * opening fits once, and Back to a sheet puts the map back instead of fitting again.
+	 */
+	let fittedFor = '';
+
+	/**
+	 * A place picked from the search, waiting to be flown to once the list is back (picking
+	 * it closes any open sheets first, which would otherwise put the map back instead).
+	 */
+	let pendingPlace: Extract<ExploreSuggestion, { kind: 'place' }> | null = null;
+
+	/** How much of a narrow screen an open sheet covers (its middle height), in px. */
+	function sheetCover() {
+		return isMobile.current ? window.innerHeight * 0.5 : 0;
+	}
+
+	/** Move the map to a place picked from the search: a town's area, or an address close up. */
+	function flyToPlace(place: Extract<ExploreSuggestion, { kind: 'place' }>) {
+		if (place.bounds) mapView?.fitBounds(place.bounds, { maxZoom: 13 });
+		else mapView?.fitPoints([place.point], { maxZoom: 15 });
+	}
+
+	/** When sheets close, put the map back where it was before the lowest one opened. */
+	$effect(() => {
+		const current = layers;
+		const before = previousLayers;
+		previousLayers = current;
+		if (current.length >= before.length) return;
+		const closed = before[current.length];
+		const nowOnTop = current.at(-1);
+		// Back to a sheet that was already fitted: keep the view it had, don't fit again.
+		fittedFor = nowOnTop ? `${current.length}:${nowOnTop.kind}:${nowOnTop.id}` : '';
+		untrack(() => {
+			if (pendingPlace) {
+				flyToPlace(pendingPlace);
+				pendingPlace = null;
+			} else if (closed?.viewBefore) {
+				mapView?.moveTo(closed.viewBefore);
+			}
+		});
+	});
+
+	/** When a sheet opens (and its pins are known), fit them into the part of the map you see. */
+	$effect(() => {
+		if (!topLayer || !sheetPins || !mapArea) return;
+		const id = `${layers.length}:${topLayer.kind}:${topLayer.id}`;
+		if (id === fittedFor) return;
+		fittedFor = id;
+		const points = sheetPins.points;
+		untrack(() => mapView?.fitPoints(points, { coverBottom: sheetCover(), maxZoom: 13 }));
+	});
+
+	// ── Addresses ───────────────────────────────────────────────────────────────────────
+
+	/** The address's query as it is now (without the "?"), e.g. "q=leeks&show=farms". */
+	function currentQuery() {
+		return readableQuery(new URLSearchParams(page.url.search));
+	}
+
+	/**
+	 * The address's query with the search set to `text` ('' drops it), keeping everything
+	 * else, e.g. the filters (?show=…).
+	 */
+	function queryWithSearch(text: string) {
+		// A throwaway copy, only used to build the new query string: nothing reads it
+		// reactively, so Svelte's reactive SvelteURLSearchParams isn't needed.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const params = new URLSearchParams(page.url.search);
+		if (text) params.set('q', text);
+		else params.delete('q');
+		return readableQuery(params);
+	}
+
+	/** The list's address ("/"), with a query ('' for none). */
+	function listHref(query: string) {
+		return query ? resolve(`?${query}`) : resolve('');
+	}
+
+	/** A business's page (/@slug), keeping the search and filters. */
+	function businessHref(slug: string) {
+		const query = currentQuery();
+		return `${resolve('/(app)/(explore)/@[slug]', { slug })}${query ? `?${query}` : ''}`;
+	}
+
+	/** The page showing now (list or business), with its query: where shallow steps stay. */
+	function hereHref() {
+		return `${page.url.pathname}${page.url.search}`;
+	}
+
+	// ── Opening and closing sheets ──────────────────────────────────────────────────────
+
+	/** Open a business's sheet on top of what's open (/@slug, a new history step). */
+	function openBusiness(slug: string) {
+		const next: Layer[] = [
+			...layers,
+			{ kind: 'business', id: slug, viewBefore: mapView?.currentCamera() }
+		];
+		panelState.show();
+		// businessHref() is resolve()d (plus the query); the lint rule only sees resolve() inline.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(businessHref(slug), {
+			state: { exploreLayers: next },
+			// Keep the stack across a reload, so ✕ still closes one sheet at a time.
+			persistState: true
+		});
+	}
+
+	/**
+	 * Open a market's or pickup spot's sheet on top of what's open. Places don't have an
+	 * address of their own yet, so it's a step in the history on the same address.
+	 */
+	function openPlace(key: string) {
+		const next: Layer[] = [
+			...layers,
+			{ kind: 'location', id: key, viewBefore: mapView?.currentCamera() }
+		];
+		panelState.show();
+		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });
+	}
+
+	/**
+	 * Close the top sheet (its ✕): one step back in the history. A business page opened
+	 * straight from a link has no step to go back to, so it goes to the list instead.
+	 */
+	function closeLayer() {
+		if (page.state.exploreLayers) history.back();
+		// listHref() is resolve()d; the lint rule only sees resolve() inline.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		else goto(listHref(currentQuery()));
+	}
+
+	/** A pin was clicked: open its business or place on top (the open one's own pin does nothing). */
+	function pinClicked(key: string) {
+		if (topLayer && key === `${topLayer.kind}:${topLayer.id}`) return;
+		if (key.startsWith('business:')) openBusiness(key.slice('business:'.length));
+		else if (key.startsWith('location:')) openPlace(key.slice('location:'.length));
+	}
+
+	// ── Search ──────────────────────────────────────────────────────────────────────────
+
+	/**
+	 * What's typed in the search box (both the wide box and the phone's search screen).
+	 * Starts as the current search and resets to it whenever the search changes (e.g. Back).
+	 */
+	let typed = $derived(query);
+
+	/** The suggestions for what's typed, ranked from the map's center. */
+	const suggestions = new ExploreSearchState(() => mapArea?.center ?? mapStartCenter);
+
+	/** The wide search box, to take the focus away once a suggestion is picked. */
+	let wideInput = $state<HTMLInputElement | null>(null);
+
+	/** True while the wide search box has the focus (its suggestions only show then). */
+	let wideFocused = $state(false);
+
+	/**
+	 * True when what's typed is new (2+ letters, not the search already in effect), so
+	 * suggestions replace the list (wide) or the hint (search screen).
+	 */
+	const typingSomethingNew = $derived(typed.trim().length >= 2 && typed.trim() !== query);
+
+	/** Wide: suggestions show in place of the list while the box has the focus. */
+	const showWideSuggestions = $derived(typingSomethingNew && wideFocused && !isMobile.current);
+
+	/**
+	 * True while the phone's search screen is open. It's a step in the browser history
+	 * (shallow routing: same URL, plus page state), so the phone's back button closes it.
+	 */
+	const searchOpen = $derived(page.state.searchOpen === true && isMobile.current);
+
+	function typedChanged(text: string) {
+		typed = text;
+		suggestions.update(text);
+	}
+
+	/** Arrow keys move the highlight through the suggestions; Escape puts the search back. */
+	function searchKeydown(event: KeyboardEvent) {
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			if (!typingSomethingNew) return;
+			event.preventDefault();
+			suggestions.move(event.key === 'ArrowDown' ? 1 : -1);
+		} else if (event.key === 'Escape' && typingSomethingNew) {
+			event.preventDefault();
+			typed = query;
+			suggestions.clear();
+		}
+	}
+
+	/** The search box's combobox attributes, for the list with this id. */
+	function comboboxProps(listId: string, expanded: boolean) {
+		return {
+			role: 'combobox',
+			'aria-autocomplete': 'list',
+			'aria-expanded': expanded,
+			'aria-controls': listId,
+			'aria-activedescendant': expanded ? `${listId}-${suggestions.active}` : undefined,
+			onkeydown: searchKeydown
+		} as const;
+	}
+
+	/**
+	 * The address's query when the phone's search screen opened. A plain variable, not
+	 * state: only read when the screen closes, to see whether the filters changed on it.
+	 * Undefined until the screen has been opened from this page.
+	 */
+	let queryWhenSearchOpened: string | undefined;
+
+	function openSearch() {
+		queryWhenSearchOpened = currentQuery();
+		// The page showing now: the search screen is a step on the same address.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(hereHref(), {
+			shallow: true,
+			state: { searchOpen: true, exploreLayers: page.state.exploreLayers }
+		});
+	}
+
+	/**
+	 * Close the phone's search screen (its ‹ back arrow, or Escape). Normally that's one step
+	 * back in the history, to the map from before it. But if the filters changed while it
+	 * was open, going back would undo them, so the screen's step is replaced by the address
+	 * with the new filters instead. (The phone's own back button still goes one step back.)
+	 */
+	function closeSearch() {
+		if (queryWhenSearchOpened === undefined || currentQuery() === queryWhenSearchOpened) {
+			history.back();
+			return;
+		}
+		// The page showing now, with its new filters.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(hereHref(), { replace: true, state: { exploreLayers: page.state.exploreLayers } });
+	}
+
+	/**
+	 * Leave the phone's search screen (one step back: it's a step in the history), then run
+	 * `next`, e.g. open what was picked as a new step. So Back from the result returns to the
+	 * map from before the search, not to the search screen.
+	 *
+	 * Why not replace the screen's step with the result: the screen's step shares the page's
+	 * navigation number (it's a shallow step), and replacing it keeps that number. Back from a
+	 * business page put there would land on the list with the same number, which SvelteKit
+	 * takes for a same-page step: the address would change but the page wouldn't.
+	 */
+	function leaveSearchScreen(next: () => void) {
+		if (!searchOpen) {
+			next();
+			return;
+		}
+		if (queryWhenSearchOpened !== undefined && currentQuery() !== queryWhenSearchOpened) {
+			// The filters changed on the screen: going back would undo them. Instead the
+			// screen's step becomes this same page with the new filters (as closeSearch does;
+			// safe, since it's the same page), then `next` runs.
+			// The page showing now, with its new filters.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			goto(hereHref(), { replace: true, state: { exploreLayers: page.state.exploreLayers } })
+				.then(() => tick())
+				.then(next);
+			return;
+		}
+		// SvelteKit handles the step back first (its listener runs on the same event).
+		addEventListener('popstate', () => setTimeout(() => void tick().then(next)), { once: true });
+		history.back();
+	}
+
+	/** Filter the list by text: put it in the address ('' clears it), keeping the filters. */
+	function search(text: string) {
+		// On a wide screen the search box keeps the focus (reset: false). From the phone's
+		// search screen, focus resets, so the keyboard goes away.
+		const fromSearchScreen = searchOpen;
+		suggestions.clear();
+		leaveSearchScreen(() =>
+			// listHref() is resolve()d; the lint rule only sees resolve() inline.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			goto(listHref(queryWithSearch(text)), { reset: fromSearchScreen })
+		);
+	}
+
+	/** Enter in a search box: pick the highlighted suggestion, or filter the list by the text. */
+	async function submitSearch(text: string) {
+		if (text.trim().length >= 2 && text.trim() !== query) {
+			const suggestion = await suggestions.pick(text);
+			if (suggestion) {
+				pickSuggestion(suggestion);
+				return;
+			}
+		}
+		if (text !== query) search(text);
+	}
+
+	/** A suggestion was picked (clicked, tapped, or Enter). */
+	function pickSuggestion(suggestion: ExploreSuggestion) {
+		suggestions.clear();
+		typed = query;
+		// A sheet opening covers the wide search box, so it gives up the focus. A product or a
+		// place leaves it in the box, like a typed search.
+		if (suggestion.kind === 'business' || suggestion.kind === 'location') wideInput?.blur();
+		leaveSearchScreen(() => {
+			if (suggestion.kind === 'business') openBusiness(suggestion.slug);
+			else if (suggestion.kind === 'location') openPlace(suggestion.key);
+			else if (suggestion.kind === 'product') search(suggestion.label);
+			else void goToPlace(suggestion);
+		});
+	}
+
+	/**
+	 * A place from the address lookup: back to the list (closing any sheets, and dropping the
+	 * text search: the box clears), then move the map there.
+	 */
+	async function goToPlace(place: Extract<ExploreSuggestion, { kind: 'place' }>) {
+		typed = '';
+		if (layers.length === 0 && !query) {
+			flyToPlace(place);
+			return;
+		}
+		// Closing sheets would put the map back where it was; this makes it fly here instead.
+		pendingPlace = place;
+		// listHref() is resolve()d; the lint rule only sees resolve() inline.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		await goto(listHref(queryWithSearch('')), { state: {} });
+		await tick();
+		if (pendingPlace) {
+			flyToPlace(pendingPlace);
+			pendingPlace = null;
+		}
+	}
+</script>
+
+<!-- The summary line ("12 farms · 4 restaurants"), with a spinner while a load is slow. -->
+{#snippet summaryLineWithSpinner()}
+	{#if businessesSlow}<Spinner class="size-3.5" />{/if}
+	{summaryText}
+{/snippet}
+
+<!-- The sheets stacked over the list, bottom first (SidePanel's `layers`). -->
+{#snippet sheets()}
+	{#each layers as layer, index (`${index}:${layer.kind}:${layer.id}`)}
+		<!-- The title is a business's or place's name: it keeps its capitals. -->
+		<SidePanelLayer
+			title={titleOf(layer)}
+			titleClass="normal-case"
+			covered={index < layers.length - 1}
+			onclose={closeLayer}
+		>
+			{#if layer.kind === 'business'}
+				<ExploreSheetsBusiness
+					detail={businessDetails[layer.id]}
+					{highlightedKey}
+					onopenbusiness={(slug) => openBusiness(slug)}
+					onopenplace={(key) => openPlace(key)}
+					onhover={(key) => (highlightedKey = key)}
+				/>
+			{:else}
+				<ExploreSheetsPlace
+					detail={placeDetails[layer.id]}
+					{highlightedKey}
+					onopenbusiness={(slug) => openBusiness(slug)}
+					onhover={(key) => (highlightedKey = key)}
+				/>
+			{/if}
+		</SidePanelLayer>
+	{/each}
+{/snippet}
+
+<SidePanel title="Explore" covered={layers.length > 0} layers={sheets}>
+	{#snippet panelTop()}
+		<!-- ✕ here drops the search, like the phone's bar. Tinted like the cards (Joe, 2026-11-26). -->
+		<SearchField
+			look="tinted"
+			value={typed}
+			bind:input={wideInput}
+			oninput={typedChanged}
+			onsearch={submitSearch}
+			onclear={() => search('')}
+			inputProps={{
+				...comboboxProps('explore-suggestions-wide', showWideSuggestions),
+				onfocus: () => (wideFocused = true),
+				onblur: () => (wideFocused = false)
+			}}
+		/>
+		<!-- How many of each kind are in the list, like the phone's sheet says (Joe, 2026-11-26). -->
+		{#if !showWideSuggestions && businessesLoaded}
+			<p
+				data-slot="explore-summary"
+				class="flex items-center gap-2 px-1 pt-2 text-sm text-muted-foreground"
+			>
+				{@render summaryLineWithSpinner()}
+			</p>
+		{/if}
+	{/snippet}
+
+	{#snippet topBar()}
+		<!-- See-through like the sheets, floating over the map (Joe, 2026-11-26). -->
+		<SearchFieldTrigger
+			look="see-through"
+			value={query}
+			onopen={openSearch}
+			onclear={() => search('')}
+		/>
+	{/snippet}
+
+	{#snippet summary()}
+		<span class="inline-flex items-center gap-2">{@render summaryLineWithSpinner()}</span>
+	{/snippet}
+
+	{#snippet panel()}
+		{#if showWideSuggestions}
+			<ExploreSearchSuggestions
+				search={suggestions}
+				listId="explore-suggestions-wide"
+				onpick={pickSuggestion}
+			/>
+		{:else}
+			<ExploreResults
+				{businesses}
+				loaded={businessesLoaded}
+				slow={businessesSlow}
+				search={query}
+				hrefFor={businessHref}
+				{highlightedSlug}
+				onopen={(slug) => openBusiness(slug)}
+				onhover={(slug) => (highlightedKey = slug ? businessPinKey(slug) : null)}
+			/>
+			<div class="pt-4">
+				<Button href={resolve('old')} variant="link" class="px-0 text-muted-foreground">
+					See the previous design
+				</Button>
+			</div>
+		{/if}
+	{/snippet}
+
+	{#snippet background()}
+		<MapView
+			bind:this={mapView}
+			center={mapStartCenter}
+			zoom={mapStartZoom}
+			styles={mapStyles}
+			{pins}
+			clusterPins={!topLayer}
+			pinTones={sheetPinTones}
+			highlightedPin={highlightedKey}
+			onviewchange={(area) => (mapArea = area)}
+			onpinclick={pinClicked}
+			onpinhover={(key) => (highlightedKey = key)}
+			class="size-full"
+		/>
+	{/snippet}
+
+	<h1 class="sr-only">Explore</h1>
+	{@render children()}
+</SidePanel>
+
+<FullScreenOverlay open={searchOpen} title="Search" onclose={closeSearch}>
+	{#snippet top()}
+		<!-- Reddit-style plain gray box, ‹ inside it. ✕ here only empties the box, to type anew. -->
+		<SearchField
+			look="filled"
+			value={typed}
+			oninput={typedChanged}
+			onsearch={submitSearch}
+			onback={closeSearch}
+			inputProps={comboboxProps('explore-suggestions-screen', searchOpen && typingSomethingNew)}
+		/>
+	{/snippet}
+	<!-- The filters, right under the search bar (Joe, 2026-11-22); wide screens have them in the sidebar. -->
+	<div class="flex flex-col gap-4">
+		<ExploreFilters placement="search" />
+		{#if typingSomethingNew}
+			<ExploreSearchSuggestions
+				search={suggestions}
+				listId="explore-suggestions-screen"
+				onpick={pickSuggestion}
+			/>
+		{:else}
+			<p class="text-muted-foreground">Search businesses, farmers markets, products, or a town.</p>
+		{/if}
+	</div>
+</FullScreenOverlay>

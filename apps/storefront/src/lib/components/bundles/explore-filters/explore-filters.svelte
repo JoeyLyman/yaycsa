@@ -13,7 +13,6 @@
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Checkbox } from '#lib/components/bits-shadcn/checkbox/index.ts';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
@@ -40,12 +39,15 @@
 	/**
 	 * Show or hide one kind. Changes the address in place: no new step in the history (so
 	 * Back doesn't step through every tick), the page keeps its scroll and focus, and the
-	 * page state is kept, so the phone's search screen stays open.
+	 * page state is kept, so the phone's search screen (and any open sheets) stay open.
+	 * It stays on the page showing now: the list ("/") or a business's page ("/@slug").
 	 */
 	function setShown(kind: ExploreKind, show: boolean) {
 		const next = show ? [...shown, kind] : shown.filter((other) => other !== kind);
 		const query = queryWithShownKinds(page.url, next);
-		goto(query ? resolve(`?${query}`) : resolve(''), {
+		// The page showing now (already resolved, base path included), with the new filters.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`${page.url.pathname}${query ? `?${query}` : ''}`, {
 			replace: true,
 			reset: false,
 			state: page.state

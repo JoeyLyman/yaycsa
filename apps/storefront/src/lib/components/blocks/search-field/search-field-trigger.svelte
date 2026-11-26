@@ -8,6 +8,10 @@
 	- A plain magnifying-glass icon (not a button) sits on the left, in the spot the search
 	  screen's ‹ back button takes. The text starts where the search screen's text does, so
 	  it doesn't move when the screen fades in over the bar.
+
+	Looks: 'solid' (default) is opaque, like SearchField's outline look; 'see-through' lets
+	what's behind show through, blurred, like the sidebars and sheets (Joe, 2026-11-26: the
+	bar floating over Explore's map).
 -->
 <script lang="ts">
 	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
@@ -18,9 +22,12 @@
 		value = '',
 		placeholder = 'Search',
 		label = 'Search',
+		look = 'solid',
 		onopen,
 		onclear
 	}: {
+		/** 'solid': opaque. 'see-through': the sidebars' see-through, blurred background. */
+		look?: 'solid' | 'see-through';
 		/** The current search, shown in the bar. '' for none. */
 		value?: string;
 		/** Shown when there's no search. */
@@ -53,7 +60,10 @@
 		aria-label={value ? `${label}: ${value}` : label}
 		aria-haspopup="dialog"
 		class={[
-			'flex size-full items-center rounded-full border border-input bg-background ps-1 text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
+			'flex size-full items-center rounded-full border ps-1 text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
+			look === 'solid'
+				? 'border-input bg-background'
+				: 'border-sidebar-border bg-sidebar text-sidebar-foreground backdrop-blur-xl',
 			value ? 'pe-10' : 'pe-4'
 		]}
 		onclick={onopen}

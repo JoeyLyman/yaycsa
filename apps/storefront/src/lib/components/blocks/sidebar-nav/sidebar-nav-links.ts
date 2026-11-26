@@ -25,13 +25,15 @@ export function resolveNavHref(href: Path): ResolvedPathname {
  *   it's made absolute against the current URL before comparing; otherwise no tab would be
  *   highlighted until the page hydrates.
  * - The root link ("/", e.g. Explore) only matches the root itself; otherwise every page
- *   would count as "under" it.
+ *   would count as "under" it. An item can name other pages it stays current on
+ *   (`alsoCurrentOn`, e.g. Explore on /@slug).
  */
 export function isCurrentNavItem(
-	href: SidebarNavItem['href'],
+	item: Pick<SidebarNavItem, 'href' | 'alsoCurrentOn'>,
 	url: { href: string; pathname: string }
 ): boolean {
-	const linkPath = new URL(resolveNavHref(href), url.href).pathname;
+	const linkPath = new URL(resolveNavHref(item.href), url.href).pathname;
 	if (url.pathname === linkPath) return true;
+	if (item.alsoCurrentOn?.(url.pathname)) return true;
 	return !linkPath.endsWith('/') && url.pathname.startsWith(`${linkPath}/`);
 }

@@ -44,14 +44,17 @@ async function panelWidth(page: Page) {
 	return (await panel(page).boundingBox())?.width ?? 0;
 }
 
-/** The narrow sheet's top edge, in px from the top of the screen. */
+/**
+ * The narrow sheet's top edge, in px from the top of the screen. The sheet is the panel
+ * inside the wrapper: the wrapper stays put so sheets can layer over it.
+ */
 async function sheetTop(page: Page) {
-	return (await panel(page).boundingBox())?.y ?? 0;
+	return (await panel(page).locator('aside').boundingBox())?.y ?? 0;
 }
 
-/** The narrow sheet's handle (its name is Explore's summary line). */
+/** The narrow sheet's handle (its name is Explore's summary line, which follows the map). */
 function sheetHandle(page: Page) {
-	return panel(page).getByRole('button', { name: '32 farms · 13 restaurants' });
+	return panel(page).locator('aside > button[aria-expanded]');
 }
 
 /** The chevron on the current nav item (wide only). */
@@ -184,7 +187,7 @@ test.describe('app shell, wide', () => {
 		expect(new Set(titles.map((title) => title.font)).size).toBe(1);
 
 		const panelTitle = await panel(page).getByRole('heading', { name: 'Explore' }).boundingBox();
-		const searchBox = await panel(page).getByRole('searchbox', { name: 'Search' }).boundingBox();
+		const searchBox = await panel(page).getByRole('combobox', { name: 'Search' }).boundingBox();
 		expect(searchBox!.y).toBeGreaterThan(panelTitle!.y + panelTitle!.height);
 	});
 
@@ -240,8 +243,8 @@ test.describe('app shell, wide', () => {
 			})
 		);
 		for (const look of looks) {
-			// oklch(… / 0.85): see-through, but only a little.
-			expect(look.background).toMatch(/\/ 0\.85\)$/);
+			// oklch(… / 0.75): see-through, but only a little (Joe, 2026-11-26: a bit more than 0.85).
+			expect(look.background).toMatch(/\/ 0\.75\)$/);
 			expect(look.blur).toMatch(/^blur\(/);
 		}
 	});
@@ -288,7 +291,7 @@ test.describe('app shell, wide', () => {
 
 	test('a new search keeps the filters', async ({ page }) => {
 		await open(page, '/?show=farms');
-		const searchBox = panel(page).getByRole('searchbox', { name: 'Search' });
+		const searchBox = panel(page).getByRole('combobox', { name: 'Search' });
 		await searchBox.fill('Kale');
 		await searchBox.press('Enter');
 		await expect(page).toHaveURL(/\/\?show=farms&q=Kale$/);
@@ -395,13 +398,13 @@ test.describe('app shell, wide', () => {
 
 	test('search sits at the top of the panel and goes into the address', async ({ page }) => {
 		await open(page, '/');
-		const box = panel(page).getByRole('searchbox', { name: 'Search' });
+		const box = panel(page).getByRole('combobox', { name: 'Search' });
 		await expect(box).toBeVisible();
 
 		await box.fill('Leeks');
 		await box.press('Enter');
 		await expect(page).toHaveURL(/\/\?q=Leeks$/);
-		await expect(panel(page).getByText('Results for “Leeks” go here.')).toBeVisible();
+		await expect(panel(page).locator('[data-slot="explore-results"]')).toBeVisible();
 		await expect(box).toHaveValue('Leeks');
 		await expect(box).toBeFocused();
 
@@ -410,7 +413,7 @@ test.describe('app shell, wide', () => {
 		await expect(page).toHaveURL(/\/$/);
 		await expect(box).toHaveValue('');
 		await expect(box).toBeFocused();
-		await expect(panel(page).getByText('The Explore list goes here.')).toBeVisible();
+		await expect(panel(page).locator('[data-slot="explore-results"]')).toBeVisible();
 		await expect(panel(page).getByRole('button', { name: 'Clear search' })).toHaveCount(0);
 
 		// The amber magnifying glass submits too.
@@ -504,7 +507,7 @@ test.describe('app shell, narrow', () => {
 			.toEqual({ x: 0, y: 0, width: NARROW.width, height: NARROW.height });
 		// The page heading is for screen readers only, so nothing covers the map.
 		await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toHaveClass(/sr-only/);
-		await expect(page.getByText('The Explore list goes here.')).toBeHidden();
+		await expect(page.locator('[data-slot="explore-results"]')).toBeHidden();
 
 		const nav = page.getByRole('navigation', { name: 'Main' });
 		const handleBottom = (await handle.boundingBox())!.y + (await handle.boundingBox())!.height;
@@ -551,7 +554,7 @@ test.describe('app shell, narrow', () => {
 		const searchBottom = searchBox.y + searchBox.height;
 		expect(searchBox.y).toBe(16);
 		await expect.poll(async () => Math.round((await sheetTop(page)) - searchBottom)).toBe(16);
-		await expect(page.getByText('The Explore list goes here.')).toBeVisible();
+		await expect(page.locator('[data-slot="explore-results"]')).toBeVisible();
 
 		await navLink(page, 'Explore').click();
 		await expect(handle).toHaveAttribute('aria-expanded', 'false');
@@ -599,7 +602,7 @@ test.describe('app shell, narrow', () => {
 		await open(page, '/');
 		await sheetHandle(page).click();
 		const list = page.locator('[data-slot="side-panel-content"]');
-		// Make the placeholder list long enough to scroll.
+		// Make sure the list is long enough to scroll, however many businesses are on the map.
 		await list.evaluate((el) => {
 			const filler = document.createElement('div');
 			filler.style.height = '2000px';
@@ -636,7 +639,7 @@ test.describe('app shell, narrow', () => {
 		// ‹ (inside the search box) closes it.
 		await mapBar.click();
 		await expect(dialog).toBeVisible();
-		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+		await expect(dialog.getByRole('combobox', { name: 'Search' })).toBeFocused();
 		await dialog.getByRole('button', { name: 'Back' }).click();
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(/\/$/);
@@ -650,7 +653,7 @@ test.describe('app shell, narrow', () => {
 
 		// The magnifying glass submits: the search goes into the address and shows on the bar.
 		await mapBar.click();
-		await dialog.getByRole('searchbox', { name: 'Search' }).fill('Leeks');
+		await dialog.getByRole('combobox', { name: 'Search' }).fill('Leeks');
 		await dialog.getByRole('button', { name: 'Submit search' }).click();
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(/\/\?q=Leeks$/);
@@ -675,7 +678,7 @@ test.describe('app shell, narrow', () => {
 			await expect(filters.getByRole('checkbox', { name })).toBeChecked();
 		}
 		// Right under the search bar, 16px below it.
-		const searchBox = (await dialog.getByRole('searchbox', { name: 'Search' }).boundingBox())!;
+		const searchBox = (await dialog.getByRole('combobox', { name: 'Search' }).boundingBox())!;
 		const filtersTop = (await filters.boundingBox())!.y;
 		expect(filtersTop).toBeGreaterThan(searchBox.y + searchBox.height);
 		expect(filtersTop).toBeLessThanOrEqual(searchBox.y + searchBox.height + 24);
@@ -694,7 +697,7 @@ test.describe('app shell, narrow', () => {
 		// Opening it again shows the same choice; searching keeps it.
 		await page.getByRole('button', { name: 'Search', exact: true }).click();
 		await expect(filters.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
-		await dialog.getByRole('searchbox', { name: 'Search' }).fill('Leeks');
+		await dialog.getByRole('combobox', { name: 'Search' }).fill('Leeks');
 		await dialog.getByRole('button', { name: 'Submit search' }).click();
 		await expect(page).toHaveURL(/\/\?show=stores,restaurants,distributors&q=Leeks$/);
 	});
@@ -736,7 +739,7 @@ test.describe('app shell, narrow', () => {
 		expect(await box.boundingBox()).toEqual(mapBar);
 
 		// The text starts at the same spot as on the map bar, after the ‹ inside the box.
-		const searchbox = dialog.getByRole('searchbox', { name: 'Search' });
+		const searchbox = dialog.getByRole('combobox', { name: 'Search' });
 		const screenTextLeft = await searchbox.evaluate(
 			(el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)
 		);
@@ -747,7 +750,7 @@ test.describe('app shell, narrow', () => {
 		expect(back!.x + back!.width / 2).toBe(mapBarIconCenter);
 
 		// Focused, and still no border or ring around it.
-		await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+		await expect(dialog.getByRole('combobox', { name: 'Search' })).toBeFocused();
 		const look = await box.evaluate((el) => {
 			const style = getComputedStyle(el);
 			return { border: style.borderTopColor, shadow: style.boxShadow };

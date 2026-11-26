@@ -1,0 +1,378 @@
+/**
+ * Explore's facts that aren't in the database yet, from the demo data file
+ * (src/lib/api/demo-data): photos, the made-up numbers, fulfillment options, and who sold to
+ * whom. explore.remote.ts joins them to the database's businesses by slug.
+ *
+ * Everything here is counted or looked up from those facts when asked, never stored
+ * (no derived fields, data-conventions.md). When fulfillment options, orders and ratings
+ * exist, each function here switches to the real data and keeps its shape.
+ */
+import {
+	demoBusinesses,
+	demoFulfillmentOptions,
+	demoLocations,
+	demoSales,
+	demoStandIns,
+	type BusinessKind,
+	type DemoBusiness,
+	type DemoLocation
+} from '../demo-data/index.ts';
+import type {
+	ExploreBusiness,
+	ExploreBusinessDetail,
+	ExploreBusinessRef,
+	ExploreLocationDetail,
+	ExplorePlaceRef,
+	ExploreSuggestion,
+	ExploreSuggestionSections,
+	KindCounts
+} from './explore-types.ts';
+
+const businessBySlug = new Map(demoBusinesses.map((business) => [business.slug, business]));
+const locationByKey = new Map(demoLocations.map((location) => [location.key, location]));
+
+/** Each business's main location (its pin), by slug. */
+const mainLocationBySlug = new Map(
+	demoLocations
+		.filter((location) => location.isMainLocationOfBusiness)
+		.map((location) => [location.createdBySlug, location])
+);
+
+/** The kinds a business's own places can be (as opposed to markets and pickup spots). */
+const ownPlaceKinds = new Set(['farm', 'restaurant', 'store', 'distributor', 'farmstand']);
+
+/**
+ * Which kind a buyer counts as in "through 5 restaurants": the one its food goes on from.
+ * Our Table (a farm and a distributor) passes GTF's food on as a distributor.
+ */
+const resellerKindOrder: BusinessKind[] = ['distributor', 'store', 'restaurant', 'farm'];
+
+/** Which kind a seller counts as in "Buys from 3 farms": the one that makes the food. */
+const producerKindOrder: BusinessKind[] = ['farm', 'distributor', 'store', 'restaurant'];
+
+/** The first of `order` that the business is; its first kind if none (or 'farm' if it has none). */
+function groupKindOf(kinds: BusinessKind[], order: BusinessKind[]): BusinessKind {
+	return order.find((kind) => kinds.includes(kind)) ?? kinds[0] ?? 'farm';
+}
+
+/** Count businesses by the kind each is grouped under. */
+function countByKind(slugs: Iterable<string>, order: BusinessKind[]): KindCounts {
+	const counts: KindCounts = {};
+	for (const slug of slugs) {
+		const kinds = businessBySlug.get(slug)?.businessKinds ?? [];
+		const kind = groupKindOf(kinds, order);
+		counts[kind] = (counts[kind] ?? 0) + 1;
+	}
+	return counts;
+}
+
+/** The distinct buyers of a seller, most recent sale first. */
+function buyersOf(slug: string): string[] {
+	return [
+		...new Set(
+			demoSales
+				.filter((sale) => sale.sellerSlug === slug)
+				.toSorted((a, b) => b.lastSoldAt.localeCompare(a.lastSoldAt))
+				.map((sale) => sale.buyerSlug)
+		)
+	];
+}
+
+/** The distinct sellers a business bought from, most recent first. */
+function sellersOf(slug: string): string[] {
+	return [
+		...new Set(
+			demoSales
+				.filter((sale) => sale.buyerSlug === slug)
+				.toSorted((a, b) => b.lastSoldAt.localeCompare(a.lastSoldAt))
+				.map((sale) => sale.sellerSlug)
+		)
+	];
+}
+
+/** A seller's fulfillment options. */
+function optionsOf(slug: string) {
+	return demoFulfillmentOptions.filter((option) => option.sellerSlug === slug);
+}
+
+/** The card's numbers and photos for a business (by slug), from the file. */
+export function cardExtras(
+	slug: string
+): Pick<
+	ExploreBusiness,
+	'rating' | 'salesCount' | 'averagePercentToYaycsa' | 'photos' | 'sells' | 'buys'
+> {
+	const standIns = demoStandIns[slug];
+	const options = optionsOf(slug);
+	const buyers = buyersOf(slug);
+	const sellers = sellersOf(slug);
+	const sells =
+		options.length > 0 || buyers.length > 0
+			? {
+					pickup: options.filter((option) => option.kind === 'pickup').length,
+					delivery: options.filter((option) => option.kind === 'delivery').length,
+					through: countByKind(buyers, resellerKindOrder)
+				}
+			: null;
+	return {
+		rating: standIns?.rating ?? null,
+		salesCount: standIns?.salesCount ?? 0,
+		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
+		photos: businessBySlug.get(slug)?.photos ?? [],
+		sells,
+		buys: sellers.length > 0 ? countByKind(sellers, producerKindOrder) : null
+	};
+}
+
+/** A product's name from its taxonomy bit code: "leeks" → "Leeks". */
+export function productLabel(code: string): string {
+	const words = code.replaceAll('-', ' ');
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * Text made comparable: lowercase, apostrophes dropped ("Squirrel's" finds "squirrels"),
+ * everything else that isn't a letter or digit turned into single spaces.
+ */
+export function normalizeText(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/['’]/g, '')
+		.replace(/[^a-z0-9]+/g, ' ')
+		.trim();
+}
+
+/** True when `haystack` contains the normalized search, or its singular ("leeks" → "leek"). */
+function contains(haystack: string, search: string): boolean {
+	const text = normalizeText(haystack);
+	if (text.includes(search)) return true;
+	return search.length > 3 && search.endsWith('s') && text.includes(search.slice(0, -1));
+}
+
+/**
+ * True when a business matches a search typed into Explore: its name, a product it has
+ * available, or a place it has a pickup at ("PSU Farmers Market"). Empty search matches all.
+ */
+export function businessMatches(slug: string, name: string, search: string): boolean {
+	const wanted = normalizeText(search);
+	if (!wanted) return true;
+	if (contains(name, wanted)) return true;
+	const available = demoStandIns[slug]?.availableBitCodes ?? [];
+	if (available.some((code) => contains(productLabel(code), wanted))) return true;
+	return optionsOf(slug).some((option) => {
+		const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
+		return place ? contains(place.locationName, wanted) : false;
+	});
+}
+
+/** The business that added a location, and its own places' count (to tell them apart). */
+function ownPlacesOf(slug: string): DemoLocation[] {
+	return demoLocations.filter(
+		(location) => location.createdBySlug === slug && ownPlaceKinds.has(location.locationKind)
+	);
+}
+
+/**
+ * What to call a place: a market or pickup spot by its own name; a business's own place by the
+ * business ("Gathering Together Farm"), plus the place's name when it has several ("First
+ * Alternative Co-op, North store").
+ */
+function placeName(location: DemoLocation): string {
+	if (!ownPlaceKinds.has(location.locationKind)) return location.locationName;
+	const business = businessBySlug.get(location.createdBySlug);
+	if (!business) return location.locationName;
+	return ownPlacesOf(business.slug).length > 1
+		? `${business.name}, ${location.locationName}`
+		: business.name;
+}
+
+function placeRef(location: DemoLocation): ExplorePlaceRef {
+	return {
+		key: location.key,
+		name: placeName(location),
+		locationKind: location.locationKind,
+		city: location.city,
+		region: location.region,
+		point: location.point.coordinates
+	};
+}
+
+function businessRef(business: DemoBusiness, order: BusinessKind[]): ExploreBusinessRef {
+	const main = mainLocationBySlug.get(business.slug);
+	return {
+		slug: business.slug,
+		name: business.name,
+		businessKinds: business.businessKinds,
+		groupKind: groupKindOf(business.businessKinds, order),
+		city: main?.city ?? null,
+		region: main?.region ?? null,
+		point: main?.point.coordinates ?? null
+	};
+}
+
+/** Look up businesses by slug, skipping any the file doesn't have. */
+function refs(slugs: string[], order: BusinessKind[]): ExploreBusinessRef[] {
+	return slugs.flatMap((slug) => {
+		const business = businessBySlug.get(slug);
+		return business ? [businessRef(business, order)] : [];
+	});
+}
+
+/**
+ * A business's sheet, from what the database says about it (name, kinds, main location)
+ * plus the file's facts.
+ */
+export function businessDetail(seller: {
+	slug: string;
+	name: string;
+	businessKinds: BusinessKind[];
+	main: { city: string | null; region: string | null; point: [number, number] } | null;
+}): ExploreBusinessDetail {
+	const options = optionsOf(seller.slug);
+	return {
+		slug: seller.slug,
+		name: seller.name,
+		businessKinds: seller.businessKinds,
+		city: seller.main?.city ?? null,
+		region: seller.main?.region ?? null,
+		point: seller.main?.point ?? null,
+		website: businessBySlug.get(seller.slug)?.website ?? null,
+		...cardExtras(seller.slug),
+		pickups: options.flatMap((option) => {
+			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
+			return option.kind === 'pickup' && place
+				? [{ ...placeRef(place), optionName: option.name }]
+				: [];
+		}),
+		deliveries: options.filter((option) => option.kind === 'delivery').map((option) => option.name),
+		buyers: refs(buyersOf(seller.slug), resellerKindOrder),
+		sellers: refs(sellersOf(seller.slug), producerKindOrder)
+	};
+}
+
+/** A market's or pickup spot's sheet, by its key; null if there's no such place. */
+export function locationDetail(key: string): ExploreLocationDetail | null {
+	const location = locationByKey.get(key);
+	if (!location || !location.isShownOnPublicMap) return null;
+	const addedBy = businessBySlug.get(location.createdBySlug);
+	return {
+		...placeRef(location),
+		locationName: location.locationName,
+		addressLine1: location.addressLine1 ?? null,
+		postalCode: location.postalCode ?? null,
+		addedBy: addedBy ? businessRef(addedBy, producerKindOrder) : null,
+		sellersHere: demoFulfillmentOptions.flatMap((option) => {
+			const business = businessBySlug.get(option.sellerSlug);
+			return option.locationKey === key && business
+				? [{ ...businessRef(business, producerKindOrder), optionName: option.name }]
+				: [];
+		})
+	};
+}
+
+/** Distance between two points on the globe, in meters (haversine; close enough for sorting). */
+export function metersBetween(a: [number, number], b: [number, number]): number {
+	const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+	const [lon1, lat1] = a.map(toRadians);
+	const [lon2, lat2] = b.map(toRadians);
+	const h =
+		Math.sin((lat2 - lat1) / 2) ** 2 +
+		Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
+	return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/** "Farm · Restaurant" from a business's kinds. */
+function kindsLabel(kinds: BusinessKind[]): string {
+	return kinds.map((kind) => kind.charAt(0).toUpperCase() + kind.slice(1)).join(' · ');
+}
+
+/** "Portland, OR", or '' when the town isn't known. */
+function townLabel(city: string | null | undefined, region: string | null | undefined): string {
+	return [city, region].filter(Boolean).join(', ');
+}
+
+/** What each kind of place is called in a suggestion's second line. */
+const locationKindLabel: Record<string, string> = {
+	farmers_market: 'Farmers market',
+	pickup_spot: 'Pickup spot'
+};
+
+/** How many of each section to suggest. */
+const PER_SECTION = 4;
+
+/**
+ * YAYCSA's own suggestions for what's typed, matched everywhere (not just on the map) and
+ * closest to `center` first, with names that start with the text before names that only
+ * contain it: businesses, markets and pickup spots, and products.
+ */
+export function suggestionsFor(text: string, center: [number, number]): ExploreSuggestionSections {
+	const wanted = normalizeText(text);
+	if (wanted.length < 2) return { businesses: [], locations: [], products: [] };
+
+	/** Sorts names that start with the text first, then by distance from the map's center. */
+	const rank = (name: string, point: [number, number] | undefined) =>
+		(normalizeText(name).startsWith(wanted) ? 0 : 1e9) +
+		(point ? metersBetween(center, point) : 5e8);
+
+	const businesses: ExploreSuggestion[] = demoBusinesses
+		.filter((business) => contains(business.name, wanted))
+		.map((business) => {
+			const main = mainLocationBySlug.get(business.slug);
+			return { business, main, order: rank(business.name, main?.point.coordinates) };
+		})
+		.toSorted((a, b) => a.order - b.order)
+		.slice(0, PER_SECTION)
+		.map(({ business, main }) => ({
+			kind: 'business',
+			slug: business.slug,
+			label: business.name,
+			detail: kindsLabel(business.businessKinds),
+			town: townLabel(main?.city, main?.region)
+		}));
+
+	const locations: ExploreSuggestion[] = demoLocations
+		.filter(
+			(location) =>
+				location.isShownOnPublicMap &&
+				!ownPlaceKinds.has(location.locationKind) &&
+				contains(location.locationName, wanted)
+		)
+		.map((location) => ({
+			location,
+			order: rank(location.locationName, location.point.coordinates)
+		}))
+		.toSorted((a, b) => a.order - b.order)
+		.slice(0, PER_SECTION)
+		.map(({ location }) => ({
+			kind: 'location',
+			key: location.key,
+			label: location.locationName,
+			detail: locationKindLabel[location.locationKind] ?? '',
+			town: townLabel(location.city, location.region)
+		}));
+
+	/** Every product any business has available, with how many have it. */
+	const productCounts = new Map<string, number>();
+	for (const standIns of Object.values(demoStandIns)) {
+		for (const code of standIns.availableBitCodes) {
+			productCounts.set(code, (productCounts.get(code) ?? 0) + 1);
+		}
+	}
+	const products: ExploreSuggestion[] = [...productCounts]
+		.filter(([code]) => contains(productLabel(code), wanted))
+		.toSorted(
+			([a], [b]) =>
+				Number(!normalizeText(a).startsWith(wanted)) -
+					Number(!normalizeText(b).startsWith(wanted)) || a.localeCompare(b)
+		)
+		.slice(0, PER_SECTION)
+		.map(([code, count]) => ({
+			kind: 'product',
+			code,
+			label: productLabel(code),
+			detail: `${count} ${count === 1 ? 'business has' : 'businesses have'} it`,
+			town: ''
+		}));
+
+	return { businesses, locations, products };
+}

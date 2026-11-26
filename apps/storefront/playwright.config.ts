@@ -60,7 +60,8 @@ export default defineConfig({
 				'**/auth.spec.ts',
 				'**/offer-parity.spec.ts',
 				'**/app-shell.spec.ts',
-				'**/explore-map.spec.ts'
+				'**/explore-map.spec.ts',
+				'**/explore-list.spec.ts'
 			]
 		},
 		...(includeOldSpecs ? oldProjects : [])

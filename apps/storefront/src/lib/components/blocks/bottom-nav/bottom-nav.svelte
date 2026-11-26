@@ -72,7 +72,7 @@
 	<div class="{pillClass} min-w-0 flex-1">
 		{#each items as item (item.href)}
 			<!-- min-w-0 + flex-1: the tabs split the pill's width equally. -->
-			{@render link(item, isCurrentNavItem(item.href, page.url), 'min-w-0 flex-1')}
+			{@render link(item, isCurrentNavItem(item, page.url), 'min-w-0 flex-1')}
 		{/each}
 	</div>
 	{#if action}

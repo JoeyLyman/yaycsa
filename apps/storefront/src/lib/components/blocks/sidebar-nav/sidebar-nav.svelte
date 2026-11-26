@@ -124,7 +124,7 @@
 	{/if}
 	<Sidebar.Menu>
 		{#each items as item (item.href)}
-			{@render link(item, isCurrentNavItem(item.href, page.url))}
+			{@render link(item, isCurrentNavItem(item, page.url))}
 		{/each}
 	</Sidebar.Menu>
 	{#if action}

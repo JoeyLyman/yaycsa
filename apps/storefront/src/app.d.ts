@@ -13,6 +13,17 @@ declare global {
 		interface PageState {
 			/** Explore: the phone's full-screen search screen is open. */
 			searchOpen?: boolean;
+			/**
+			 * Explore: the sheets stacked on top of the list (design/explore.md, "Opening a
+			 * business"), bottom first: a business (`id` = its slug, also in the address) or a
+			 * market / pickup spot (`id` = its key). Each remembers where the map was before it
+			 * opened, so closing it puts the map back.
+			 */
+			exploreLayers?: {
+				kind: 'business' | 'location';
+				id: string;
+				viewBefore?: { center: [number, number]; zoom: number };
+			}[];
 		}
 		// interface Platform {}
 	}

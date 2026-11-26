@@ -15,6 +15,11 @@ export type SidebarNavItem = {
 	/** A Phosphor icon component, e.g. `MegaphoneIcon` from `phosphor-svelte/lib/MegaphoneIcon`. */
 	icon: Component<IconComponentProps>;
 	/**
+	 * Other pages this item is also highlighted on, by pathname (e.g. Explore stays current
+	 * on a business's page, /@slug, which opens over its list).
+	 */
+	alsoCurrentOn?: (pathname: string) => boolean;
+	/**
 	 * True when this item's page has a secondary panel (e.g. Explore). While it's the
 	 * current page, SidebarNav shows a chevron on it that opens/closes the panel. Must match
 	 * the page: true only if the page renders a SidePanel.

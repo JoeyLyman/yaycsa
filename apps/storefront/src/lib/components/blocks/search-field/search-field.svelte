@@ -4,16 +4,21 @@
 	- a ✕ that empties the box, shown while there's text;
 	- an amber magnifying-glass button on the right that submits (Enter does too).
 	Starts with `value` (the current search) and calls `onsearch` with the trimmed text on
-	submit; what to do with it is up to the caller.
+	submit; what to do with it is up to the caller. `oninput` reports the text as it's typed
+	(e.g. for suggestions), and `inputProps` adds attributes to the text box (e.g. a combobox's
+	ARIA and arrow-key handling).
 
 	Looks:
 	- outline (default): white box with a border and a focus ring;
-	- filled: a plain gray box with no border or focus ring (like Reddit's search screen).
+	- filled: a plain gray box with no border or focus ring (like Reddit's search screen);
+	- tinted: a see-through darker box with no border, like Explore's cards (Apple Maps
+	  style), with the focus ring.
 -->
 <script lang="ts">
 	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
 	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
+	import type { HTMLInputAttributes } from 'svelte/elements';
 	import * as InputGroup from '#lib/components/bits-shadcn/input-group/index.ts';
 	import { cn } from '#lib/components/utils.ts';
 
@@ -23,9 +28,12 @@
 		label = 'Search',
 		look = 'outline',
 		class: className,
+		inputProps,
+		input = $bindable(null),
 		onback,
 		onsearch,
-		onclear
+		onclear,
+		oninput
 	}: {
 		/** The current search, shown in the box (e.g. from the address). '' for none. */
 		value?: string;
@@ -33,10 +41,22 @@
 		placeholder?: string;
 		/** Accessible name of the box. */
 		label?: string;
-		/** 'outline': white box with border and focus ring. 'filled': plain gray box. */
-		look?: 'outline' | 'filled';
+		/**
+		 * 'outline': white box with border and focus ring. 'filled': plain gray box. 'tinted':
+		 * see-through darker box, for a see-through panel.
+		 */
+		look?: 'outline' | 'filled' | 'tinted';
 		/** Extra classes for the form, e.g. its width. */
 		class?: string;
+		/**
+		 * Extra attributes for the text box: e.g. role="combobox" with its aria-* attributes,
+		 * and onkeydown / onfocus / onblur handlers.
+		 */
+		inputProps?: Omit<HTMLInputAttributes, 'type' | 'files' | 'value'>;
+		/** The text box element (bindable), e.g. to take the focus away after picking a suggestion. */
+		input?: HTMLInputElement | null;
+		/** Called with the text (untrimmed) each time it changes as you type or clear. */
+		oninput?: (text: string) => void;
 		/** If given, a ‹ back button inside the box on the left calls it (e.g. closes a search screen). */
 		onback?: () => void;
 		/** Called with the trimmed text when the search is submitted ('' to clear it). */
@@ -54,12 +74,10 @@
 	 */
 	let draft = $derived(value);
 
-	/** The text box, so ✕ can put the cursor back in it. */
-	let input = $state<HTMLInputElement | null>(null);
-
 	function clear() {
 		draft = '';
 		input?.focus();
+		oninput?.('');
 		onclear?.();
 	}
 </script>
@@ -77,7 +95,8 @@
 			'h-10 rounded-full',
 			look === 'outline' && 'bg-background dark:bg-input/30',
 			look === 'filled' &&
-				'border-transparent bg-muted has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-muted'
+				'border-transparent bg-muted has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-muted',
+			look === 'tinted' && 'border-transparent bg-foreground/6 dark:bg-foreground/8'
 		)}
 	>
 		{#if onback}
@@ -104,10 +123,12 @@
 			The browser's own ✕ for search boxes is hidden; ours below works everywhere.
 		-->
 		<InputGroup.Input
+			{...inputProps}
 			bind:ref={input}
 			type="search"
 			name="q"
 			bind:value={draft}
+			oninput={(event) => oninput?.(event.currentTarget.value)}
 			{placeholder}
 			aria-label={label}
 			autocomplete="off"

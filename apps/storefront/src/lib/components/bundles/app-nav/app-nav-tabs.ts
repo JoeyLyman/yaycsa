@@ -23,9 +23,17 @@ const accountTab: SidebarNavItem = { label: 'Account', href: 'account', icon: Us
  * Buy-mode tabs (Joe, 2026-11-21). Explore is the home page, "/".
  * `hasPanel` must match the page: true only where the page renders a SidePanel.
  * Explore's filters expand under it in the sidebar while its panel is open (Joe, 2026-11-22).
+ * Explore stays the current tab on a business's page (/@slug), which opens over its list.
  */
 export const buyTabs: SidebarNavItem[] = [
-	{ label: 'Explore', href: '', icon: CompassIcon, hasPanel: true, panelMenu: ExploreFilters },
+	{
+		label: 'Explore',
+		href: '',
+		icon: CompassIcon,
+		hasPanel: true,
+		panelMenu: ExploreFilters,
+		alsoCurrentOn: (pathname) => pathname.startsWith('/@')
+	},
 	{ label: 'Cart', href: 'cart', icon: ShoppingCartIcon },
 	{ label: 'Orders', href: 'orders', icon: ReceiptIcon },
 	accountTab
