@@ -1,30 +1,41 @@
-import type { PanelState } from '#lib/components/layouts/app-shell/index.ts';
-
 /** How far (px) the sheet must be dragged to switch heights on release; shorter drags spring back. */
-const SNAP_DISTANCE = 60;
+export const SNAP_DISTANCE = 60;
 
 /** How far (px) a mouse/pen press must move before it's a drag rather than a click. */
 const DRAG_THRESHOLD = 6;
 
 /**
- * The narrow bottom sheet's drag gestures (SidePanel uses one of these):
+ * The heights a bottom sheet can rest at, as the drag gestures see them. SidePanel's
+ * Explore sheet has two (peek, expanded); a layered sheet (SidePanelLayer) has three.
+ */
+export interface SheetHeights {
+	/** True while the sheet only peeks: its list is hidden then, so it can't be pulled down. */
+	readonly atPeek: boolean;
+	/** A drag ended `distance` px from where the sheet rests (down is positive): pick a height. */
+	release(distance: number): void;
+	/** The handle was tapped, clicked or pressed with Enter. */
+	tap(): void;
+}
+
+/**
+ * A bottom sheet's drag gestures (SidePanel and SidePanelLayer each use one):
  * - the handle: drag it up or down with a finger, pen or mouse; a tap or click (or Enter)
- *   switches between the two heights;
- * - the list: pull it down while it's scrolled to the very top to drop the sheet to its
- *   peek. Anywhere else in the list, or pulling up, just scrolls it.
- * While dragging, the sheet follows the pointer. On release it switches heights if it
- * moved far enough (SNAP_DISTANCE), otherwise it springs back.
+ *   switches heights (`SheetHeights.tap`);
+ * - the list: pull it down while it's scrolled to the very top to drag the sheet down.
+ *   Anywhere else in the list, or pulling up, just scrolls it.
+ * While dragging, the sheet follows the pointer. On release, `SheetHeights.release` picks
+ * the height to settle at (usually switching only past SNAP_DISTANCE).
  */
 export class SheetDrag {
 	/**
 	 * How far the sheet is being dragged right now, in px from where it rests (down is
-	 * positive). null when no drag is in progress; SidePanel turns the sheet's animation
-	 * off while it isn't null, so the sheet follows the finger with no delay.
+	 * positive). null when no drag is in progress; the sheet turns its animation off while
+	 * it isn't null, so it follows the finger with no delay.
 	 */
 	distance = $state<number | null>(null);
 
-	/** The shell's panel state, whose `sheetExpanded` the gestures change. */
-	#panel: PanelState;
+	/** The sheet's heights, which the gestures change. */
+	#panel: SheetHeights;
 
 	/**
 	 * The press on the handle in progress: where it started, and whether it has moved far
@@ -38,16 +49,15 @@ export class SheetDrag {
 	 */
 	#ignoreClick = false;
 
-	constructor(panel: PanelState) {
+	constructor(panel: SheetHeights) {
 		this.#panel = panel;
 	}
 
-	/** End a drag: switch heights if it went far enough, else spring back. */
+	/** End a drag: let the sheet pick its height (or spring back). */
 	#finish() {
 		const distance = this.distance ?? 0;
 		this.distance = null;
-		if (this.#panel.sheetExpanded && distance > SNAP_DISTANCE) this.#panel.collapseSheet();
-		else if (!this.#panel.sheetExpanded && distance < -SNAP_DISTANCE) this.#panel.expandSheet();
+		this.#panel.release(distance);
 	}
 
 	/** Swallow the click the browser fires right after a drag ends. */
@@ -87,7 +97,7 @@ export class SheetDrag {
 		},
 		onclick: () => {
 			if (this.#ignoreClick) return;
-			this.#panel.toggleSheet();
+			this.#panel.tap();
 		}
 	};
 
@@ -110,7 +120,7 @@ export class SheetDrag {
 		const onTouchStart = (event: TouchEvent) => {
 			touchPulling = false;
 			touchStartY =
-				this.#panel.sheetExpanded && event.touches.length === 1 ? event.touches[0].clientY : null;
+				!this.#panel.atPeek && event.touches.length === 1 ? event.touches[0].clientY : null;
 		};
 
 		const onTouchMove = (event: TouchEvent) => {
@@ -143,7 +153,7 @@ export class SheetDrag {
 
 		const onPointerDown = (event: PointerEvent) => {
 			if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0) return;
-			if (!this.#panel.sheetExpanded || list.scrollTop > 0) return;
+			if (this.#panel.atPeek || list.scrollTop > 0) return;
 			mousePress = { startY: event.clientY, isDrag: false };
 		};
 

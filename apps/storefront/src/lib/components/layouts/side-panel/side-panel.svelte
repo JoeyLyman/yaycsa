@@ -30,6 +30,10 @@
 	            (both are a little see-through), so it never moves when they open or
 	            close. Narrow: behind the top bar, the sheet and the nav. It's told how much
 	            of it those cover (--background-inset-top / -bottom / -left).
+	- layers:   optional sheets stacked on top of the panel (e.g. a business opened from
+	            Explore's list): SidePanelLayer components. Wide: each covers the panel, the
+	            same size. Narrow: each is its own bottom sheet over this one. Pass `covered`
+	            while any are open, so the panel under them hides once they've slid in.
 	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
 	            With a background, it comes after the background, so keep it out of the
 	            flow (e.g. a screen-reader-only heading) or position it over the background.
@@ -40,32 +44,54 @@
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
-	import { SheetDrag } from './side-panel-sheet-drag.svelte.ts';
+	import { SheetDrag, SNAP_DISTANCE } from './side-panel-sheet-drag.svelte.ts';
 
 	let {
 		title,
+		covered = false,
 		panel,
 		panelTop,
 		summary,
 		topBar,
 		background,
+		layers,
 		children
 	}: {
 		/** The panel's name, e.g. "Explore": its heading (wide) and accessible name. */
 		title: string;
+		/**
+		 * True while a layer (`layers`) is open on top of the panel. The panel then hides
+		 * (once the layer has slid over it), so a see-through layer doesn't show it through.
+		 */
+		covered?: boolean;
 		panel: Snippet;
 		panelTop?: Snippet;
 		summary?: Snippet;
 		topBar?: Snippet;
 		background?: Snippet;
+		layers?: Snippet;
 		children: Snippet;
 	} = $props();
 
 	/** The shell's shared panel state: `open` (wide side panel) and `sheetExpanded` (narrow sheet). */
 	const panelState = usePanel();
 
-	/** The narrow sheet's drag gestures, and how far it's being dragged right now. */
-	const drag = new SheetDrag(panelState);
+	/**
+	 * The narrow sheet's drag gestures, and how far it's being dragged right now. Two
+	 * heights: dragging past SNAP_DISTANCE switches; a tap on the handle toggles.
+	 */
+	const drag = new SheetDrag({
+		get atPeek() {
+			return !panelState.sheetExpanded;
+		},
+		release(distance) {
+			if (panelState.sheetExpanded && distance > SNAP_DISTANCE) panelState.collapseSheet();
+			else if (!panelState.sheetExpanded && distance < -SNAP_DISTANCE) panelState.expandSheet();
+		},
+		tap() {
+			panelState.toggleSheet();
+		}
+	});
 
 	/** The shell's primary sidebar (shadcn): `state` is "expanded" or "collapsed" to icons. */
 	const sidebar = useSidebar();
@@ -153,9 +179,13 @@
 		Wide: this wrapper's width animates between 0 and the panel width, clipping the panel,
 		which is pinned to the wrapper's right edge: so the panel's right edge appears first
 		and it seems to slide out from behind the primary sidebar. When closed it's `inert`.
+		Layers sit in the same box, on top of the panel, so they open and close with it.
 
-		Narrow: this wrapper is the sheet, fixed to the bottom of the screen at its expanded
-		height and moved down by sheetOffset. The floating nav (z-50) stays on top of it.
+		Narrow: this wrapper is fixed to the bottom of the screen at the expanded sheet's height,
+		and lets clicks through to the map (pointer-events-none). The sheet inside it (the
+		aside) is moved down by sheetOffset, and each layer is its own sheet in the same box.
+		The wrapper itself must not move: a moved (transformed) box would also drag along the
+		layers' own positioning. The floating nav (z-50) stays on top.
 
 		Wide, z-5: above the page's background (e.g. the map), below the primary sidebar (z-10).
 
@@ -169,18 +199,28 @@
 		inert={!isMobile.current && !panelState.open}
 		style:--sheet-offset={sheetOffset}
 		class={[
-			'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-(--sheet-height) max-md:translate-y-(--sheet-offset) max-md:duration-300 max-md:ease-out',
-			drag.distance === null && 'max-md:motion-safe:transition-[translate]',
+			'max-md:pointer-events-none max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-(--sheet-height)',
 			'md:sticky md:top-0 md:z-5 md:flex md:h-svh md:w-0 md:shrink-0 md:justify-end md:self-start md:overflow-hidden md:duration-200 md:ease-linear md:data-[state=open]:w-(--panel-width) md:motion-safe:transition-[width]'
 		]}
 	>
 		<!--
 			bg-sidebar is a little see-through (the theme's --sidebar color), and backdrop-blur
 			softens whatever is behind it (e.g. the map), like Apple Maps.
+
+			Covered by a layer: hidden, but only once the layer has slid over it (visibility
+			waits out the 300ms transition), and shown again at once when the layer goes.
 		-->
 		<aside
 			aria-label={title}
-			class="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground backdrop-blur-xl max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.08)] md:w-(--panel-width) md:shrink-0 md:border-e"
+			data-covered={covered || undefined}
+			class={[
+				'flex h-full w-full flex-col bg-sidebar text-sidebar-foreground backdrop-blur-xl max-md:pointer-events-auto max-md:translate-y-(--sheet-offset) max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.08)] max-md:ease-out md:w-(--panel-width) md:shrink-0 md:border-e',
+				drag.distance === null
+					? 'max-md:motion-safe:transition-[translate,visibility] max-md:motion-safe:duration-300'
+					: 'motion-safe:transition-[visibility] motion-safe:duration-300',
+				'md:motion-safe:transition-[visibility] md:motion-safe:duration-300',
+				covered && 'invisible'
+			]}
 		>
 			<!--
 				Wide: the title row, lined up with the sidebar's and the page's header rows, then
@@ -237,6 +277,10 @@
 				{@render panel()}
 			</div>
 		</aside>
+
+		{#if layers}
+			{@render layers()}
+		{/if}
 	</div>
 
 	<div class={['min-w-0 flex-1', topBar && 'max-md:pt-(--top-bar-height)']}>
