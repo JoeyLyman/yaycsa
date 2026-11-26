@@ -1,7 +1,7 @@
 <!--
 	One business in Explore's list (design/explore.md, "The card"), top to bottom:
 	1. name
-	2. kinds: "Farm · Restaurant · Store"
+	2. kinds, each with a little icon: "Farm · Restaurant · Store"
 	3. "★ 4.8 (435 sales) · Albany, OR · 12 mi" (distance from the map's center)
 	4. if it sells: "3 direct pickup · 4 direct delivery · through 5 restaurants · …"
 	5. if it buys: "Buys from 3 farms · 1 distributor"
@@ -22,9 +22,10 @@
 -->
 <script lang="ts">
 	import type { ExploreBusiness } from '#lib/api/shop/explore-types.ts';
+	import ExploreResultsKinds from './explore-results-kinds.svelte';
 	import ExploreResultsPhotos from './explore-results-photos.svelte';
 	import ExploreResultsRating from './explore-results-rating.svelte';
-	import { buysLine, kindsLine, percentLine, sellsLine } from './explore-results-lines.ts';
+	import { buysLine, percentLine, sellsLine } from './explore-results-lines.ts';
 
 	let {
 		business,
@@ -44,8 +45,6 @@
 		onhover?: (slug: string | null) => void;
 	} = $props();
 
-	/** Line 2: what it is. '' if the business hasn't said. */
-	const kinds = $derived(kindsLine(business.businessKinds));
 	/** Line 4: how to get its food; '' when it doesn't sell. */
 	const sells = $derived(sellsLine(business.sells));
 	/** Line 5: who it buys from; '' when it hasn't bought anything. */
@@ -80,7 +79,7 @@
 	<h3 class="font-heading text-base leading-snug font-bold text-sidebar-foreground normal-case">
 		{business.name}
 	</h3>
-	{#if kinds}<p>{kinds}</p>{/if}
+	<ExploreResultsKinds kinds={business.businessKinds} />
 	<ExploreResultsRating {business} distanceMeters={business.distanceMeters} />
 	{#if sells}<p class="text-sidebar-foreground/85">{sells}</p>{/if}
 	{#if buys}<p class="text-sidebar-foreground/85">{buys}</p>{/if}

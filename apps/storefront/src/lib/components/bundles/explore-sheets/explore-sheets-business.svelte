@@ -15,11 +15,11 @@
 	import type { ExploreBusinessDetail, ExploreBusinessRef } from '#lib/api/shop/explore-types.ts';
 	import {
 		buysLine,
+		ExploreResultsKinds,
 		ExploreResultsPhotos,
 		ExploreResultsRating,
 		inCountOrder,
 		kindHeading,
-		kindsLine,
 		percentLine,
 		sellsLine
 	} from '#lib/components/bundles/explore-results/index.ts';
@@ -95,7 +95,6 @@
 {:else if detail === null}
 	<p class="py-4 text-muted-foreground">This business isn't on yaycsa.</p>
 {:else}
-	{@const kinds = kindsLine(detail.businessKinds)}
 	{@const sells = sellsLine(detail.sells)}
 	{@const buys = buysLine(detail.buys)}
 	{@const percent = percentLine(detail.averagePercentToYaycsa)}
@@ -111,7 +110,7 @@
 		{/if}
 
 		<div class="flex flex-col gap-0.5 text-muted-foreground">
-			{#if kinds}<p>{kinds}</p>{/if}
+			<ExploreResultsKinds kinds={detail.businessKinds} />
 			<ExploreResultsRating business={detail} />
 			{#if sells}<p class="text-sidebar-foreground/85">{sells}</p>{/if}
 			{#if buys}<p class="text-sidebar-foreground/85">{buys}</p>{/if}
