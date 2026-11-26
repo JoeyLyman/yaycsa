@@ -35,12 +35,8 @@ const commonTypes = gql`
         id: ID!
         createdAt: DateTime!
         updatedAt: DateTime!
-        "The business that created it; only it can edit it. Pins show it (\\"Added by …\\")."
+        "The seller that created it, its only link to a seller; only it can edit it. Pins show it (\\"Added by …\\")."
         createdBySeller: Seller!
-        "The business at this place, when it has a Seller record."
-        businessSeller: Seller
-        "The business's name when it has no Seller record."
-        businessNameWhenNoSellerId: String
         locationName: String!
         locationKind: LocationKind!
         addressLine1: String
@@ -50,6 +46,7 @@ const commonTypes = gql`
         postalCode: String
         countryCode: String
         point: GeoPoint!
+        "The pin for its seller's business, and what distances are measured to. At most one per seller."
         isMainLocationOfBusiness: Boolean!
         isShownOnPublicMap: Boolean!
         otherSellersCanUse: OtherSellersCanUse!
@@ -60,8 +57,6 @@ export const adminApiExtensions = gql`
     ${commonTypes}
 
     input CreateLocationInput {
-        businessSellerId: ID
-        businessNameWhenNoSellerId: String
         locationName: String!
         locationKind: LocationKind!
         addressLine1: String
@@ -71,7 +66,7 @@ export const adminApiExtensions = gql`
         postalCode: String
         countryCode: String
         point: GeoPointInput!
-        "Only for the acting seller's own place (businessSellerId = actingSellerId)."
+        "Default false. A seller has at most one."
         isMainLocationOfBusiness: Boolean
         "Default true."
         isShownOnPublicMap: Boolean
@@ -82,8 +77,6 @@ export const adminApiExtensions = gql`
     "Leave a field out to keep it; null clears an optional one."
     input UpdateLocationInput {
         id: ID!
-        businessSellerId: ID
-        businessNameWhenNoSellerId: String
         locationName: String
         locationKind: LocationKind
         addressLine1: String
@@ -132,7 +125,7 @@ export const shopApiExtensions = gql`
     }
 
     extend type ShopSeller {
-        "The business's locations shown on the public map."
+        "The locations this seller added that are shown on the public map: its own places and its pickup spots, main one first."
         locations: [Location!]!
     }
 

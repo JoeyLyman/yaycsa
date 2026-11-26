@@ -20,8 +20,6 @@ export interface GeoPointInput {
 
 /** The fields a seller sets on a location (create: required ones must be there). */
 interface LocationFields {
-    businessSellerId?: ID | null;
-    businessNameWhenNoSellerId?: string | null;
     locationName?: string;
     locationKind?: LocationKind;
     addressLine1?: string | null;
@@ -73,15 +71,7 @@ export interface NearbySeller {
 }
 
 /** The optional text fields: '' or spaces count as empty (stored as null). */
-const OPTIONAL_TEXT_FIELDS = [
-    'businessNameWhenNoSellerId',
-    'addressLine1',
-    'addressLine2',
-    'city',
-    'region',
-    'postalCode',
-    'countryCode',
-] as const;
+const OPTIONAL_TEXT_FIELDS = ['addressLine1', 'addressLine2', 'city', 'region', 'postalCode', 'countryCode'] as const;
 
 /** nearbySellers returns this many unless asked for fewer; never more than NEARBY_MAX. */
 const NEARBY_DEFAULT = 50;
@@ -95,26 +85,24 @@ export class LocationService {
     findCreatedBy(ctx: RequestContext, createdBySellerId: ID): Promise<Location[]> {
         return this.connection.getRepository(ctx, Location).find({
             where: { createdBySellerId },
-            relations: ['createdBySeller', 'businessSeller'],
+            relations: ['createdBySeller'],
             order: { createdAt: 'DESC' },
         });
     }
 
-    /** A business's locations shown on the public map: main location first, then by name. */
-    findPublicForBusiness(ctx: RequestContext, businessSellerId: ID): Promise<Location[]> {
+    /** A seller's locations shown on the public map: main location first, then by name. */
+    findPublicCreatedBy(ctx: RequestContext, createdBySellerId: ID): Promise<Location[]> {
         return this.connection.getRepository(ctx, Location).find({
-            where: { businessSellerId, isShownOnPublicMap: true },
-            relations: ['createdBySeller', 'businessSeller'],
+            where: { createdBySellerId, isShownOnPublicMap: true },
+            relations: ['createdBySeller'],
             order: { isMainLocationOfBusiness: 'DESC', locationName: 'ASC' },
         });
     }
 
     async create(ctx: RequestContext, input: CreateLocationInput, actingSellerId: ID): Promise<Location> {
-        await this.assertSellerExists(ctx, actingSellerId, 'actingSellerId');
+        await this.assertSellerExists(ctx, actingSellerId);
         const location = new Location({
             createdBySellerId: actingSellerId,
-            businessSellerId: null,
-            businessNameWhenNoSellerId: null,
             addressLine1: null,
             addressLine2: null,
             city: null,
@@ -125,14 +113,14 @@ export class LocationService {
             isShownOnPublicMap: true,
             otherSellersCanUse: 'nobody',
         });
-        await this.applyFields(ctx, location, input, actingSellerId);
+        await this.applyFields(ctx, location, input);
         const saved = await this.connection.getRepository(ctx, Location).save(location);
         return this.findOneOrThrow(ctx, saved.id);
     }
 
     async update(ctx: RequestContext, input: UpdateLocationInput, actingSellerId: ID): Promise<Location> {
         const location = await this.findEditable(ctx, input.id, actingSellerId);
-        await this.applyFields(ctx, location, input, actingSellerId);
+        await this.applyFields(ctx, location, input);
         await this.connection.getRepository(ctx, Location).save(location);
         return this.findOneOrThrow(ctx, location.id);
     }
@@ -170,19 +158,18 @@ export class LocationService {
         const query = this.connection
             .getRepository(ctx, Location)
             .createQueryBuilder('location')
-            .innerJoinAndSelect('location.businessSeller', 'businessSeller')
-            .leftJoinAndSelect('location.createdBySeller', 'createdBySeller')
+            .innerJoinAndSelect('location.createdBySeller', 'seller')
             .addSelect(`ST_Distance(location.point, ${nearSql})`, 'distance_meters')
             .where('location.isMainLocationOfBusiness = true')
             .andWhere('location.isShownOnPublicMap = true')
-            .andWhere('businessSeller.deletedAt IS NULL')
+            .andWhere('seller.deletedAt IS NULL')
             .setParameters({ longitude, latitude })
             .orderBy('distance_meters', 'ASC')
             .limit(limit);
         if (kinds) {
             // businessKinds is stored as a JSON list in a text column: any of the given kinds.
             query.andWhere(
-                'jsonb_exists_any(CAST(businessSeller.customFields.businessKinds AS jsonb), CAST(:kinds AS text[]))',
+                'jsonb_exists_any(CAST(seller.customFields.businessKinds AS jsonb), CAST(:kinds AS text[]))',
                 { kinds },
             );
         }
@@ -200,7 +187,7 @@ export class LocationService {
 
         const { entities, raw } = await query.getRawAndEntities<{ distance_meters: string | number }>();
         return entities.map((location, index) => ({
-            seller: toShopSeller(location.businessSeller as Seller),
+            seller: toShopSeller(location.createdBySeller),
             location,
             distanceMeters: Number(raw[index].distance_meters),
         }));
@@ -209,7 +196,7 @@ export class LocationService {
     private async findOneOrThrow(ctx: RequestContext, id: ID): Promise<Location> {
         const location = await this.connection.getRepository(ctx, Location).findOne({
             where: { id },
-            relations: ['createdBySeller', 'businessSeller'],
+            relations: ['createdBySeller'],
         });
         if (!location) {
             throw new UserInputError(`Location '${id as string}' not found`);
@@ -233,25 +220,7 @@ export class LocationService {
      * Copy the given fields onto the location and check the result. A field left out
      * (undefined) stays as it is; null clears an optional one.
      */
-    private async applyFields(
-        ctx: RequestContext,
-        location: Location,
-        input: LocationFields,
-        actingSellerId: ID,
-    ): Promise<void> {
-        const hasText = (value: string | null | undefined) => !!value?.trim();
-        if (input.businessSellerId != null && hasText(input.businessNameWhenNoSellerId)) {
-            throw new UserInputError(
-                'Give businessSellerId or businessNameWhenNoSellerId, not both: with a Seller record, the name comes from it',
-            );
-        }
-
-        if (input.businessSellerId !== undefined) {
-            if (input.businessSellerId != null) {
-                await this.assertSellerExists(ctx, input.businessSellerId, 'businessSellerId');
-            }
-            location.businessSellerId = input.businessSellerId;
-        }
+    private async applyFields(ctx: RequestContext, location: Location, input: LocationFields): Promise<void> {
         for (const field of OPTIONAL_TEXT_FIELDS) {
             if (input[field] !== undefined) location[field] = input[field]?.trim() || null;
         }
@@ -268,8 +237,6 @@ export class LocationService {
         if (input.isShownOnPublicMap != null) location.isShownOnPublicMap = input.isShownOnPublicMap;
         if (input.otherSellersCanUse != null) location.otherSellersCanUse = input.otherSellersCanUse;
 
-        // With a Seller record, the business's name comes from it: no copy kept here.
-        if (location.businessSellerId != null) location.businessNameWhenNoSellerId = null;
         if (location.countryCode) {
             if (!/^[A-Za-z]{2}$/.test(location.countryCode)) {
                 throw new UserInputError('countryCode must be two letters, e.g. US');
@@ -277,40 +244,31 @@ export class LocationService {
             location.countryCode = location.countryCode.toUpperCase();
         }
         if (location.isMainLocationOfBusiness) {
-            await this.assertCanBeMainLocation(ctx, location, actingSellerId);
+            await this.assertOnlyMainLocation(ctx, location);
         }
     }
 
     /**
-     * A main location is a business's own pick: only the business itself can mark one
-     * (so nobody can take another business's main spot), and it can have only one.
+     * A seller has at most one main location (the database also enforces it). Checked here
+     * to say which location is already the main one.
      */
-    private async assertCanBeMainLocation(
-        ctx: RequestContext,
-        location: Location,
-        actingSellerId: ID,
-    ): Promise<void> {
-        if (location.businessSellerId == null || !idsAreEqual(location.businessSellerId, actingSellerId)) {
-            throw new UserInputError(
-                "Only a business's own location can be its main location (businessSellerId must be the acting seller)",
-            );
-        }
+    private async assertOnlyMainLocation(ctx: RequestContext, location: Location): Promise<void> {
         const currentMain = await this.connection.getRepository(ctx, Location).findOne({
-            where: { businessSellerId: location.businessSellerId, isMainLocationOfBusiness: true },
+            where: { createdBySellerId: location.createdBySellerId, isMainLocationOfBusiness: true },
         });
         if (currentMain && (location.id == null || !idsAreEqual(currentMain.id, location.id))) {
             throw new UserInputError(
-                `This business already has a main location ("${currentMain.locationName}"). Unmark it first.`,
+                `This seller already has a main location ("${currentMain.locationName}"). Unmark it first.`,
             );
         }
     }
 
-    private async assertSellerExists(ctx: RequestContext, id: ID, field: string): Promise<void> {
+    private async assertSellerExists(ctx: RequestContext, id: ID): Promise<void> {
         const seller = await this.connection
             .getRepository(ctx, Seller)
             .findOne({ where: { id, deletedAt: IsNull() }, select: ['id'] });
         if (!seller) {
-            throw new UserInputError(`${field}: seller '${id as string}' not found`);
+            throw new UserInputError(`actingSellerId: seller '${id as string}' not found`);
         }
     }
 

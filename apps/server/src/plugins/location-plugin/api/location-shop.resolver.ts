@@ -17,13 +17,13 @@ export class LocationShopResolver {
     }
 }
 
-/** ShopSeller.locations: a business's locations shown on the public map. */
+/** ShopSeller.locations: the locations a seller added that are shown on the public map. */
 @Resolver('ShopSeller')
 export class ShopSellerLocationsResolver {
     constructor(private locationService: LocationService) {}
 
     @ResolveField()
     locations(@Ctx() ctx: RequestContext, @Parent() seller: ShopSeller) {
-        return this.locationService.findPublicForBusiness(ctx, seller.id);
+        return this.locationService.findPublicCreatedBy(ctx, seller.id);
     }
 }
