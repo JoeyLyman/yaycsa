@@ -17,8 +17,7 @@ function wix(media: string): string {
  * `referrerpolicy="no-referrer"`: some sites (farmalbany.com) refuse photos asked for from
  * another site's page. All 113 links loaded as images on 2026-11-22.
  *
- * Rubinette is here with no location (its website is now a parked domain), so it counts as
- * one of GTF's restaurants but has no pin.
+ * Rubinette has no photos: its website is now a parked domain.
  */
 export const demoBusinesses: DemoBusiness[] = [
 	{

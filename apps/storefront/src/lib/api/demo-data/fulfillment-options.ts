@@ -17,8 +17,7 @@ const gtf = 'gathering-together-farm';
  *
  * GTF's are real: the restaurant fresh sheet in design/stories.md (deliveries, market
  * pickups, farm pickup) and the CSA pickup sites on gatheringtogetherfarm.com
- * (/pick-up-locations, read 2026-11-22), minus NW Hills Community Church in Corvallis, whose
- * address wasn't found. The other farms' markets come from the Portland and
+ * (/pick-up-locations, read 2026-11-22). The other farms' markets come from the Portland and
  * Corvallis-Albany market directories; their deliveries are made up.
  */
 export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
@@ -29,6 +28,7 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	pickup(gtf, 'Beaverton market pickup', 'beaverton-farmers-market'),
 	pickup(gtf, 'Newport market pickup', 'newport-farmers-market'),
 	pickup(gtf, 'Hillsdale market pickup', 'hillsdale-farmers-market'),
+	pickup(gtf, 'CSA pickup: NW Hills Community Church', 'csa-nw-hills-community-church'),
 	pickup(gtf, 'CSA pickup: Newport Wednesday', 'csa-newport'),
 	pickup(gtf, 'CSA pickup: Spring Garden Park', 'csa-spring-garden-park'),
 	pickup(gtf, 'CSA pickup: NE Hassalo St', 'csa-ne-hassalo'),

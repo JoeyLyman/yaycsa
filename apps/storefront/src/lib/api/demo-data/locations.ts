@@ -164,6 +164,16 @@ export const demoLocations: DemoLocation[] = [
 		address: '6839 SE Belmont St',
 		postalCode: '97215'
 	}),
+	// Inside Providore Fine Foods (Joe, 2026-11-26); the Census matched the street address.
+	own('rubinette', {
+		key: 'rubinette',
+		name: 'Rubinette',
+		kind: 'restaurant',
+		at: [-122.641938, 45.527228],
+		city: 'Portland',
+		address: '2340 NE Sandy Blvd',
+		postalCode: '97232'
+	}),
 	own('tastebud', {
 		key: 'tastebud',
 		name: 'Tastebud',
@@ -583,8 +593,21 @@ export const demoLocations: DemoLocation[] = [
 		'anyone'
 	),
 
-	// GTF's CSA pickups (gatheringtogetherfarm.com/pick-up-locations, read 2026-11-22). The
-	// Corvallis site, NW Hills Community Church, is left out: its address wasn't found.
+	// GTF's CSA pickups (gatheringtogetherfarm.com/pick-up-locations, read 2026-11-22).
+	// NW Hills Community Church's address is from Joe (2026-11-26), matched by the Census.
+	shared(
+		gtf,
+		{
+			key: 'csa-nw-hills-community-church',
+			name: 'NW Hills Community Church CSA pickup',
+			kind: 'pickup_spot',
+			at: [-123.287519, 44.593317],
+			city: 'Corvallis',
+			address: '3300 NW Walnut Blvd',
+			postalCode: '97330'
+		},
+		'nobody'
+	),
 	shared(
 		gtf,
 		{
