@@ -6,6 +6,7 @@
 export { demoBusinesses } from './businesses.ts';
 export { demoFulfillmentOptions } from './fulfillment-options.ts';
 export { demoLocations } from './locations.ts';
+export { demoOrders } from './orders.ts';
 export { demoSales } from './sales.ts';
 export { demoStandIns } from './stand-ins.ts';
 export type * from './types.ts';

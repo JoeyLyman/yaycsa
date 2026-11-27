@@ -77,6 +77,44 @@ export type DemoFulfillmentOption = {
 	name: string;
 	/** Where a pickup happens (a DemoLocation key). Deliveries have none. */
 	locationKey?: string;
+	/** When a pickup is open. Deliveries have none yet. */
+	schedule?: DemoSchedule;
+};
+
+/**
+ * When a pickup is open: the same hours on some days of each week, within a season. Shown
+ * as "Saturdays 9am – 3pm · Jun 13 – Nov 21" (Joe, 2026-11-27).
+ *
+ * Wall-clock times and calendar days at the pickup (Pacific time), the way a seller states
+ * them. When fulfillment options are real, their windows are stored as timestamptz like
+ * every other time (data-conventions.md); this is only the demo's stand-in.
+ */
+export type DemoSchedule = {
+	/** The days of the week it's open: 0 Sunday … 6 Saturday. */
+	days: number[];
+	/** Opening and closing time, 24-hour "HH:MM", e.g. "09:00", "15:00". */
+	opens: string;
+	closes: string;
+	/** The season's first and last day, "YYYY-MM-DD"; left out when it's open all year. */
+	season?: { from: string; to: string };
+};
+
+/** One quantity of one product in an order, e.g. 20 lb of leeks. */
+export type DemoOrderLine = {
+	/** The product, as a taxonomy bit code (server/src/seed-taxonomy.ts), e.g. "leeks". */
+	bitCode: string;
+	quantity: number;
+	/** "lb", "ct" (a count of bunches or heads), "dz" (dozen), "gal". */
+	unit: string;
+};
+
+/** One order a business placed with another: the stand-in for real orders. Made up. */
+export type DemoOrder = {
+	sellerSlug: string;
+	buyerSlug: string;
+	/** When it was placed (ISO timestamp, UTC). */
+	placedAt: string;
+	lines: DemoOrderLine[];
 };
 
 /**
