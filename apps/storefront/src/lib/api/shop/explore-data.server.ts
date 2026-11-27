@@ -1,7 +1,8 @@
 /**
  * Explore's facts that aren't in the database yet, from the demo data file
- * (src/lib/api/demo-data): photos, the made-up numbers, fulfillment options, and who sold to
- * whom. explore.remote.ts joins them to the database's businesses by slug.
+ * (src/lib/api/demo-data): photos, the made-up numbers, fulfillment options (and when each
+ * pickup is open), and who ordered what from whom. explore.remote.ts joins them to the
+ * database's businesses by slug.
  *
  * Everything here is counted or looked up from those facts when asked, never stored
  * (no derived fields, data-conventions.md). When fulfillment options, orders and ratings
@@ -11,6 +12,7 @@ import {
 	demoBusinesses,
 	demoFulfillmentOptions,
 	demoLocations,
+	demoOrders,
 	demoSales,
 	demoStandIns,
 	type BusinessKind,
@@ -22,6 +24,7 @@ import type {
 	ExploreBusinessDetail,
 	ExploreBusinessRef,
 	ExploreLocationDetail,
+	ExploreOrder,
 	ExplorePlaceRef,
 	ExploreSuggestion,
 	ExploreSuggestionSections,
@@ -93,6 +96,25 @@ function sellersOf(slug: string): string[] {
 /** A seller's fulfillment options. */
 function optionsOf(slug: string) {
 	return demoFulfillmentOptions.filter((option) => option.sellerSlug === slug);
+}
+
+/** How many of a pair's orders a sheet shows. */
+const RECENT_ORDERS = 6;
+
+/** A buyer's latest orders from a seller, newest first. */
+function ordersBetween(sellerSlug: string, buyerSlug: string): ExploreOrder[] {
+	return demoOrders
+		.filter((order) => order.sellerSlug === sellerSlug && order.buyerSlug === buyerSlug)
+		.toSorted((a, b) => b.placedAt.localeCompare(a.placedAt))
+		.slice(0, RECENT_ORDERS)
+		.map((order) => ({
+			placedAt: order.placedAt,
+			lines: order.lines.map((line) => ({
+				quantity: line.quantity,
+				unit: line.unit,
+				product: productLabel(line.bitCode)
+			}))
+		}));
 }
 
 /** The card's numbers and photos for a business (by slug), from the file. */
@@ -241,12 +263,18 @@ export function businessDetail(seller: {
 		pickups: options.flatMap((option) => {
 			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
 			return option.kind === 'pickup' && place
-				? [{ ...placeRef(place), optionName: option.name }]
+				? [{ ...placeRef(place), optionName: option.name, schedule: option.schedule ?? null }]
 				: [];
 		}),
 		deliveries: options.filter((option) => option.kind === 'delivery').map((option) => option.name),
-		buyers: refs(buyersOf(seller.slug), resellerKindOrder),
-		sellers: refs(sellersOf(seller.slug), producerKindOrder)
+		buyers: refs(buyersOf(seller.slug), resellerKindOrder).map((buyer) => ({
+			...buyer,
+			orders: ordersBetween(seller.slug, buyer.slug)
+		})),
+		sellers: refs(sellersOf(seller.slug), producerKindOrder).map((from) => ({
+			...from,
+			orders: ordersBetween(from.slug, seller.slug)
+		}))
 	};
 }
 
@@ -264,7 +292,13 @@ export function locationDetail(key: string): ExploreLocationDetail | null {
 		sellersHere: demoFulfillmentOptions.flatMap((option) => {
 			const business = businessBySlug.get(option.sellerSlug);
 			return option.locationKey === key && business
-				? [{ ...businessRef(business, producerKindOrder), optionName: option.name }]
+				? [
+						{
+							...businessRef(business, producerKindOrder),
+							optionName: option.name,
+							schedule: option.schedule ?? null
+						}
+					]
 				: [];
 		})
 	};
@@ -314,11 +348,13 @@ export function suggestionsFor(text: string, center: [number, number]): ExploreS
 		(normalizeText(name).startsWith(wanted) ? 0 : 1e9) +
 		(point ? metersBetween(center, point) : 5e8);
 
+	// Businesses show as their full card (Joe, 2026-11-27), so only ones with a place on the
+	// map (a main location) can be suggested.
 	const businesses: ExploreSuggestion[] = demoBusinesses
-		.filter((business) => contains(business.name, wanted))
-		.map((business) => {
+		.flatMap((business) => {
 			const main = mainLocationBySlug.get(business.slug);
-			return { business, main, order: rank(business.name, main?.point.coordinates) };
+			if (!main || !contains(business.name, wanted)) return [];
+			return [{ business, main, order: rank(business.name, main.point.coordinates) }];
 		})
 		.toSorted((a, b) => a.order - b.order)
 		.slice(0, PER_SECTION)
@@ -327,7 +363,17 @@ export function suggestionsFor(text: string, center: [number, number]): ExploreS
 			slug: business.slug,
 			label: business.name,
 			detail: kindsLabel(business.businessKinds),
-			town: townLabel(main?.city, main?.region)
+			town: townLabel(main.city, main.region),
+			card: {
+				slug: business.slug,
+				name: business.name,
+				businessKinds: business.businessKinds,
+				city: main.city,
+				region: main.region,
+				point: main.point.coordinates,
+				distanceMeters: metersBetween(center, main.point.coordinates),
+				...cardExtras(business.slug)
+			}
 		}));
 
 	const locations: ExploreSuggestion[] = demoLocations
@@ -348,7 +394,8 @@ export function suggestionsFor(text: string, center: [number, number]): ExploreS
 			key: location.key,
 			label: location.locationName,
 			detail: locationKindLabel[location.locationKind] ?? '',
-			town: townLabel(location.city, location.region)
+			town: townLabel(location.city, location.region),
+			locationKind: location.locationKind
 		}));
 
 	/** Every product any business has available, with how many have it. */

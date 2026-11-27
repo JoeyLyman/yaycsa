@@ -1,31 +1,35 @@
 <!--
 	A business's sheet on Explore (/@slug), a rough draft (Joe, 2026-11-26), top to bottom:
 	- a cover photo (its first photo);
-	- the card's lines: kinds, rating and town, how to get its food, who it buys from,
-	  % to YAYCSA; its website;
+	- its facts, the same as its card (kinds, rating and town, Offers, Sales, Purchases,
+	  % to YAYCSA); its website;
 	- the rest of its photos;
-	- Pick up: its farmstand, markets and CSA spots (each opens that place's sheet);
+	- Pick up: its farmstand, markets and CSA spots, each with when it's open (each opens that
+	  place's sheet);
 	- Delivery: its delivery options;
-	- Find its food at: the businesses that buy from it, by kind (each opens its sheet);
-	- Buys from: the businesses it buys from, by kind.
+	- Find its food at: the businesses that buy from it, by kind (each opens its sheet), each
+	  with its latest orders in a row that scrolls sideways (Joe, 2026-11-27);
+	- Buys from: the businesses it buys from, by kind, with its latest orders from each.
 	Each list's title has a dot in the color of its pins on the map. Ideas for later (tabs,
 	reviews) are in design/explore.md, "Business page ideas".
 -->
 <script lang="ts">
-	import type { ExploreBusinessDetail, ExploreBusinessRef } from '#lib/api/shop/explore-types.ts';
+	import type {
+		ExploreBusinessDetail,
+		ExploreBusinessRef,
+		ExploreOrder
+	} from '#lib/api/shop/explore-types.ts';
 	import {
-		buysLine,
-		ExploreResultsKinds,
+		ExploreResultsFacts,
 		ExploreResultsPhotos,
-		ExploreResultsRating,
 		inCountOrder,
-		kindHeading,
-		percentLine,
-		sellsLine
+		kindHeading
 	} from '#lib/components/bundles/explore-results/index.ts';
+	import ExploreSheetsOrders from './explore-sheets-orders.svelte';
 	import ExploreSheetsRow from './explore-sheets-row.svelte';
 	import ExploreSheetsSection from './explore-sheets-section.svelte';
 	import { businessPinKey, locationPinKey } from './explore-sheets-pins.ts';
+	import { scheduleText } from './explore-sheets-text.ts';
 
 	let {
 		detail,
@@ -46,13 +50,16 @@
 		onhover?: (key: string | null) => void;
 	} = $props();
 
+	/** A business in one of the sheet's lists, with its latest orders. */
+	type Trader = ExploreBusinessRef & { orders: ExploreOrder[] };
+
 	/** "Philomath, OR" from a town and state, or ''. */
 	function town(city: string | null, region: string | null) {
 		return [city, region].filter(Boolean).join(', ');
 	}
 
 	/** Businesses grouped by the kind they're listed under, in the card's order. */
-	function grouped(businesses: ExploreBusinessRef[]) {
+	function grouped(businesses: Trader[]) {
 		const kinds = [...new Set(businesses.map((business) => business.groupKind))];
 		return inCountOrder(
 			kinds.map((kind) => ({
@@ -72,7 +79,7 @@
 	}
 </script>
 
-{#snippet businessList(businesses: ExploreBusinessRef[])}
+{#snippet businessList(businesses: Trader[])}
 	{#each grouped(businesses) as group (group.kind)}
 		<p class="pt-1 text-xs font-semibold text-muted-foreground">
 			{kindHeading(group.kind)} ({group.businesses.length})
@@ -86,6 +93,7 @@
 				onclick={() => onopenbusiness(business.slug)}
 				{onhover}
 			/>
+			<ExploreSheetsOrders orders={business.orders} label="Recent orders: {business.name}" />
 		{/each}
 	{/each}
 {/snippet}
@@ -95,9 +103,6 @@
 {:else if detail === null}
 	<p class="py-4 text-muted-foreground">This business isn't on yaycsa.</p>
 {:else}
-	{@const sells = sellsLine(detail.sells)}
-	{@const buys = buysLine(detail.buys)}
-	{@const percent = percentLine(detail.averagePercentToYaycsa)}
 	<div data-slot="explore-sheets-business" class="flex flex-col gap-5 pt-1">
 		{#if detail.photos[0]}
 			<img
@@ -110,11 +115,7 @@
 		{/if}
 
 		<div class="flex flex-col gap-0.5 text-muted-foreground">
-			<ExploreResultsKinds kinds={detail.businessKinds} />
-			<ExploreResultsRating business={detail} />
-			{#if sells}<p class="text-sidebar-foreground/85">{sells}</p>{/if}
-			{#if buys}<p class="text-sidebar-foreground/85">{buys}</p>{/if}
-			{#if percent}<p class="text-xs">{percent}</p>{/if}
+			<ExploreResultsFacts business={detail} />
 			{#if detail.website}
 				<!-- Its own website, outside the app, so resolve() doesn't apply. -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -140,6 +141,7 @@
 					<ExploreSheetsRow
 						label={pickup.optionName}
 						detail={[pickup.name, town(pickup.city, pickup.region)].join(' · ')}
+						note={pickup.schedule ? scheduleText(pickup.schedule) : ''}
 						pinKey={locationPinKey(pickup.key)}
 						highlighted={highlightedKey === locationPinKey(pickup.key)}
 						onclick={() => onopenplace(pickup.key)}

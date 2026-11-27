@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Explore's list, business sheets and search (design/explore.md, round 2):
- * - the list follows the map: one card per pin;
+ * Explore's list, business sheets and search (design/explore.md, rounds 2 and 3):
+ * - the list follows the map: one card per pin; small moves leave it alone, bigger ones load
+ *   it again; its counted lines start with Offers, Sales, Purchases;
  * - a card opens the business's sheet (/@slug) on top of the list; a buyer inside it opens
  *   its own sheet on top; ✕ closes them one at a time, back to the list;
+ * - a business's sheet shows when each pickup is open and its latest orders with each buyer;
  * - a market's sheet opens on top without changing the address, and Back closes it;
- * - searching a product filters the list; picking a business on the phone's search screen
- *   opens it, and ✕ goes back to the list.
+ * - searching a product filters the list; business suggestions are full cards; picking a
+ *   business on the phone's search screen opens it, and ✕ goes back to the list.
  *
  * Needs the demo data in the database (`npm run seed:demo`): Gathering Together Farm sells
  * to Coquine, and the start view (Corvallis to Albany) has businesses with leeks.
@@ -42,6 +44,23 @@ function closeButton(page: Page, name: string) {
 	return page.getByRole('button', { name: `Close ${name}` }).locator('visible=true');
 }
 
+/** The list's businesses in order, by slug, joined into one string. */
+async function listOrder(page: Page) {
+	const slugs = await cards(page).evaluateAll((all) =>
+		all.map((card) => (card as HTMLElement).dataset.slug)
+	);
+	return slugs.join(',');
+}
+
+/** Drag the map with the mouse from one spot on the screen to another. */
+async function dragMap(page: Page, from: [number, number], to: [number, number]) {
+	await page.mouse.move(...from);
+	await page.mouse.down();
+	await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 5 });
+	await page.mouse.move(...to, { steps: 5 });
+	await page.mouse.up();
+}
+
 test.describe('Explore list and sheets, wide', () => {
 	test.use({ viewport: WIDE });
 
@@ -53,6 +72,48 @@ test.describe('Explore list and sheets, wide', () => {
 		// Line 3: rating, town and distance from the map's center.
 		// (The parts sit in a row with a gap, so there may be no spaces around the "·".)
 		await expect(card).toContainText(/★ \d\.\d.*·\s*.+, OR\s*·\s*[\d.]+ mi/);
+	});
+
+	test('the counted lines start with Offers, Sales and Purchases', async ({ page }) => {
+		await open(page);
+		const farmLines = page
+			.locator('[data-slug="gathering-together-farm"]')
+			.locator('[data-slot="explore-results-line"]');
+		await expect(farmLines).toHaveText([
+			/^Offers: \d+ pickup · \d+ delivery$/,
+			/^Sales: \d+ restaurants · \d+ grocery stores · \d+ distributors$/
+		]);
+		const storeLines = page
+			.locator('[data-slug="market-of-choice"]')
+			.locator('[data-slot="explore-results-line"]');
+		await expect(storeLines).toHaveText([/^Purchases: \d+ farms? · \d+ distributors?$/]);
+	});
+
+	test('small map moves leave the list alone; bigger ones load it again', async ({ page }) => {
+		await open(page);
+		const before = await listOrder(page);
+		// The map you can see is right of the panel (x > ~660).
+		await dragMap(page, [1000, 400], [1060, 440]);
+		await page.waitForTimeout(1500);
+		expect(await listOrder(page)).toBe(before);
+
+		await dragMap(page, [700, 150], [1200, 650]);
+		await expect.poll(() => listOrder(page), { timeout: 10_000 }).not.toBe(before);
+	});
+
+	test("a business's sheet shows when each pickup is open, and its latest orders", async ({
+		page
+	}) => {
+		await open(page, '/@gathering-together-farm');
+		const sheet = sheets(page).last();
+		await expect(sheet.locator('[data-pin-key="location:beaverton-farmers-market"]')).toContainText(
+			'Saturdays 9am – 3pm · Jun 13 – Nov 21'
+		);
+		// Each buyer has a row of its latest orders: a day, then what was in it.
+		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
+		await expect(orders.getByRole('listitem').first()).toHaveText(
+			/^[A-Z][a-z]{2} \d{1,2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
+		);
 	});
 
 	test('a card opens the business on top of the list; sheets stack and close one at a time', async ({
@@ -124,6 +185,18 @@ test.describe('Explore list and sheets, wide', () => {
 		// Fewer businesses, but some: the ones on the map that have leeks.
 		await expect.poll(async () => cards(page).count()).toBeLessThan(everything);
 		expect(await cards(page).count()).toBeGreaterThan(0);
+	});
+
+	test('business suggestions are full cards, the first one highlighted', async ({ page }) => {
+		await open(page);
+		const box = page.getByRole('combobox', { name: 'Search' }).locator('visible=true');
+		await box.pressSequentially('farm');
+		const businesses = page.locator(
+			'[data-slot="explore-search-suggestion"][data-kind="business"]'
+		);
+		await expect(businesses.first().locator('h3')).not.toBeEmpty();
+		await expect(businesses.first()).toContainText('Offers:');
+		await expect(businesses.first()).toHaveAttribute('aria-selected', 'true');
 	});
 });
 

@@ -4,8 +4,10 @@
 
 	The list goes in the secondary panel (a bottom sheet on phones), the map in the page:
 	- The list follows the map, like Airbnb: the businesses whose main location is on the map
-	  and whose kinds are shown (?show=), closest to the map's center first, loaded again after
-	  every move. The pins come from the same load. Close pins group into numbered circles.
+	  (plus a margin around it) and whose kinds are shown (?show=), closest to the map's center
+	  first. Like Apple Maps, small moves leave it alone; it loads again after a bigger move
+	  (explore-results-area.ts). The pins come from the same load. Close pins group into
+	  numbered circles.
 	- With a mouse, pointing at a card lights up its pin and pointing at a pin lights up its
 	  card.
 
@@ -15,7 +17,8 @@
 	so sheets stack; ✕ or Back closes them one at a time. The stack lives in the history
 	(page.state.exploreLayers), so Back works; a market's sheet doesn't change the address yet.
 	While a sheet is open, the map shows only its pins (the business bigger with a ring, its
-	activity in their own colors) and fits them into view; closing it puts the map back.
+	activity in their own colors) and fits them into view; closing it puts the map back, unless
+	the person moved the map themselves while it was open.
 
 	Search (?q=…, in the address so it can be shared, reloaded and undone with Back):
 	- wide: a search box under the panel's title; while typing, suggestions take the list's
@@ -67,7 +70,13 @@
 		readableQuery,
 		shownBusinessKinds
 	} from '#lib/components/bundles/explore-filters/index.ts';
-	import { ExploreResults, summaryLine } from '#lib/components/bundles/explore-results/index.ts';
+	import {
+		ExploreResults,
+		listAreaFor,
+		listAreaStillFits,
+		summaryLine,
+		type ListArea
+	} from '#lib/components/bundles/explore-results/index.ts';
 	import {
 		ExploreSearchState,
 		ExploreSearchSuggestions
@@ -158,36 +167,56 @@
 	const SLOW_LOAD_MS = 400;
 
 	/**
-	 * Load the businesses again when the map moves, the filters change or the search
-	 * changes. Only the latest load counts: one that comes back after a newer one started is
-	 * ignored.
+	 * What the list was last loaded for: the area (the view then, plus a margin), the search
+	 * and the shown kinds. A plain variable: only the effect below reads and writes it.
+	 * Undefined until the first load (and after a load fails, so the next move tries again).
+	 */
+	let listLoadedFor: { area: ListArea; search: string; kindsKey: string } | undefined;
+
+	/** Counts loads, so an answer can tell whether a newer load has started since. */
+	let latestLoad = 0;
+
+	/**
+	 * Load the businesses again when the search or the filters change, or when the map has
+	 * moved enough (listAreaStillFits): small moves leave the list and its order alone (Joe,
+	 * 2026-11-27). Only the latest load counts: one that comes back after a newer one started
+	 * is ignored.
 	 */
 	$effect(() => {
-		const area = mapArea;
+		const view = mapArea;
 		const search = query;
-		void shownKindsKey; // load again when the shown kinds change
-		if (!area) return;
+		const kindsKey = shownKindsKey;
+		if (!view) return;
+		const last = listLoadedFor;
+		if (
+			last &&
+			last.search === search &&
+			last.kindsKey === kindsKey &&
+			listAreaStillFits(last.area, view.bounds)
+		) {
+			return;
+		}
+		const area = listAreaFor(view.bounds);
+		listLoadedFor = { area, search, kindsKey };
 		const kinds = untrack(() => shownBusinessKinds(page.url));
-		/** True once a newer load has started (or the page has gone). */
-		let outdated = false;
+		const load = ++latestLoad;
 		const slowTimer = setTimeout(() => {
-			if (!outdated) businessesSlow = true;
+			if (load === latestLoad) businessesSlow = true;
 		}, SLOW_LOAD_MS);
-		exploreBusinesses({ bounds: area.bounds, center: area.center, kinds, q: search })
+		exploreBusinesses({ bounds: area.bounds, center: view.center, kinds, q: search })
 			.then((loaded) => {
-				if (outdated) return;
+				if (load !== latestLoad) return;
 				businesses = loaded;
 				businessesLoaded = true;
 			})
-			.catch((error) => console.error('Explore could not load businesses:', error))
+			.catch((error) => {
+				console.error('Explore could not load businesses:', error);
+				if (load === latestLoad) listLoadedFor = undefined;
+			})
 			.finally(() => {
 				clearTimeout(slowTimer);
-				if (!outdated) businessesSlow = false;
+				if (load === latestLoad) businessesSlow = false;
 			});
-		return () => {
-			outdated = true;
-			clearTimeout(slowTimer);
-		};
 	});
 
 	/** The phone's summary line: "12 farms · 20 restaurants · 6 stores". */
@@ -326,7 +355,24 @@
 		else mapView?.fitPoints([place.point], { maxZoom: 15 });
 	}
 
-	/** When sheets close, put the map back where it was before the lowest one opened. */
+	/**
+	 * How many of the open sheets (the lowest that many) the person has moved the map under
+	 * themselves: closing one of those leaves the map where they put it, instead of putting it
+	 * back (Joe, 2026-11-27). A sheet opened after the move fits the map again, so closing it
+	 * still goes back to their view. A plain variable: only read when sheets close.
+	 */
+	let userMovedUnder = 0;
+
+	/** The map reports a move: the list follows it, and a move the person made is noted. */
+	function mapMoved(area: MapViewArea) {
+		mapArea = area;
+		if (area.byUser) userMovedUnder = layers.length;
+	}
+
+	/**
+	 * When sheets close, put the map back where it was before the lowest one opened, unless
+	 * the person moved the map while it was open.
+	 */
 	$effect(() => {
 		const current = layers;
 		const before = previousLayers;
@@ -334,13 +380,16 @@
 		if (current.length >= before.length) return;
 		const closed = before[current.length];
 		const nowOnTop = current.at(-1);
+		// The lowest sheet closed is one deeper than what's left open.
+		const movedByUser = userMovedUnder > current.length;
+		userMovedUnder = Math.min(userMovedUnder, current.length);
 		// Back to a sheet that was already fitted: keep the view it had, don't fit again.
 		fittedFor = nowOnTop ? `${current.length}:${nowOnTop.kind}:${nowOnTop.id}` : '';
 		untrack(() => {
 			if (pendingPlace) {
 				flyToPlace(pendingPlace);
 				pendingPlace = null;
-			} else if (closed?.viewBefore) {
+			} else if (closed?.viewBefore && !movedByUser) {
 				mapView?.moveTo(closed.viewBefore);
 			}
 		});
@@ -697,9 +746,9 @@
 	{/snippet}
 
 	{#snippet topBar()}
-		<!-- See-through like the sheets, floating over the map (Joe, 2026-11-26). -->
+		<!-- See-through over the map, as dark as the wide search box (Joe, 2026-11-27). -->
 		<SearchFieldTrigger
-			look="see-through"
+			look="tinted"
 			value={query}
 			onopen={openSearch}
 			onclear={() => search('')}
@@ -746,7 +795,7 @@
 			clusterPins={!topLayer}
 			pinTones={sheetPinTones}
 			highlightedPin={highlightedKey}
-			onviewchange={(area) => (mapArea = area)}
+			onviewchange={mapMoved}
 			onpinclick={pinClicked}
 			onpinhover={(key) => (highlightedKey = key)}
 			class="size-full"

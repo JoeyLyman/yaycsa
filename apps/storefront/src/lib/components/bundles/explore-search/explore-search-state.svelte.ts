@@ -10,6 +10,9 @@ const PAUSE_MS = 200;
 /** The fewest letters that get suggestions. */
 const MIN_LETTERS = 2;
 
+/** The fewest letters the address lookup is asked about (explorePlaces' own limit). */
+const PLACE_MIN_LETTERS = 3;
+
 /**
  * Explore's search suggestions as you type (design/explore.md, "Search"): YAYCSA's own
  * (businesses, markets and pickup spots, products) first, then places from the address
@@ -24,6 +27,13 @@ export class ExploreSearchState {
 
 	/** Towns and addresses for (about) `shownFor`, from the address lookup. */
 	places = $state.raw<ExploreSuggestion[]>([]);
+
+	/**
+	 * True while the address lookup is working on the latest text, so the Places section can
+	 * show its title and a spinner before its answer arrives (Joe, 2026-11-27). False for
+	 * text too short to look up.
+	 */
+	placesLoading = $state(false);
 
 	/** The text (trimmed) the suggestions shown are for; '' when none are shown. */
 	shownFor = $state('');
@@ -67,13 +77,17 @@ export class ExploreSearchState {
 	/** Load both kinds of suggestions; YAYCSA's show as soon as they're back. */
 	async #load(text: string, request: number) {
 		const center = this.#center();
-		const places = explorePlaces({ text, center });
+		const looksUpPlaces = text.length >= PLACE_MIN_LETTERS;
+		this.placesLoading = looksUpPlaces;
+		const places = looksUpPlaces ? explorePlaces({ text, center }) : Promise.resolve([]);
 		try {
 			const own = await exploreSuggestions({ text, center });
 			if (request !== this.#latest) return;
 			this.sections = own;
 			this.shownFor = text;
 			this.active = 0;
+			// Too short to look up: drop the places of a longer text typed before.
+			if (!looksUpPlaces) this.places = [];
 		} catch (error) {
 			console.error('Search suggestions failed:', error);
 		}
@@ -82,6 +96,8 @@ export class ExploreSearchState {
 			if (request === this.#latest) this.places = found;
 		} catch (error) {
 			console.error('Address lookup failed:', error);
+		} finally {
+			if (request === this.#latest) this.placesLoading = false;
 		}
 	}
 
@@ -104,6 +120,7 @@ export class ExploreSearchState {
 		if (request === this.#latest) {
 			this.sections = own;
 			this.places = places;
+			this.placesLoading = false;
 			this.shownFor = trimmed;
 			this.active = 0;
 		}
@@ -123,6 +140,7 @@ export class ExploreSearchState {
 		this.#latest++;
 		this.sections = noSections;
 		this.places = [];
+		this.placesLoading = false;
 		this.shownFor = '';
 		this.active = 0;
 	}

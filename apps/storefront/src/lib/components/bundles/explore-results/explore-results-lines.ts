@@ -12,7 +12,7 @@ const kindNames: Record<BusinessKind, { one: string; many: string; label: string
 	distributor: { one: 'distributor', many: 'distributors', label: 'Distributor' }
 };
 
-/** The order kinds are listed in when counted ("through 5 restaurants · through 2 grocery stores"). */
+/** The order kinds are listed in when counted ("Sales: 5 restaurants · 2 grocery stores"). */
 const countOrder: BusinessKind[] = ['restaurant', 'store', 'distributor', 'farm'];
 
 /** "5 restaurants", "1 grocery store". */
@@ -79,32 +79,53 @@ function counted(
 	});
 }
 
-/** The order of "Buys from 3 farms · 1 distributor": whoever makes the food first. */
+/** The order of "Purchases: 3 farms · 1 distributor": whoever makes the food first. */
 const sellerOrder: BusinessKind[] = ['farm', 'distributor', 'store', 'restaurant'];
 
 /**
- * Line 4, if it sells: "3 direct pickup · 4 direct delivery · through 5 restaurants · through
- * 2 grocery stores · through 1 distributor". '' when it doesn't sell.
+ * One of the card's labeled lines (Joe, 2026-11-27): a word saying what it counts, then the
+ * counts, e.g. { label: 'Offers', text: '4 pickup · 3 delivery' }. null when there's
+ * nothing to count, so the card leaves the line out.
  */
-export function sellsLine(sells: ExploreBusiness['sells']): string {
-	if (!sells) return '';
-	return [
-		sells.pickup > 0 ? `${sells.pickup} direct pickup` : '',
-		sells.delivery > 0 ? `${sells.delivery} direct delivery` : '',
-		...counted(sells.through).map(({ kind, count }) => `through ${countOf(kind, count)}`)
-	]
-		.filter(Boolean)
-		.join(' · ');
+export type LabeledLine = { label: string; text: string } | null;
+
+/** A labeled line from its parts, or null when there are none. */
+function labeled(label: string, parts: string[]): LabeledLine {
+	const text = parts.filter(Boolean).join(' · ');
+	return text ? { label, text } : null;
 }
 
-/** Line 5, if it buys: "Buys from 3 farms · 1 distributor". '' when it hasn't bought anything. */
-export function buysLine(buys: ExploreBusiness['buys']): string {
-	if (!buys) return '';
-	const parts = counted(buys, sellerOrder).map(({ kind, count }) => countOf(kind, count));
-	return parts.length > 0 ? `Buys from ${parts.join(' · ')}` : '';
+/** Line 4, if it offers its food directly: "Offers: 4 pickup · 3 delivery". */
+export function offersLine(sells: ExploreBusiness['sells']): LabeledLine {
+	if (!sells) return null;
+	return labeled('Offers', [
+		sells.pickup > 0 ? `${sells.pickup} pickup` : '',
+		sells.delivery > 0 ? `${sells.delivery} delivery` : ''
+	]);
 }
 
-/** Line 6: "3% avg to YAYCSA", or '' when it isn't known. */
+/**
+ * Line 5, if it has sold to other businesses: "Sales: 5 restaurants · 2 grocery stores ·
+ * 1 distributor" (each buyer counted once).
+ */
+export function salesLine(sells: ExploreBusiness['sells']): LabeledLine {
+	if (!sells) return null;
+	return labeled(
+		'Sales',
+		counted(sells.through).map(({ kind, count }) => countOf(kind, count))
+	);
+}
+
+/** Line 6, if it has bought from other businesses: "Purchases: 3 farms · 1 distributor". */
+export function purchasesLine(buys: ExploreBusiness['buys']): LabeledLine {
+	if (!buys) return null;
+	return labeled(
+		'Purchases',
+		counted(buys, sellerOrder).map(({ kind, count }) => countOf(kind, count))
+	);
+}
+
+/** Line 7: "3% avg to YAYCSA", or '' when it isn't known. */
 export function percentLine(averagePercentToYaycsa: number | null): string {
 	return averagePercentToYaycsa === null ? '' : `${averagePercentToYaycsa}% avg to YAYCSA`;
 }

@@ -23,7 +23,7 @@
 	  always showing (e.g. the card the mouse is over);
 	- `onpinclick` / `onpinhover` report a pin's `key` when it's clicked / pointed at.
 	`onviewchange` reports what the map shows once it loads and after every move, so the
-	page can load what's in view.
+	page can load what's in view, and whether the person made the move (`byUser`).
 
 	Moving the camera from outside (bind:this): `currentCamera()` and `moveTo()` to come back
 	to a view, `fitPoints()` / `fitBounds()` to show some places in the part you can see.
@@ -294,7 +294,20 @@
 					);
 				});
 				created.on('load', () => onviewchange?.(viewArea(created)));
-				created.on('moveend', () => onviewchange?.(viewArea(created)));
+				// A move the person makes carries the gesture's event (originalEvent); the app's
+				// own moves (fits, easeTo) don't. Any gesture during a move makes it theirs, e.g.
+				// a drag that interrupts a fit.
+				/** True once the move under way has had a gesture in it. */
+				let movedByUser = false;
+				created.on('movestart', (event) => (movedByUser = !!event.originalEvent));
+				created.on('move', (event) => {
+					if (event.originalEvent) movedByUser = true;
+				});
+				created.on('moveend', (event) => {
+					const byUser = movedByUser || !!event.originalEvent;
+					movedByUser = false;
+					onviewchange?.(viewArea(created, byUser));
+				});
 				created.on('click', clusterLayer, (event) => zoomIntoCluster(created, event));
 
 				/** The key of the pin under the mouse, so a hover is only reported when it changes. */

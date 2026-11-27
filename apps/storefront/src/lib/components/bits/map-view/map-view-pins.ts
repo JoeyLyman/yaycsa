@@ -37,6 +37,11 @@ export const noPins: MapViewPins = { type: 'FeatureCollection', features: [] };
 export type MapViewArea = {
 	bounds: { west: number; south: number; east: number; north: number };
 	center: [number, number];
+	/**
+	 * True when the person moved the map (dragged, scrolled, pinched, used the keys), false
+	 * when the app did (fitting places into view, putting the view back) or on the first load.
+	 */
+	byUser: boolean;
 };
 
 /** Where the camera is, to put the map back later (e.g. when a business's sheet closes). */
@@ -46,7 +51,7 @@ export type MapViewCamera = {
 };
 
 /** The map's area now, kept within the globe's edges. */
-export function viewArea(map: MapLibreMap): MapViewArea {
+export function viewArea(map: MapLibreMap, byUser = false): MapViewArea {
 	const bounds = map.getBounds();
 	const center = map.getCenter().wrap();
 	return {
@@ -56,7 +61,8 @@ export function viewArea(map: MapLibreMap): MapViewArea {
 			east: Math.min(180, bounds.getEast()),
 			north: Math.min(90, bounds.getNorth())
 		},
-		center: [center.lng, center.lat]
+		center: [center.lng, center.lat],
+		byUser
 	};
 }
 

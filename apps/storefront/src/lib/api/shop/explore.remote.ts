@@ -172,6 +172,7 @@ const LOOKUP_ADDRESS_QUERY = graphql(`
 		lookupAddress(text: $text, near: $near) {
 			label
 			detail
+			kind
 			point {
 				coordinates
 			}
@@ -184,6 +185,20 @@ const LOOKUP_ADDRESS_QUERY = graphql(`
 		}
 	}
 `);
+
+/** What each sort of place from the address lookup (its result_type) is called in a suggestion. */
+const placeKindWords: Record<string, string> = {
+	city: 'City',
+	county: 'County',
+	state: 'State',
+	country: 'Country',
+	postcode: 'ZIP code',
+	suburb: 'Neighborhood',
+	district: 'Neighborhood',
+	street: 'Street',
+	building: 'Address',
+	amenity: 'Place'
+};
 
 /**
  * Towns and addresses from the address lookup (Geoapify, on the Vendure server), closest to
@@ -207,9 +222,11 @@ export const explorePlaces = query(
 					{
 						kind: 'place',
 						label: place.label,
-						// The lookup's second line is the town of an address: a name.
-						detail: '',
+						// "City · Oregon", "Address · Corvallis, OR", like Apple Maps (Joe,
+						// 2026-11-27). The lookup's second line is a name, so it goes in `town`.
+						detail: placeKindWords[place.kind] ?? 'Place',
 						town: place.detail,
+						placeKind: place.kind,
 						point: [longitude, latitude],
 						bounds: place.bounds ?? null
 					}

@@ -9,9 +9,10 @@
 	  screen's ‹ back button takes. The text starts where the search screen's text does, so
 	  it doesn't move when the screen fades in over the bar.
 
-	Looks: 'solid' (default) is opaque, like SearchField's outline look; 'see-through' lets
-	what's behind show through, blurred, like the sidebars and sheets (Joe, 2026-11-26: the
-	bar floating over Explore's map).
+	Looks: 'solid' (default) is opaque, like SearchField's outline look; 'tinted' lets what's
+	behind show through, blurred, and matches SearchField's tinted look on a sidebar: the
+	sidebar's see-through background with the darker tint on top (Joe, 2026-11-27: the bar
+	floating over Explore's map, as dark as the wide search box).
 -->
 <script lang="ts">
 	import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon';
@@ -26,8 +27,8 @@
 		onopen,
 		onclear
 	}: {
-		/** 'solid': opaque. 'see-through': the sidebars' see-through, blurred background. */
-		look?: 'solid' | 'see-through';
+		/** 'solid': opaque. 'tinted': a sidebar's see-through background, darker, blurred. */
+		look?: 'solid' | 'tinted';
 		/** The current search, shown in the bar. '' for none. */
 		value?: string;
 		/** Shown when there's no search. */
@@ -63,7 +64,7 @@
 			'flex size-full items-center rounded-full border ps-1 text-start text-base shadow-md outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm',
 			look === 'solid'
 				? 'border-input bg-background'
-				: 'border-sidebar-border bg-sidebar text-sidebar-foreground backdrop-blur-xl',
+				: 'border-sidebar-border bg-sidebar-tinted text-sidebar-foreground backdrop-blur-xl',
 			value ? 'pe-10' : 'pe-4'
 		]}
 		onclick={onopen}

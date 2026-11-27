@@ -1,6 +1,7 @@
 <!--
 	A market's or pickup spot's sheet on Explore, simple for now (Joe, 2026-11-26): what it
-	is, its address, who added it, and the sellers with a pickup there (each opens its sheet).
+	is, its address, who added it, and the sellers with a pickup there and when each is open
+	(each opens its sheet).
 	Later: every offer picked up there, its past activity, photos (design/explore.md,
 	"Business page ideas").
 -->
@@ -9,6 +10,7 @@
 	import ExploreSheetsRow from './explore-sheets-row.svelte';
 	import ExploreSheetsSection from './explore-sheets-section.svelte';
 	import { businessPinKey } from './explore-sheets-pins.ts';
+	import { scheduleText } from './explore-sheets-text.ts';
 
 	let {
 		detail,
@@ -77,6 +79,7 @@
 					<ExploreSheetsRow
 						label={seller.name}
 						detail={seller.optionName}
+						note={seller.schedule ? scheduleText(seller.schedule) : ''}
 						pinKey={businessPinKey(seller.slug)}
 						highlighted={highlightedKey === businessPinKey(seller.slug)}
 						onclick={() => onopenbusiness(seller.slug)}
