@@ -28,7 +28,7 @@
 {#if shown.length > 0}
 	<div
 		data-slot="explore-results-photos"
-		class="-mx-1 flex snap-x snap-mandatory [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-1 [&::-webkit-scrollbar]:hidden"
+		class="-mx-1 flex snap-x snap-mandatory scroll-px-1 [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-1 [&::-webkit-scrollbar]:hidden"
 	>
 		{#each shown as photo (photo)}
 			<img

@@ -11,8 +11,8 @@
 	Looks:
 	- outline (default): white box with a border and a focus ring;
 	- filled: a plain gray box with no border or focus ring (like Reddit's search screen);
-	- tinted: a see-through darker box with no border, like Explore's cards (Apple Maps
-	  style), with the focus ring.
+	- tinted: a see-through box darker than the sidebar it sits on, with no border, like
+	  Explore's cards (Apple Maps style, Joe 2026-11-27), with the focus ring.
 -->
 <script lang="ts">
 	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
@@ -96,7 +96,7 @@
 			look === 'outline' && 'bg-background dark:bg-input/30',
 			look === 'filled' &&
 				'border-transparent bg-muted has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-muted',
-			look === 'tinted' && 'border-transparent bg-foreground/6 dark:bg-foreground/8'
+			look === 'tinted' && 'border-transparent bg-sidebar-tint dark:bg-sidebar-tint'
 		)}
 	>
 		{#if onback}
