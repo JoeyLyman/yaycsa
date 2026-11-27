@@ -18,7 +18,8 @@
       "Bash(npx shadcn-svelte@latest add button-group --yes)",
       "Bash(git -C /Users/joeylyman/Programs/yaycsa status --short)",
       "Bash(git -C /Users/joeylyman/Programs/yaycsa show --stat --format=\"%h %s %ci\" 8c368bd)",
-      "mcp__playwright__browser_run_code_unsafe"
+      "mcp__playwright__browser_run_code_unsafe",
+      "mcp__playwright__browser_emulate_media"
     ]
   }
 }
