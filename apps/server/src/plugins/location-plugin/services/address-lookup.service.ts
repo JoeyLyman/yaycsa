@@ -9,7 +9,10 @@ const loggerCtx = 'AddressLookup';
 export interface AddressSuggestion {
     /** What to show first: "Corvallis, OR" for a town, "25159 Grange Hall Road" for an address. */
     label: string;
-    /** What to show under it: the town of an address, "" for a town. */
+    /**
+     * What to show under it, where it is: the town of an address ("Corvallis, OR"), the
+     * state of a town ("Oregon"), the town of a neighborhood, the country of a state.
+     */
     detail: string;
     /** What it is, in Geoapify's words: city, street, building, postcode, … */
     kind: string;
@@ -24,7 +27,9 @@ interface GeoapifyResult {
     result_type?: string;
     name?: string;
     city?: string;
+    state?: string;
     state_code?: string;
+    country?: string;
     address_line1?: string;
     lon: number;
     lat: number;
@@ -161,7 +166,20 @@ export class AddressLookupService {
     }
 }
 
-/** Geoapify's result as a suggestion: towns read "Corvallis, OR"; addresses show their town under them. */
+/**
+ * Where an area is, for the line under it (like Apple Maps' "City · Oregon, US"): a state's
+ * country, a neighborhood's town, and the state of anything else (a town, county, postcode).
+ */
+function areaDetail(kind: string, result: GeoapifyResult, town: string): string {
+    if (kind === 'state') return result.country ?? '';
+    if (kind === 'suburb' || kind === 'district') return town || (result.state ?? '');
+    return result.state ?? '';
+}
+
+/**
+ * Geoapify's result as a suggestion: towns read "Corvallis, OR" with their state under them;
+ * addresses show their town under them.
+ */
 function toSuggestion(result: GeoapifyResult): AddressSuggestion {
     const kind = result.result_type ?? 'unknown';
     const isArea = AREA_KINDS.has(kind);
@@ -173,7 +191,7 @@ function toSuggestion(result: GeoapifyResult): AddressSuggestion {
     const box = result.bbox;
     return {
         label,
-        detail: isArea ? '' : town,
+        detail: isArea ? areaDetail(kind, result, town) : town,
         kind,
         point: { type: 'Point', coordinates: [result.lon, result.lat] },
         bounds:

@@ -4034,7 +4034,9 @@ type AddressSuggestion {
   """
   label: String!
 
-  """What to show under it: the town of an address, empty for a town."""
+  """
+  What to show under it, where it is: the town of an address, the state of a town ("Oregon"), the country of a state.
+  """
   detail: String!
 
   """What it is, in Geoapify's words: city, street, building, postcode, …"""

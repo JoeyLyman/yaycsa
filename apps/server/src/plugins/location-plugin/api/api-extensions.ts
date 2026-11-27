@@ -136,7 +136,7 @@ export const shopApiExtensions = gql`
     type AddressSuggestion {
         "What to show first: \\"Corvallis, OR\\" for a town, \\"25159 Grange Hall Road\\" for an address."
         label: String!
-        "What to show under it: the town of an address, empty for a town."
+        "What to show under it, where it is: the town of an address, the state of a town (\\"Oregon\\"), the country of a state."
         detail: String!
         "What it is, in Geoapify's words: city, street, building, postcode, …"
         kind: String!
