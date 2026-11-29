@@ -349,6 +349,16 @@
 		return isMobile.current ? window.innerHeight * 0.5 : 0;
 	}
 
+	/**
+	 * A sheet's title was clicked: center the part of the map you can see on its business or
+	 * place, keeping the zoom (Joe, 2026-11-28). Nothing while it's loading or has no place.
+	 */
+	function centerOnLayer(layer: Layer) {
+		const point =
+			layer.kind === 'business' ? businessDetails[layer.id]?.point : placeDetails[layer.id]?.point;
+		if (point) mapView?.centerOn(point, { coverBottom: sheetCover() });
+	}
+
 	/** Move the map to a place picked from the search: a town's area, or an address close up. */
 	function flyToPlace(place: Extract<ExploreSuggestion, { kind: 'place' }>) {
 		if (place.bounds) mapView?.fitBounds(place.bounds, { maxZoom: 13 });
@@ -697,6 +707,7 @@
 			titleClass="normal-case"
 			covered={index < layers.length - 1}
 			onclose={closeLayer}
+			ontitleclick={() => centerOnLayer(layer)}
 		>
 			{#if layer.kind === 'business'}
 				<ExploreSheetsBusiness
@@ -822,7 +833,7 @@
 	{/snippet}
 	<!-- The filters, right under the search bar (Joe, 2026-11-22); wide screens have them in the sidebar. -->
 	<!-- page-tint: the screen is solid, so in dark mode the cards are lighter than it, not darker. -->
-	<div class="page-tint flex flex-col gap-4">
+	<div class="flex flex-col gap-4 page-tint">
 		<ExploreFilters placement="search" />
 		{#if typingSomethingNew}
 			<ExploreSearchSuggestions

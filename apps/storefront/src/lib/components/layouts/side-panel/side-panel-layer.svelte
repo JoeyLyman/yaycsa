@@ -30,20 +30,37 @@
 	let {
 		title,
 		titleClass,
+		titleAction = 'Show on the map',
 		covered = false,
 		onclose,
+		ontitleclick,
 		children
 	}: {
 		/** What the layer shows, e.g. the business's name: its heading and accessible name. */
 		title: string;
 		/** Extra classes for the title, e.g. normal-case for a name that keeps its capitals. */
 		titleClass?: string;
+		/** What clicking the title does, for its tooltip and screen readers (with `ontitleclick`). */
+		titleAction?: string;
 		/** True while another layer is open on top of this one. */
 		covered?: boolean;
 		/** Called by the ✕. */
 		onclose: () => void;
+		/**
+		 * Makes the title clickable (e.g. Explore centers the map on the business, Joe
+		 * 2026-11-28). Wide: the title is a button. Narrow: tapping the title in the handle row
+		 * calls it, while tapping elsewhere on the row still switches heights.
+		 */
+		ontitleclick?: () => void;
 		children: Snippet;
 	} = $props();
+
+	/**
+	 * Narrow: true while the click being handled landed on the title in the handle row, so the
+	 * tap calls `ontitleclick` instead of switching heights. A plain variable: set and read
+	 * within one click.
+	 */
+	let tappedTitle = false;
 
 	/** The narrow sheet's three heights, lowest last. */
 	const heights = ['full', 'middle', 'peek'] as const;
@@ -67,9 +84,23 @@
 			height = heights[Math.min(heights.length - 1, Math.max(0, index))];
 		},
 		tap() {
+			if (tappedTitle && ontitleclick) {
+				ontitleclick();
+				return;
+			}
 			height = height === 'middle' ? 'full' : 'middle';
 		}
 	});
+
+	/**
+	 * The handle row's click: note whether it landed on the title, then let the drag decide
+	 * (a click that ends a drag is ignored; a tap calls `tap` above).
+	 */
+	function handleClick(event: MouseEvent) {
+		tappedTitle = !!(event.target as Element | null)?.closest('[data-layer-title]');
+		drag.handle.onclick();
+		tappedTitle = false;
+	}
 
 	/**
 	 * True below the md breakpoint, where the layer is a bottom sheet. Only used for
@@ -156,7 +187,21 @@
 		<!-- Wide: a title row like the panel's, with the ✕ on the right. -->
 		<div class="max-md:hidden">
 			<PaneHeader>
-				<h2 class={['truncate', titleClass]}>{title}</h2>
+				<h2 class={['truncate', titleClass]}>
+					{#if ontitleclick}
+						<button
+							type="button"
+							title={titleAction}
+							aria-label="{title}: {titleAction}"
+							class="max-w-full truncate text-start underline-offset-4 hover:underline"
+							onclick={ontitleclick}
+						>
+							{title}
+						</button>
+					{:else}
+						{title}
+					{/if}
+				</h2>
 				{#snippet actions()}
 					{@render closeButton()}
 				{/snippet}
@@ -174,16 +219,18 @@
 				aria-expanded={height !== 'peek'}
 				class="flex h-14 w-full cursor-grab touch-none flex-col items-center gap-1.5 pt-2 select-none active:cursor-grabbing"
 				{...drag.handle}
+				onclick={handleClick}
 			>
 				<span aria-hidden="true" class="h-1 w-10 rounded-full bg-muted-foreground/30"></span>
-				<span
-					aria-hidden="true"
-					class={[
-						'w-full truncate ps-4 pe-14 text-start font-heading text-lg font-bold',
-						titleClass
-					]}
-				>
-					{title}
+				<!-- With ontitleclick, a tap on the name itself (not the whole row) calls it. -->
+				<span class="w-full truncate ps-4 pe-14 text-start">
+					<span
+						aria-hidden="true"
+						data-layer-title={ontitleclick ? '' : undefined}
+						class={['font-heading text-lg font-bold', titleClass]}
+					>
+						{title}
+					</span>
 				</span>
 			</button>
 			<div class="absolute end-3 top-3">

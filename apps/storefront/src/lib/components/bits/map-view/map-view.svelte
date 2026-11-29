@@ -26,7 +26,8 @@
 	page can load what's in view, and whether the person made the move (`byUser`).
 
 	Moving the camera from outside (bind:this): `currentCamera()` and `moveTo()` to come back
-	to a view, `fitPoints()` / `fitBounds()` to show some places in the part you can see.
+	to a view, `fitPoints()` / `fitBounds()` to show some places in the part you can see,
+	`centerOn()` to bring one place to the middle of it.
 
 	Coordinates use GeoJSON order everywhere: [longitude, latitude].
 -->
@@ -149,6 +150,26 @@
 				duration: reducedMotion() ? 0 : 800
 			}
 		);
+	}
+
+	/**
+	 * Glide the map so `point` sits in the middle of the part you can see (clear of the
+	 * sidebars, sheets and bars covering it), keeping the zoom. `coverBottom`: px of the map's
+	 * bottom also covered, as in `fitBounds`.
+	 */
+	export function centerOn(point: [number, number], options: { coverBottom?: number } = {}) {
+		if (!map) return;
+		const covered = coveredEdges(map.getContainer(), visibleArea);
+		covered.bottom = Math.max(covered.bottom, options.coverBottom ?? 0);
+		// The map's own padding already keeps its center clear of what covered it at the start;
+		// shift by half of whatever is covered beyond that (an offset doesn't change the padding).
+		const mapPadding = map.getPadding();
+		const extra = (side: keyof Edges) => Math.max(0, covered[side] - (mapPadding[side] ?? 0));
+		map.easeTo({
+			center: point,
+			offset: [(extra('left') - extra('right')) / 2, (extra('top') - extra('bottom')) / 2],
+			duration: reducedMotion() ? 0 : 600
+		});
 	}
 
 	/**
