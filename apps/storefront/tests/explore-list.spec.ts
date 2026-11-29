@@ -141,6 +141,12 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
+		// Each tab says how many it holds: offers, and sales and purchases (orders).
+		await expect(sheet.getByRole('tab')).toHaveText([
+			/^\d+ offers$/,
+			/^\d+ sales$/,
+			/^\d+ purchases$/
+		]);
 		// It opens on the Offers tab: pickups and deliveries.
 		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
 			'aria-selected',

@@ -183,6 +183,11 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	pickups: (ExplorePlaceCard & { optionName: string; schedule: PickupSchedule | null })[];
 	/** Its delivery options. */
 	deliveries: ExploreDelivery[];
+	/**
+	 * How many orders it has sold and bought, counted when asked (no stored counts), for the
+	 * Sales and Purchases tabs' numbers (Joe, 2026-11-28).
+	 */
+	orderCounts: { sales: number; purchases: number };
 	/** The businesses that bought from it (where to find its food), each with its latest orders. */
 	buyers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
 	/** The businesses it bought from, each with its latest orders from them. */

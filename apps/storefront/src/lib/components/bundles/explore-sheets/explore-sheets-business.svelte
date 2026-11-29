@@ -94,6 +94,24 @@
 	/** The tab showing: the one picked, or else the first with something in it. */
 	const tab = $derived(chosenTab ?? firstTab);
 
+	/**
+	 * Each tab's label with how many it holds (Joe, 2026-11-28): "17 offers" (its pickups and
+	 * deliveries), "126 sales" and "12 purchases" (orders).
+	 */
+	const tabLabels = $derived.by(() => {
+		const count = (amount: number, one: string, many: string) =>
+			`${amount} ${amount === 1 ? one : many}`;
+		return {
+			offers: count(
+				(detail?.pickups.length ?? 0) + (detail?.deliveries.length ?? 0),
+				'offer',
+				'offers'
+			),
+			sales: count(detail?.orderCounts.sales ?? 0, 'sale', 'sales'),
+			purchases: count(detail?.orderCounts.purchases ?? 0, 'purchase', 'purchases')
+		};
+	});
+
 	/** Businesses grouped by the kind they're listed under, in the card's order. */
 	function grouped(businesses: Trader[]) {
 		const kinds = [...new Set(businesses.map((business) => business.groupKind))];
@@ -195,9 +213,9 @@
 		<!-- Offers, Sales, Purchases (Joe, 2026-11-28; more tabs later). -->
 		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
 			<Tabs.List class="w-full">
-				<Tabs.Trigger value="offers">Offers</Tabs.Trigger>
-				<Tabs.Trigger value="sales">Sales</Tabs.Trigger>
-				<Tabs.Trigger value="purchases">Purchases</Tabs.Trigger>
+				<Tabs.Trigger value="offers">{tabLabels.offers}</Tabs.Trigger>
+				<Tabs.Trigger value="sales">{tabLabels.sales}</Tabs.Trigger>
+				<Tabs.Trigger value="purchases">{tabLabels.purchases}</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="offers" class="flex flex-col gap-6">
