@@ -1,9 +1,19 @@
 import type { DemoSale } from './types.ts';
 
-/** Every buyer of one seller, all with the same latest order date (ISO, UTC). */
-function soldTo(sellerSlug: string, lastSoldAt: string, buyerSlugs: string[]): DemoSale[] {
-	return buyerSlugs.map((buyerSlug) => ({ sellerSlug, buyerSlug, lastSoldAt }));
+/**
+ * Every buyer of one seller, all with the same latest order date (ISO, UTC), and optionally
+ * only some of the seller's products.
+ */
+function soldTo(
+	sellerSlug: string,
+	lastSoldAt: string,
+	buyerSlugs: string[],
+	products?: string[]
+): DemoSale[] {
+	return buyerSlugs.map((buyerSlug) => ({ sellerSlug, buyerSlug, lastSoldAt, products }));
 }
+
+const gtf = 'gathering-together-farm';
 
 /**
  * Who has bought from whom: the stand-in for orders.
@@ -49,6 +59,18 @@ export const demoSales: DemoSale[] = [
 		'gorge-farmer-collective',
 		'our-table'
 	]),
+
+	// Gathering Together Farm buying (made up, Joe 2026-11-28): meat from neighboring farms for
+	// its restaurant, and fruit it doesn't grow from Organically Grown Company.
+	...soldTo(
+		'deck-family-farm',
+		'2026-11-17T17:00:00Z',
+		[gtf],
+		['beef', 'pork', 'sausage', 'bacon']
+	),
+	...soldTo('anchor-ranch-farm', '2026-11-13T17:00:00Z', [gtf], ['pork', 'lamb', 'chicken']),
+	...soldTo('totum-farm', '2026-11-11T17:00:00Z', [gtf], ['chicken', 'turkey']),
+	...soldTo('organically-grown-company', '2026-11-18T14:00:00Z', [gtf], ['apples', 'pears']),
 
 	// Neighboring farms (made up)
 	...soldTo('groundwork-organics', '2026-11-14T17:00:00Z', [

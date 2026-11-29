@@ -154,6 +154,11 @@ export type DemoSale = {
 	buyerSlug: string;
 	/** When the latest order between them was placed (ISO timestamp, UTC). */
 	lastSoldAt: string;
+	/**
+	 * What the buyer gets from this seller (taxonomy bit codes), when it's only some of what
+	 * the seller has, e.g. GTF buys only meat from Deck Family Farm. Orders pick from these.
+	 */
+	products?: string[];
 };
 
 /**

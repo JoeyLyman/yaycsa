@@ -57,7 +57,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * big one).
  */
 export const demoOrders: DemoOrder[] = demoSales.flatMap((sale) => {
-	const products = demoStandIns[sale.sellerSlug]?.availableBitCodes ?? [];
+	const products = sale.products ?? demoStandIns[sale.sellerSlug]?.availableBitCodes ?? [];
 	if (products.length === 0) return [];
 	const next = picker(hashOf(`${sale.sellerSlug}>${sale.buyerSlug}`));
 	const pick = <T>(items: T[]) => items[Math.floor(next() * items.length)] as T;
