@@ -10,7 +10,8 @@
 	Narrow: its own bottom sheet over the Explore sheet, with three heights:
 	- peek: the handle row (its title and ✕), above the floating nav;
 	- middle: about half the screen, where it opens, so the map shows above it;
-	- full: up to the page's top bar.
+	- full: the whole screen, over the page's top bar (e.g. the search bar), stopping under the
+	  phone's status bar (Joe, 2026-11-28).
 	Drag the handle (finger or mouse) or pull the content down from its top to move between
 	them; tapping the handle switches between middle and full.
 
@@ -78,16 +79,18 @@
 
 	/**
 	 * The sheet's distance down from full height, as a CSS length, plus the drag in progress,
-	 * never past either end. Middle leaves --layer-middle-height (half the screen) showing.
+	 * never past either end. Middle leaves --layer-middle-height (half the screen) showing;
+	 * peek leaves the Explore sheet's peek height (--sheet-peek). --layer-height is the layer's
+	 * own box: the whole screen under the status bar, taller than the Explore sheet's.
 	 */
 	const offset = $derived(
 		`clamp(0px, calc(${
 			height === 'full'
 				? '0px'
 				: height === 'middle'
-					? 'max(0px, calc(var(--sheet-height) - var(--layer-middle-height)))'
-					: 'var(--sheet-travel)'
-		} + ${drag.distance ?? 0}px), var(--sheet-travel))`
+					? 'max(0px, calc(var(--layer-height) - var(--layer-middle-height)))'
+					: 'calc(var(--layer-height) - var(--sheet-peek))'
+		} + ${drag.distance ?? 0}px), calc(var(--layer-height) - var(--sheet-peek)))`
 	);
 
 	/**
@@ -123,8 +126,10 @@
 
 <!--
 	The box: the panel's box on a wide screen (right-aligned in SidePanel's wrapper, so it's
-	clipped and moves with it), the expanded sheet's box on a narrow one, letting clicks
-	through to the map where the sheet isn't (pointer-events-none).
+	clipped and moves with it). On a narrow one, the whole screen under the status bar,
+	anchored to the bottom of SidePanel's wrapper and reaching up past it over the top bar, so
+	the sheet can cover the search bar at full height. It lets clicks through to the map where
+	the sheet isn't (pointer-events-none).
 -->
 <section
 	aria-label={title}
@@ -132,8 +137,9 @@
 	data-height={height}
 	data-covered={covered || undefined}
 	transition:slide
-	class="absolute inset-0 max-md:pointer-events-none md:left-auto md:w-(--panel-width)"
+	class="absolute inset-0 max-md:pointer-events-none max-md:top-auto max-md:h-(--layer-height) md:left-auto md:w-(--panel-width)"
 	style:--layer-middle-height="50svh"
+	style:--layer-height="calc(100svh - env(safe-area-inset-top))"
 >
 	<div
 		style:--layer-offset={offset}
