@@ -213,7 +213,8 @@
 
 		<!-- Offers, Sales, Purchases (Joe, 2026-11-28; more tabs later). -->
 		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
-			<Tabs.List class="w-full">
+			<!-- The cards' tint (Joe, 2026-11-28), in place of shadcn's muted gray. -->
+			<Tabs.List class="w-full bg-sidebar-tint">
 				<Tabs.Trigger value="offers">{tabLabels.offers}</Tabs.Trigger>
 				<Tabs.Trigger value="sales">{tabLabels.sales}</Tabs.Trigger>
 				<Tabs.Trigger value="purchases">{tabLabels.purchases}</Tabs.Trigger>

@@ -159,6 +159,18 @@
 	background-image: linear-gradient(var(--sidebar-tint), var(--sidebar-tint));
 }
 
+/*
+	For tinted things on a solid page rather than a see-through sidebar, e.g. the cards on the
+	phone's search screen (Joe, 2026-11-28): in dark mode the page is near black, so darkening
+	it would hide the cards; the tint lightens instead. Light mode keeps the darker tint.
+	Put it on the page's content; everything inside that uses --sidebar-tint follows.
+*/
+@utility page-tint {
+	&:is(.dark *) {
+		--sidebar-tint: oklch(1 0 0 / 8%);
+	}
+}
+
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);

@@ -821,7 +821,8 @@
 		/>
 	{/snippet}
 	<!-- The filters, right under the search bar (Joe, 2026-11-22); wide screens have them in the sidebar. -->
-	<div class="flex flex-col gap-4">
+	<!-- page-tint: the screen is solid, so in dark mode the cards are lighter than it, not darker. -->
+	<div class="page-tint flex flex-col gap-4">
 		<ExploreFilters placement="search" />
 		{#if typingSomethingNew}
 			<ExploreSearchSuggestions
