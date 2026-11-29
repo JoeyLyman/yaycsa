@@ -12,12 +12,20 @@ const kindNames: Record<BusinessKind, { one: string; many: string; label: string
 	distributor: { one: 'distributor', many: 'distributors', label: 'Distributor' }
 };
 
-/** The order kinds are listed in when counted ("Sales: 5 restaurants · 2 grocery stores"). */
+/** The order kinds are listed in when counted ("Sales: restaurants (98) · grocery stores (22)"). */
 const countOrder: BusinessKind[] = ['restaurant', 'store', 'distributor', 'farm'];
 
 /** "5 restaurants", "1 grocery store". */
 export function countOf(kind: BusinessKind, count: number): string {
 	return `${count} ${count === 1 ? kindNames[kind].one : kindNames[kind].many}`;
+}
+
+/**
+ * "restaurants (98)", "distributor (1)": the kind, then its count (Joe, 2026-11-28: the Sales
+ * and Purchases lines put the number after the kind).
+ */
+function kindWithCount(kind: BusinessKind, count: number): string {
+	return `${count === 1 ? kindNames[kind].one : kindNames[kind].many} (${count})`;
 }
 
 /** A kind's name for a heading, e.g. "Restaurants", "Grocery stores". */
@@ -59,11 +67,6 @@ export function ratingText(business: Pick<ExploreBusiness, 'rating' | 'reviewCou
 	return `★ ${business.rating.toFixed(1)}${reviews}`;
 }
 
-/** "435 sales", or '' when it has made none (no "0 sales", Joe 2026-11-26). */
-export function salesCountText(business: Pick<ExploreBusiness, 'salesCount'>): string {
-	return business.salesCount > 0 ? counting(business.salesCount, 'sale', 'sales') : '';
-}
-
 /** "Albany, OR" (a name: shown as written), or '' when the town isn't known. */
 export function townText(business: Pick<ExploreBusiness, 'city' | 'region'>): string {
 	return [business.city, business.region].filter(Boolean).join(', ');
@@ -80,7 +83,7 @@ function counted(
 	});
 }
 
-/** The order of "Purchases: 3 farms · 1 distributor": whoever makes the food first. */
+/** The order of "Purchases: farms (12) · distributor (6)": whoever makes the food first. */
 const sellerOrder: BusinessKind[] = ['farm', 'distributor', 'store', 'restaurant'];
 
 /**
@@ -106,23 +109,26 @@ export function offersLine(sells: ExploreBusiness['sells']): LabeledLine {
 }
 
 /**
- * Line 5, if it has sold to other businesses: "Sales: 5 restaurants · 2 grocery stores ·
- * 1 distributor" (each buyer counted once).
+ * Line 5, if it has sold to other businesses: "Sales: restaurants (98) · grocery stores (22) ·
+ * distributors (15)", counting orders by the kind of buyer (Joe, 2026-11-28).
  */
 export function salesLine(sells: ExploreBusiness['sells']): LabeledLine {
 	if (!sells) return null;
 	return labeled(
 		'Sales',
-		counted(sells.through).map(({ kind, count }) => countOf(kind, count))
+		counted(sells.through).map(({ kind, count }) => kindWithCount(kind, count))
 	);
 }
 
-/** Line 6, if it has bought from other businesses: "Purchases: 3 farms · 1 distributor". */
+/**
+ * Line 6, if it has bought from other businesses: "Purchases: farms (12) · distributor (6)",
+ * counting orders by the kind of seller.
+ */
 export function purchasesLine(buys: ExploreBusiness['buys']): LabeledLine {
 	if (!buys) return null;
 	return labeled(
 		'Purchases',
-		counted(buys, sellerOrder).map(({ kind, count }) => countOf(kind, count))
+		counted(buys, sellerOrder).map(({ kind, count }) => kindWithCount(kind, count))
 	);
 }
 

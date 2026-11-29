@@ -50,12 +50,12 @@ const mainLocationBySlug = new Map(
 const ownPlaceKinds = new Set(['farm', 'restaurant', 'store', 'distributor', 'farmstand']);
 
 /**
- * Which kind a buyer counts as in "through 5 restaurants": the one its food goes on from.
+ * Which kind a buyer counts as in "Sales: restaurants (98)": the one its food goes on from.
  * Our Table (a farm and a distributor) passes GTF's food on as a distributor.
  */
 const resellerKindOrder: BusinessKind[] = ['distributor', 'store', 'restaurant', 'farm'];
 
-/** Which kind a seller counts as in "Buys from 3 farms": the one that makes the food. */
+/** Which kind a seller counts as in "Purchases: farms (12)": the one that makes the food. */
 const producerKindOrder: BusinessKind[] = ['farm', 'distributor', 'store', 'restaurant'];
 
 /** The first of `order` that the business is; its first kind if none (or 'farm' if it has none). */
@@ -63,12 +63,19 @@ function groupKindOf(kinds: BusinessKind[], order: BusinessKind[]): BusinessKind
 	return order.find((kind) => kinds.includes(kind)) ?? kinds[0] ?? 'farm';
 }
 
-/** Count businesses by the kind each is grouped under. */
-function countByKind(slugs: Iterable<string>, order: BusinessKind[]): KindCounts {
+/**
+ * A business's orders, sold (to anyone) or bought (from anyone), counted by the kind of the
+ * other business: a buyer by the kind it passes the food on as, a seller by the kind that makes
+ * it. Orders, not businesses (Joe, 2026-11-28), so they add up to the Sales and Purchases tabs.
+ */
+function ordersByKind(slug: string, side: 'sales' | 'purchases'): KindCounts {
 	const counts: KindCounts = {};
-	for (const slug of slugs) {
-		const kinds = businessBySlug.get(slug)?.businessKinds ?? [];
-		const kind = groupKindOf(kinds, order);
+	for (const order of demoOrders) {
+		const mine = side === 'sales' ? order.sellerSlug : order.buyerSlug;
+		if (mine !== slug) continue;
+		const other = side === 'sales' ? order.buyerSlug : order.sellerSlug;
+		const kinds = businessBySlug.get(other)?.businessKinds ?? [];
+		const kind = groupKindOf(kinds, side === 'sales' ? resellerKindOrder : producerKindOrder);
 		counts[kind] = (counts[kind] ?? 0) + 1;
 	}
 	return counts;
@@ -169,7 +176,7 @@ export function cardExtras(
 			? {
 					pickup: options.filter((option) => option.kind === 'pickup').length,
 					delivery: options.filter((option) => option.kind === 'delivery').length,
-					through: countByKind(buyers, resellerKindOrder)
+					through: ordersByKind(slug, 'sales')
 				}
 			: null;
 	return {
@@ -179,7 +186,7 @@ export function cardExtras(
 		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,
-		buys: sellers.length > 0 ? countByKind(sellers, producerKindOrder) : null,
+		buys: sellers.length > 0 ? ordersByKind(slug, 'purchases') : null,
 		offers: options.flatMap((option): ExploreOffer[] => {
 			if (option.kind === 'delivery') return [{ kind: 'delivery', ...deliveryCard(option) }];
 			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;

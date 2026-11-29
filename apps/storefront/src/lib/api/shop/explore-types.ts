@@ -65,10 +65,16 @@ export type ExploreBusiness = {
 		pickup: number;
 		/** Its delivery options. */
 		delivery: number;
-		/** The businesses that bought from it, each counted once, by the kind it resells as. */
+		/**
+		 * The orders it has sold, by the kind of buyer (the kind it passes the food on as).
+		 * Orders, not businesses (Joe, 2026-11-28).
+		 */
 		through: KindCounts;
 	} | null;
-	/** The businesses it bought from, by kind. null when it hasn't bought anything. */
+	/**
+	 * The orders it has bought, by the kind of seller. null when it hasn't bought anything.
+	 * Orders, not businesses (Joe, 2026-11-28).
+	 */
 	buys: KindCounts | null;
 	/** Its pickup and delivery options, for its card's Offers row (Joe, 2026-11-28). */
 	offers: ExploreOffer[];

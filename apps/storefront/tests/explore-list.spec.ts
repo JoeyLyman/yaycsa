@@ -94,7 +94,7 @@ test.describe('Explore list and sheets, wide', () => {
 		// The rating with its review count, the sales count, then "% avg to YAYCSA".
 		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
 		await expect(midway.locator('[data-slot="explore-results-facts"]')).toHaveText(
-			/^\s*★ \d\.\d \(\d+ reviews\)\s*·\s*\d+ sales\s*·\s*\d+% avg to YAYCSA$/
+			/^\s*★ \d\.\d \(\d+ reviews\)\s*·\s*\d+% avg to YAYCSA$/
 		);
 		// Its sideways rows scroll smoothly, without snapping.
 		const snapping = await midway
@@ -108,16 +108,28 @@ test.describe('Explore list and sheets, wide', () => {
 		const farmLines = page
 			.locator('[data-slug="gathering-together-farm"]')
 			.locator('[data-slot="explore-results-line"]');
-		// GTF sells and also buys (meat from neighboring farms, fruit from a distributor).
+		// GTF sells and also buys (meat from neighboring farms, fruit from a distributor). Sales
+		// and Purchases count orders by kind, the number after the kind.
 		await expect(farmLines).toHaveText([
 			/^Offers: \d+ pickup · \d+ delivery$/,
-			/^Sales: \d+ restaurants · \d+ grocery stores · \d+ distributors$/,
-			/^Purchases: \d+ farms? · \d+ distributors?$/
+			/^Sales: restaurants \(\d+\) · grocery stores \(\d+\) · distributors \(\d+\)$/,
+			/^Purchases: farms? \(\d+\) · distributors? \(\d+\)$/
 		]);
 		const storeLines = page
 			.locator('[data-slug="market-of-choice"]')
 			.locator('[data-slot="explore-results-line"]');
-		await expect(storeLines).toHaveText([/^Purchases: \d+ farms? · \d+ distributors?$/]);
+		await expect(storeLines).toHaveText([/^Purchases: farms? \(\d+\) · distributors? \(\d+\)$/]);
+
+		// The Sales line's orders add up to the Sales tab's count on the business's page.
+		const salesLine = (await farmLines.nth(1).textContent()) ?? '';
+		const salesTotal = [...salesLine.matchAll(/\((\d+)\)/g)].reduce(
+			(sum, match) => sum + Number(match[1]),
+			0
+		);
+		await open(page, '/@gathering-together-farm');
+		await expect(sheets(page).last().getByRole('tab', { name: 'Sales' })).toHaveText(
+			`${salesTotal} sales`
+		);
 	});
 
 	test('the Offers row has a mini card per pickup and delivery', async ({ page }) => {
@@ -193,7 +205,7 @@ test.describe('Explore list and sheets, wide', () => {
 		);
 		const sales = farm.locator('[data-slot="explore-results-activity"]').first();
 		await expect(sales.locator('[data-slot="explore-results-line"]')).toHaveText(
-			/^Sales: \d+ restaurants/
+			/^Sales: restaurants \(\d+\)/
 		);
 		// Each order names its buyer, then its day.
 		await expect(
