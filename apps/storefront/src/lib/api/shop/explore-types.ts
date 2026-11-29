@@ -68,6 +68,8 @@ export type ExploreBusiness = {
 	} | null;
 	/** The businesses it bought from, by kind. null when it hasn't bought anything. */
 	buys: KindCounts | null;
+	/** Its pickup and delivery options, for its card's Offers row (Joe, 2026-11-28). */
+	offers: ExploreOffer[];
 	/** Its latest sales to any business, newest first, each naming the buyer (`partner`). */
 	recentSales: ExploreOrder[];
 	/** Its latest purchases from any business, newest first, each naming the seller. */
@@ -117,6 +119,7 @@ export type ExploreCardBusiness = Pick<
 	| 'photos'
 	| 'sells'
 	| 'buys'
+	| 'offers'
 	| 'recentSales'
 	| 'recentPurchases'
 > & { distanceMeters: number | null };
@@ -158,6 +161,14 @@ export type ExploreDelivery = {
 	/** What delivery costs, in cents; 0 for free, null if not given. */
 	feeCents: number | null;
 };
+
+/**
+ * One way to get a business's food, as a mini card in its Offers row: a pickup (its name,
+ * the place, when it's open) or a delivery (its details).
+ */
+export type ExploreOffer =
+	| { kind: 'pickup'; name: string; placeName: string; schedule: PickupSchedule | null }
+	| ({ kind: 'delivery' } & ExploreDelivery);
 
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
 export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point'> & {

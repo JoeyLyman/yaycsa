@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import type { ExploreOrder } from '#lib/api/shop/explore-types.ts';
+	import { exploreMiniCardClass, exploreRowClass } from './explore-results-card-style.ts';
 	import { orderDayText, orderLineText } from './explore-results-orders.ts';
 
 	let {
@@ -28,13 +29,9 @@
 </script>
 
 {#if orders.length > 0}
-	<ul
-		data-slot="explore-results-orders"
-		aria-label={label}
-		class="-mx-2 flex snap-x scroll-px-2 [scrollbar-width:none] items-start gap-2 overflow-x-auto px-2"
-	>
+	<ul data-slot="explore-results-orders" aria-label={label} class={exploreRowClass}>
 		{#each orders as order, index (`${order.placedAt}:${order.partner?.slug ?? index}`)}
-			<li class="shrink-0 snap-start rounded-lg bg-sidebar-tint px-2.5 py-1.5 text-xs">
+			<li class={exploreMiniCardClass}>
 				{#if order.partner}
 					<p class="font-semibold text-sidebar-foreground normal-case">{order.partner.name}</p>
 				{/if}

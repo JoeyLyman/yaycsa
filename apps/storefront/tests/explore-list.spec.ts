@@ -79,14 +79,27 @@ test.describe('Explore list and sheets, wide', () => {
 		const farmLines = page
 			.locator('[data-slug="gathering-together-farm"]')
 			.locator('[data-slot="explore-results-line"]');
+		// GTF sells and also buys (meat from neighboring farms, fruit from a distributor).
 		await expect(farmLines).toHaveText([
 			/^Offers: \d+ pickup · \d+ delivery$/,
-			/^Sales: \d+ restaurants · \d+ grocery stores · \d+ distributors$/
+			/^Sales: \d+ restaurants · \d+ grocery stores · \d+ distributors$/,
+			/^Purchases: \d+ farms? · \d+ distributors?$/
 		]);
 		const storeLines = page
 			.locator('[data-slug="market-of-choice"]')
 			.locator('[data-slot="explore-results-line"]');
 		await expect(storeLines).toHaveText([/^Purchases: \d+ farms? · \d+ distributors?$/]);
+	});
+
+	test('the Offers row has a mini card per pickup and delivery', async ({ page }) => {
+		await open(page);
+		const offers = page
+			.locator('[data-slot="explore-results-card"][data-slug="gathering-together-farm"]')
+			.getByRole('list', { name: 'Offers: Gathering Together Farm' });
+		await expect(offers.getByRole('listitem').first()).toContainText('Farm pickup');
+		await expect(
+			offers.getByRole('listitem').filter({ hasText: 'Portland delivery (Wed)' })
+		).toContainText('order by Mon 5pm');
 	});
 
 	test('small map moves leave the list alone; bigger ones load it again', async ({ page }) => {

@@ -11,8 +11,12 @@
 <script lang="ts">
 	import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 	import type { ExploreDelivery } from '#lib/api/shop/explore-types.ts';
-	import { exploreCardStaticClass } from '#lib/components/bundles/explore-results/index.ts';
-	import { deliveryMoneyText, deliveryWhenText, orderByText } from './explore-sheets-text.ts';
+	import {
+		deliveryMoneyText,
+		deliveryWhenText,
+		exploreCardStaticClass,
+		orderByText
+	} from '#lib/components/bundles/explore-results/index.ts';
 
 	let { delivery }: { delivery: ExploreDelivery } = $props();
 

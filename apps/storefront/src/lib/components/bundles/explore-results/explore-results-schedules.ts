@@ -1,7 +1,8 @@
 /**
- * How the sheets write a pickup's schedule and a delivery's details (Joe, 2026-11-27/28):
- * "Saturdays 9am – 3pm · Jun 13 – Nov 21", "order by Mon 5pm", "$150 minimum · free
- * delivery". Orders are written by explore-results-orders.ts.
+ * How Explore writes a pickup's schedule and a delivery's details (Joe, 2026-11-27/28), on
+ * the cards' Offers rows and the sheets' pickup and delivery cards: "Saturdays 9am – 3pm ·
+ * Jun 13 – Nov 21", "order by Mon 5pm", "$150 minimum · free delivery". Orders are written by
+ * explore-results-orders.ts.
  */
 import type { ExploreDelivery, PickupSchedule } from '#lib/api/shop/explore-types.ts';
 
@@ -114,11 +115,22 @@ export function deliveryMoneyText(delivery: ExploreDelivery): string {
 		.join(' · ');
 }
 
+/**
+ * A pickup's schedule in two parts: when ("Saturdays 9am – 3pm") and its season
+ * ("Jun 13 – Nov 21", '' when it's open all year).
+ */
+export function scheduleParts(schedule: PickupSchedule): { when: string; season: string } {
+	const hours = `${timeText(schedule.opens)} – ${timeText(schedule.closes)}`;
+	return {
+		when: `${daysText(schedule.days)} ${hours}`,
+		season: schedule.season
+			? `${dayText(schedule.season.from)} – ${dayText(schedule.season.to)}`
+			: ''
+	};
+}
+
 /** "Saturdays 9am – 3pm · Jun 13 – Nov 21"; all-year pickups leave the season off. */
 export function scheduleText(schedule: PickupSchedule): string {
-	const hours = `${timeText(schedule.opens)} – ${timeText(schedule.closes)}`;
-	const when = `${daysText(schedule.days)} ${hours}`;
-	return schedule.season
-		? `${when} · ${dayText(schedule.season.from)} – ${dayText(schedule.season.to)}`
-		: when;
+	const { when, season } = scheduleParts(schedule);
+	return season ? `${when} · ${season}` : when;
 }

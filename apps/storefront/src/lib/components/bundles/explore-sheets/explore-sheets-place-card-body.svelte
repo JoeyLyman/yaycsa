@@ -25,9 +25,9 @@
 	} from '#lib/api/shop/explore-types.ts';
 	import {
 		distanceText,
-		ExploreResultsPhotos
+		ExploreResultsPhotos,
+		scheduleText
 	} from '#lib/components/bundles/explore-results/index.ts';
-	import { scheduleText } from './explore-sheets-text.ts';
 
 	let {
 		place,

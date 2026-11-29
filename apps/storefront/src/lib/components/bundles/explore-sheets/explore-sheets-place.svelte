@@ -10,11 +10,11 @@
 	import type { ExploreLocationDetail, LocationKind } from '#lib/api/shop/explore-types.ts';
 	import {
 		ExploreResultsCard,
-		ExploreResultsPhotos
+		ExploreResultsPhotos,
+		scheduleText
 	} from '#lib/components/bundles/explore-results/index.ts';
 	import ExploreSheetsSection from './explore-sheets-section.svelte';
 	import { businessPinKey } from './explore-sheets-pins.ts';
-	import { scheduleText } from './explore-sheets-text.ts';
 
 	let {
 		detail,

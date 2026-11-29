@@ -1,33 +1,40 @@
 <!--
 	What's inside a business card (design/explore.md, "The card"), top to bottom:
 	- its name (keeps its capitals);
-	- its facts (ExploreResultsFacts);
+	- its facts: kinds, rating, town and distance, % to YAYCSA (ExploreResultsFacts);
 	- anything extra the caller adds (`extra`, e.g. a market's sheet says which of its pickups
 	  is there);
 	- a row of photos;
-	- with `activity` (Explore's list and search, Joe 2026-11-28): its Sales and Purchases, each
-	  a titled row of its latest orders naming the other business. The facts then leave those
-	  two lines out, since they're the rows' titles.
-	The list's cards, the search suggestions and the sheets' lists wrap it in their own element
-	with `exploreCardClass`. A sheet's lists leave `activity` off: they show the orders between
-	the two businesses under each card instead.
+	- its Offers: the counted line, then a mini card per pickup and delivery (Joe, 2026-11-28);
+	- its Sales and Purchases, each a titled row of its latest orders naming the other business;
+	  or, given `dealings` (a business page's Sales and Purchases lists), one titled row of the
+	  orders between this business and the page's ("Purchases from Gathering Together Farm:")
+	  in their place.
+	Explore's list, the search suggestions and the sheets' lists all wrap it in their own
+	element with `exploreCardClass`.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { ExploreCardBusiness } from '#lib/api/shop/explore-types.ts';
+	import type { ExploreCardBusiness, ExploreOrder } from '#lib/api/shop/explore-types.ts';
 	import ExploreResultsActivity from './explore-results-activity.svelte';
 	import ExploreResultsFacts from './explore-results-facts.svelte';
+	import ExploreResultsOffers from './explore-results-offers.svelte';
+	import ExploreResultsOrders from './explore-results-orders.svelte';
 	import ExploreResultsPhotos from './explore-results-photos.svelte';
-	import { purchasesLine, salesLine } from './explore-results-lines.ts';
+	import { offersLine, purchasesLine, salesLine } from './explore-results-lines.ts';
 
 	let {
 		business,
-		activity = true,
+		dealings,
 		extra
 	}: {
 		business: ExploreCardBusiness;
-		/** True (default): end with its Sales and Purchases rows. */
-		activity?: boolean;
+		/**
+		 * The orders between this business and another, in place of its own Sales and
+		 * Purchases rows: the row's title (e.g. "Purchases from Gathering Together Farm:"), the
+		 * orders, and what the row is for screen readers.
+		 */
+		dealings?: { title: Snippet; orders: ExploreOrder[]; label: string };
 		/** Lines added after the facts, before the photos. */
 		extra?: Snippet;
 	} = $props();
@@ -36,14 +43,26 @@
 <h3 class="font-heading text-base leading-snug font-bold text-sidebar-foreground normal-case">
 	{business.name}
 </h3>
-<ExploreResultsFacts {business} lines={activity ? ['offers'] : undefined} />
+<ExploreResultsFacts {business} lines={[]} />
 {@render extra?.()}
 {#if business.photos.length > 0}
 	<div class="mt-2">
 		<ExploreResultsPhotos photos={business.photos} />
 	</div>
 {/if}
-{#if activity}
+<ExploreResultsOffers
+	offers={business.offers}
+	line={offersLine(business.sells)}
+	label="Offers: {business.name}"
+/>
+{#if dealings}
+	{#if dealings.orders.length > 0}
+		<div data-slot="explore-results-dealings" class="mt-2 flex flex-col gap-1.5">
+			<p class="text-muted-foreground">{@render dealings.title()}</p>
+			<ExploreResultsOrders orders={dealings.orders} label={dealings.label} />
+		</div>
+	{/if}
+{:else}
 	<ExploreResultsActivity
 		line={salesLine(business.sells)}
 		orders={business.recentSales}

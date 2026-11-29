@@ -28,7 +28,6 @@
 		ExploreResultsCard,
 		ExploreResultsFacts,
 		ExploreResultsLabeledLine,
-		ExploreResultsOrders,
 		ExploreResultsPhotos,
 		inCountOrder,
 		kindHeading,
@@ -117,9 +116,9 @@
 </script>
 
 <!--
-	A Sales or Purchases list: the counted line, then each business's card and, under it, the
-	orders between the two, titled e.g. "Purchases from Gathering Together Farm:" (Joe,
-	2026-11-28; `ordersTitle` writes the title for a card).
+	A Sales or Purchases list: the counted line, then each business's card with, inside it in
+	place of its own Sales and Purchases rows, the orders between the two, titled e.g.
+	"Purchases from Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it).
 -->
 {#snippet traderList(
 	line: LabeledLine,
@@ -133,20 +132,18 @@
 			{kindHeading(group.kind)} ({group.businesses.length})
 		</p>
 		{#each group.businesses as business (business.slug)}
-			<div class="flex flex-col gap-2">
-				<ExploreResultsCard
-					{business}
-					href={hrefFor(business.slug)}
-					highlighted={highlightedKey === businessPinKey(business.slug)}
-					activity={false}
-					onopen={onopenbusiness}
-					onhover={(slug) => onhover?.(slug ? businessPinKey(slug) : null)}
-				/>
-				{#if business.orders.length > 0}
-					<p class="px-1 text-sm text-muted-foreground">{@render ordersTitle()}</p>
-					<ExploreResultsOrders orders={business.orders} label="{ordersLabel}: {business.name}" />
-				{/if}
-			</div>
+			<ExploreResultsCard
+				{business}
+				href={hrefFor(business.slug)}
+				highlighted={highlightedKey === businessPinKey(business.slug)}
+				dealings={{
+					title: ordersTitle,
+					orders: business.orders,
+					label: `${ordersLabel}: ${business.name}`
+				}}
+				onopen={onopenbusiness}
+				onhover={(slug) => onhover?.(slug ? businessPinKey(slug) : null)}
+			/>
 		{/each}
 	{/each}
 {/snippet}

@@ -27,6 +27,7 @@ import type {
 	ExploreDelivery,
 	ExploreListedBusiness,
 	ExploreLocationDetail,
+	ExploreOffer,
 	ExploreOrder,
 	ExplorePlaceCard,
 	ExplorePlaceRef,
@@ -154,6 +155,7 @@ export function cardExtras(
 	| 'photos'
 	| 'sells'
 	| 'buys'
+	| 'offers'
 	| 'recentSales'
 	| 'recentPurchases'
 > {
@@ -176,6 +178,20 @@ export function cardExtras(
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,
 		buys: sellers.length > 0 ? countByKind(sellers, producerKindOrder) : null,
+		offers: options.flatMap((option): ExploreOffer[] => {
+			if (option.kind === 'delivery') return [{ kind: 'delivery', ...deliveryCard(option) }];
+			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
+			return place
+				? [
+						{
+							kind: 'pickup',
+							name: option.name,
+							placeName: placeName(place),
+							schedule: option.schedule ?? null
+						}
+					]
+				: [];
+		}),
 		recentSales: recentActivity(slug, 'sales'),
 		recentPurchases: recentActivity(slug, 'purchases')
 	};
@@ -306,10 +322,6 @@ function listedBusiness(
 	return {
 		...ref,
 		...cardExtras(business.slug),
-		// A sheet's lists show the orders between the two businesses instead of each card's
-		// own activity rows, so those aren't sent.
-		recentSales: [],
-		recentPurchases: [],
 		distanceMeters: from && ref.point ? metersBetween(from, ref.point) : null
 	};
 }
@@ -369,12 +381,18 @@ export function businessDetail(seller: {
 				: [];
 		}),
 		deliveries: options.filter((option) => option.kind === 'delivery').map(deliveryCard),
+		// Each card in these lists shows the orders between the two businesses instead of its
+		// own Sales and Purchases rows, so those aren't sent.
 		buyers: listed(buyersOf(seller.slug), resellerKindOrder, here).map((buyer) => ({
 			...buyer,
+			recentSales: [],
+			recentPurchases: [],
 			orders: ordersBetween(seller.slug, buyer.slug)
 		})),
 		sellers: listed(sellersOf(seller.slug), producerKindOrder, here).map((from) => ({
 			...from,
+			recentSales: [],
+			recentPurchases: [],
 			orders: ordersBetween(from.slug, seller.slug)
 		}))
 	};

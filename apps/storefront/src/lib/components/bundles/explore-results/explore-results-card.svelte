@@ -12,7 +12,7 @@
 	`onhover` (its pin lights up), and `highlighted` lights the card up (its pin is pointed at).
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { ComponentProps, Snippet } from 'svelte';
 	import type { ExploreCardBusiness } from '#lib/api/shop/explore-types.ts';
 	import ExploreResultsCardBody from './explore-results-card-body.svelte';
 	import { exploreCardClass } from './explore-results-card-style.ts';
@@ -21,14 +21,14 @@
 		business,
 		href,
 		highlighted = false,
-		activity = true,
+		dealings,
 		extra,
 		onopen,
 		onhover
 	}: {
 		business: ExploreCardBusiness;
-		/** True (default): end with its Sales and Purchases rows (see ExploreResultsCardBody). */
-		activity?: boolean;
+		/** The orders with another business, in place of its own Sales and Purchases rows. */
+		dealings?: ComponentProps<typeof ExploreResultsCardBody>['dealings'];
 		/** Lines added after its facts (see ExploreResultsCardBody). */
 		extra?: Snippet;
 		/** The business's page, /@slug (resolved), with the current search and filters. */
@@ -65,5 +65,5 @@
 	class={exploreCardClass}
 >
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	<ExploreResultsCardBody {business} {activity} {extra} />
+	<ExploreResultsCardBody {business} {dealings} {extra} />
 </a>

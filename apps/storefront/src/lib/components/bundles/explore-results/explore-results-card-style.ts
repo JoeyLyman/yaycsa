@@ -10,6 +10,17 @@ export const exploreCardStaticClass =
 	'flex flex-col gap-0.5 rounded-2xl bg-sidebar-tint p-3 text-muted-foreground';
 
 /**
+ * A row of mini cards inside a card that scrolls sideways (Offers, Sales, Purchases, Joe
+ * 2026-11-28). Each mini card keeps its own height (items-start).
+ */
+export const exploreRowClass =
+	'-mx-2 flex snap-x scroll-px-2 [scrollbar-width:none] items-start gap-2 overflow-x-auto px-2';
+
+/** A mini card in such a row: an offer or an order. */
+export const exploreMiniCardClass =
+	'shrink-0 snap-start rounded-lg bg-sidebar-tint px-2.5 py-1.5 text-xs';
+
+/**
  * A card that opens something: it grows a little when pointed at, or when its pin is
  * (data-highlighted), and shows a ring when focused from the keyboard.
  */

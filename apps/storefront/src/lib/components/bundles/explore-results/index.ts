@@ -10,6 +10,13 @@ export { default as ExploreResultsRating } from './explore-results-rating.svelte
 export { listAreaFor, listAreaStillFits, type ListArea } from './explore-results-area.ts';
 export { exploreCardClass, exploreCardStaticClass } from './explore-results-card-style.ts';
 export {
+	deliveryMoneyText,
+	deliveryWhenText,
+	orderByText,
+	scheduleParts,
+	scheduleText
+} from './explore-results-schedules.ts';
+export {
 	countOf,
 	distanceText,
 	inCountOrder,
