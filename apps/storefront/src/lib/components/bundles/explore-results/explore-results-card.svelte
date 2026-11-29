@@ -21,11 +21,14 @@
 		business,
 		href,
 		highlighted = false,
+		activity = true,
 		extra,
 		onopen,
 		onhover
 	}: {
 		business: ExploreCardBusiness;
+		/** True (default): end with its Sales and Purchases rows (see ExploreResultsCardBody). */
+		activity?: boolean;
 		/** Lines added after its facts (see ExploreResultsCardBody). */
 		extra?: Snippet;
 		/** The business's page, /@slug (resolved), with the current search and filters. */
@@ -62,5 +65,5 @@
 	class={exploreCardClass}
 >
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	<ExploreResultsCardBody {business} {extra} />
+	<ExploreResultsCardBody {business} {activity} {extra} />
 </a>

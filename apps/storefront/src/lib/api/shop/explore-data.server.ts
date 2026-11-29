@@ -105,20 +105,42 @@ function optionsOf(slug: string) {
 /** How many of a pair's orders a sheet shows. */
 const RECENT_ORDERS = 6;
 
+/** How many orders a card's activity rows show, across every business it dealt with. */
+const RECENT_ACTIVITY = 10;
+
+/** An order as the app shows it, naming the other business when `partnerSlug` is given. */
+function exploreOrder(order: (typeof demoOrders)[number], partnerSlug?: string): ExploreOrder {
+	const partner = partnerSlug ? businessBySlug.get(partnerSlug) : undefined;
+	return {
+		placedAt: order.placedAt,
+		lines: order.lines.map((line) => ({
+			quantity: line.quantity,
+			unit: line.unit,
+			product: productLabel(line.bitCode)
+		})),
+		...(partner ? { partner: { slug: partner.slug, name: partner.name } } : {})
+	};
+}
+
 /** A buyer's latest orders from a seller, newest first. */
 function ordersBetween(sellerSlug: string, buyerSlug: string): ExploreOrder[] {
 	return demoOrders
 		.filter((order) => order.sellerSlug === sellerSlug && order.buyerSlug === buyerSlug)
 		.toSorted((a, b) => b.placedAt.localeCompare(a.placedAt))
 		.slice(0, RECENT_ORDERS)
-		.map((order) => ({
-			placedAt: order.placedAt,
-			lines: order.lines.map((line) => ({
-				quantity: line.quantity,
-				unit: line.unit,
-				product: productLabel(line.bitCode)
-			}))
-		}));
+		.map((order) => exploreOrder(order));
+}
+
+/**
+ * A business's latest sales (to anyone) or purchases (from anyone), newest first, each
+ * naming the other business: its card's activity rows (Joe, 2026-11-28).
+ */
+function recentActivity(slug: string, side: 'sales' | 'purchases'): ExploreOrder[] {
+	return demoOrders
+		.filter((order) => (side === 'sales' ? order.sellerSlug : order.buyerSlug) === slug)
+		.toSorted((a, b) => b.placedAt.localeCompare(a.placedAt))
+		.slice(0, RECENT_ACTIVITY)
+		.map((order) => exploreOrder(order, side === 'sales' ? order.buyerSlug : order.sellerSlug));
 }
 
 /** The card's numbers and photos for a business (by slug), from the file. */
@@ -126,7 +148,14 @@ export function cardExtras(
 	slug: string
 ): Pick<
 	ExploreBusiness,
-	'rating' | 'salesCount' | 'averagePercentToYaycsa' | 'photos' | 'sells' | 'buys'
+	| 'rating'
+	| 'salesCount'
+	| 'averagePercentToYaycsa'
+	| 'photos'
+	| 'sells'
+	| 'buys'
+	| 'recentSales'
+	| 'recentPurchases'
 > {
 	const standIns = demoStandIns[slug];
 	const options = optionsOf(slug);
@@ -146,7 +175,9 @@ export function cardExtras(
 		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,
-		buys: sellers.length > 0 ? countByKind(sellers, producerKindOrder) : null
+		buys: sellers.length > 0 ? countByKind(sellers, producerKindOrder) : null,
+		recentSales: recentActivity(slug, 'sales'),
+		recentPurchases: recentActivity(slug, 'purchases')
 	};
 }
 
@@ -275,6 +306,10 @@ function listedBusiness(
 	return {
 		...ref,
 		...cardExtras(business.slug),
+		// A sheet's lists show the orders between the two businesses instead of each card's
+		// own activity rows, so those aren't sent.
+		recentSales: [],
+		recentPurchases: [],
 		distanceMeters: from && ref.point ? metersBetween(from, ref.point) : null
 	};
 }

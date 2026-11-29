@@ -1,39 +1,43 @@
 <!--
 	A business's sheet on Explore (/@slug), a rough draft (Joe, 2026-11-26/27/28), top to bottom:
 	- a cover photo (its first photo);
-	- its facts (kinds, rating and town, Offers, % to YAYCSA); its website;
+	- its facts (kinds, rating and town, % to YAYCSA); its website;
 	- the rest of its photos;
-	- Pick up: its farmstand, markets and CSA spots as place cards, each saying when it's open
-	  (each opens that place's sheet);
-	- Delivery: its delivery options as cards, with their days, order deadline, area and money;
-	- "Find Gathering Together Farm food at": its Sales line, then every business that buys
-	  from it, by kind, as its full card (each opens its sheet) with a sideways row of its
-	  latest orders under it;
-	- "Market of Choice buys from": its Purchases line, then every business it buys from, the
-	  same way.
-	Every business can both sell and buy: each list shows when there's something in it. Each
-	list's title has a dot in the color of its pins on the map. Ideas for later (tabs, reviews)
-	are in design/explore.md, "Business page ideas".
+	- tabs (Joe, 2026-11-28; more will come), opening on the first that has something:
+	  - Offers: its Offers line; Pick up: its farmstand, markets and CSA spots as place cards,
+	    each saying when it's open (each opens that place's sheet); Delivery: its delivery
+	    options as cards, with their days, order deadline, area and money;
+	  - Sales, "Find Gathering Together Farm food at": its Sales line, then every business that
+	    buys from it, by kind, as its full card (each opens its sheet), with "Purchases from
+	    Gathering Together Farm:" and a sideways row of those orders under it;
+	  - Purchases, "Market of Choice buys from": its Purchases line, then every business it
+	    buys from, the same way ("Sales to Market of Choice:").
+	Every business can both sell and buy; a tab with nothing yet says so. Each list's title has
+	a dot in the color of its pins on the map. Ideas for later (reviews, calendar) are in
+	design/explore.md, "Business page ideas".
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type {
 		ExploreBusinessDetail,
 		ExploreListedBusiness,
 		ExploreOrder
 	} from '#lib/api/shop/explore-types.ts';
+	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
 	import {
 		ExploreResultsCard,
 		ExploreResultsFacts,
 		ExploreResultsLabeledLine,
+		ExploreResultsOrders,
 		ExploreResultsPhotos,
 		inCountOrder,
 		kindHeading,
+		offersLine,
 		purchasesLine,
 		salesLine,
 		type LabeledLine
 	} from '#lib/components/bundles/explore-results/index.ts';
 	import ExploreSheetsDeliveryCard from './explore-sheets-delivery-card.svelte';
-	import ExploreSheetsOrders from './explore-sheets-orders.svelte';
 	import ExploreSheetsPlaceCard from './explore-sheets-place-card.svelte';
 	import ExploreSheetsSection from './explore-sheets-section.svelte';
 	import { businessPinKey, locationPinKey } from './explore-sheets-pins.ts';
@@ -63,6 +67,34 @@
 	/** A business in one of the sheet's lists, with its latest orders. */
 	type Trader = ExploreListedBusiness & { orders: ExploreOrder[] };
 
+	/** The sheet's tabs. */
+	type SheetTab = 'offers' | 'sales' | 'purchases';
+
+	/** True when it has a pickup or a delivery to show on the Offers tab. */
+	const hasOffers = $derived(
+		!!detail && (detail.pickups.length > 0 || detail.deliveries.length > 0)
+	);
+
+	/**
+	 * The tab it opens on: the first with something in it (Offers, then Sales, then
+	 * Purchases), so a restaurant that only buys opens on Purchases.
+	 */
+	const firstTab: SheetTab = $derived(
+		hasOffers
+			? 'offers'
+			: detail?.buyers.length
+				? 'sales'
+				: detail?.sellers.length
+					? 'purchases'
+					: 'offers'
+	);
+
+	/** The tab the person picked, or null until they pick one. */
+	let chosenTab = $state<SheetTab | null>(null);
+
+	/** The tab showing: the one picked, or else the first with something in it. */
+	const tab = $derived(chosenTab ?? firstTab);
+
 	/** Businesses grouped by the kind they're listed under, in the card's order. */
 	function grouped(businesses: Trader[]) {
 		const kinds = [...new Set(businesses.map((business) => business.groupKind))];
@@ -84,8 +116,17 @@
 	}
 </script>
 
-<!-- A Sales or Purchases list: the counted line, then each business's card and its orders. -->
-{#snippet traderList(line: LabeledLine, businesses: Trader[], ordersLabel: string)}
+<!--
+	A Sales or Purchases list: the counted line, then each business's card and, under it, the
+	orders between the two, titled e.g. "Purchases from Gathering Together Farm:" (Joe,
+	2026-11-28; `ordersTitle` writes the title for a card).
+-->
+{#snippet traderList(
+	line: LabeledLine,
+	businesses: Trader[],
+	ordersLabel: string,
+	ordersTitle: Snippet
+)}
 	{#if line}<ExploreResultsLabeledLine {line} />{/if}
 	{#each grouped(businesses) as group (group.kind)}
 		<p class="-mb-1 text-xs font-semibold text-muted-foreground">
@@ -97,13 +138,22 @@
 					{business}
 					href={hrefFor(business.slug)}
 					highlighted={highlightedKey === businessPinKey(business.slug)}
+					activity={false}
 					onopen={onopenbusiness}
 					onhover={(slug) => onhover?.(slug ? businessPinKey(slug) : null)}
 				/>
-				<ExploreSheetsOrders orders={business.orders} label="{ordersLabel}: {business.name}" />
+				{#if business.orders.length > 0}
+					<p class="px-1 text-sm text-muted-foreground">{@render ordersTitle()}</p>
+					<ExploreResultsOrders orders={business.orders} label="{ordersLabel}: {business.name}" />
+				{/if}
 			</div>
 		{/each}
 	{/each}
+{/snippet}
+
+<!-- A tab with nothing in it yet. -->
+{#snippet nothingYet(text: string)}
+	<p class="py-2 text-muted-foreground">{text}</p>
 {/snippet}
 
 {#if detail === undefined}
@@ -112,6 +162,7 @@
 	<p class="py-4 text-muted-foreground">This business isn't on yaycsa.</p>
 {:else}
 	{@const name = detail.name}
+	{@const offers = offersLine(detail.sells)}
 	<div data-slot="explore-sheets-business" class="flex flex-col gap-6 pt-1">
 		{#if detail.photos[0]}
 			<img
@@ -124,7 +175,7 @@
 		{/if}
 
 		<div class="flex flex-col gap-0.5 text-muted-foreground">
-			<ExploreResultsFacts business={{ ...detail, distanceMeters: null }} lines={['offers']} />
+			<ExploreResultsFacts business={{ ...detail, distanceMeters: null }} lines={[]} />
 			{#if detail.website}
 				<!-- Its own website, outside the app, so resolve() doesn't apply. -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -144,46 +195,84 @@
 			<ExploreResultsPhotos photos={detail.photos.slice(1)} size="large" />
 		{/if}
 
-		{#if detail.pickups.length > 0}
-			<ExploreSheetsSection title="Pick up" tone="pickup">
-				{#each detail.pickups as pickup (pickup.optionName)}
-					<ExploreSheetsPlaceCard
-						place={pickup}
-						title={pickup.optionName}
-						schedule={pickup.schedule}
-						highlighted={highlightedKey === locationPinKey(pickup.key)}
-						onopen={onopenplace}
-						{onhover}
-					/>
-				{/each}
-			</ExploreSheetsSection>
-		{/if}
+		<!-- Offers, Sales, Purchases (Joe, 2026-11-28; more tabs later). -->
+		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
+			<Tabs.List class="w-full">
+				<Tabs.Trigger value="offers">Offers</Tabs.Trigger>
+				<Tabs.Trigger value="sales">Sales</Tabs.Trigger>
+				<Tabs.Trigger value="purchases">Purchases</Tabs.Trigger>
+			</Tabs.List>
 
-		{#if detail.deliveries.length > 0}
-			<ExploreSheetsSection title="Delivery">
-				{#each detail.deliveries as delivery (delivery.name)}
-					<ExploreSheetsDeliveryCard {delivery} />
-				{/each}
-			</ExploreSheetsSection>
-		{/if}
+			<Tabs.Content value="offers" class="flex flex-col gap-6">
+				{#if offers}<ExploreResultsLabeledLine line={offers} />{/if}
+				{#if detail.pickups.length > 0}
+					<ExploreSheetsSection title="Pick up" tone="pickup">
+						{#each detail.pickups as pickup (pickup.optionName)}
+							<ExploreSheetsPlaceCard
+								place={pickup}
+								title={pickup.optionName}
+								schedule={pickup.schedule}
+								highlighted={highlightedKey === locationPinKey(pickup.key)}
+								onopen={onopenplace}
+								{onhover}
+							/>
+						{/each}
+					</ExploreSheetsSection>
+				{/if}
+				{#if detail.deliveries.length > 0}
+					<ExploreSheetsSection title="Delivery">
+						{#each detail.deliveries as delivery (delivery.name)}
+							<ExploreSheetsDeliveryCard {delivery} />
+						{/each}
+					</ExploreSheetsSection>
+				{/if}
+				{#if !hasOffers}
+					{@render nothingYet('No pickups or deliveries on yaycsa yet.')}
+				{/if}
+			</Tabs.Content>
 
-		{#if detail.buyers.length > 0}
-			<!-- "Find Gathering Together Farm food at" (Joe, 2026-11-28); the name keeps its capitals. -->
-			{#snippet salesTitle()}
-				Find <span class="normal-case">{name}</span> food at
-			{/snippet}
-			<ExploreSheetsSection title={salesTitle} tone="buyer">
-				{@render traderList(salesLine(detail.sells), detail.buyers, 'Recent orders')}
-			</ExploreSheetsSection>
-		{/if}
+			<Tabs.Content value="sales" class="flex flex-col gap-6">
+				{#if detail.buyers.length > 0}
+					<!-- "Find Gathering Together Farm food at" (Joe, 2026-11-28); names keep their capitals. -->
+					{#snippet salesTitle()}
+						Find <span class="normal-case">{name}</span> food at
+					{/snippet}
+					{#snippet purchasesFromHere()}
+						Purchases from <span class="normal-case">{name}</span>:
+					{/snippet}
+					<ExploreSheetsSection title={salesTitle} tone="buyer">
+						{@render traderList(
+							salesLine(detail.sells),
+							detail.buyers,
+							'Recent orders',
+							purchasesFromHere
+						)}
+					</ExploreSheetsSection>
+				{:else}
+					{@render nothingYet('No sales on yaycsa yet.')}
+				{/if}
+			</Tabs.Content>
 
-		{#if detail.sellers.length > 0}
-			{#snippet purchasesTitle()}
-				<span class="normal-case">{name}</span> buys from
-			{/snippet}
-			<ExploreSheetsSection title={purchasesTitle} tone="seller">
-				{@render traderList(purchasesLine(detail.buys), detail.sellers, 'Recent purchases')}
-			</ExploreSheetsSection>
-		{/if}
+			<Tabs.Content value="purchases" class="flex flex-col gap-6">
+				{#if detail.sellers.length > 0}
+					{#snippet purchasesTitle()}
+						<span class="normal-case">{name}</span> buys from
+					{/snippet}
+					{#snippet salesToHere()}
+						Sales to <span class="normal-case">{name}</span>:
+					{/snippet}
+					<ExploreSheetsSection title={purchasesTitle} tone="seller">
+						{@render traderList(
+							purchasesLine(detail.buys),
+							detail.sellers,
+							'Recent purchases',
+							salesToHere
+						)}
+					</ExploreSheetsSection>
+				{:else}
+					{@render nothingYet('No purchases on yaycsa yet.')}
+				{/if}
+			</Tabs.Content>
+		</Tabs.Root>
 	</div>
 {/if}

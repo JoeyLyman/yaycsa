@@ -20,6 +20,11 @@ export type ExploreOrder = {
 	placedAt: string;
 	/** What was in it, e.g. { quantity: 20, unit: 'lb', product: 'Leeks' }. */
 	lines: { quantity: number; unit: string; product: string }[];
+	/**
+	 * The other business in the order, when the row mixes several (a card's activity rows,
+	 * Joe 2026-11-28): the buyer of a sale, the seller of a purchase.
+	 */
+	partner?: { slug: string; name: string };
 };
 
 /** How many businesses of each kind, e.g. { restaurant: 5, store: 2 }. Kinds with none are left out. */
@@ -63,6 +68,10 @@ export type ExploreBusiness = {
 	} | null;
 	/** The businesses it bought from, by kind. null when it hasn't bought anything. */
 	buys: KindCounts | null;
+	/** Its latest sales to any business, newest first, each naming the buyer (`partner`). */
+	recentSales: ExploreOrder[];
+	/** Its latest purchases from any business, newest first, each naming the seller. */
+	recentPurchases: ExploreOrder[];
 };
 
 /** A business mentioned inside a sheet: a buyer, a seller, the one who added a place. */
@@ -108,6 +117,8 @@ export type ExploreCardBusiness = Pick<
 	| 'photos'
 	| 'sells'
 	| 'buys'
+	| 'recentSales'
+	| 'recentPurchases'
 > & { distanceMeters: number | null };
 
 /** A business in one of a sheet's lists: its full card, plus its pin and the kind it's listed as. */

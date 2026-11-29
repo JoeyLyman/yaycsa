@@ -106,18 +106,58 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
+		// It opens on the Offers tab: pickups and deliveries.
+		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 		await expect(sheet.locator('[data-pin-key="location:beaverton-farmers-market"]')).toContainText(
 			'Saturdays 9am – 3pm · Jun 13 – Nov 21'
-		);
-		// Each buyer has a row of its latest orders: a day, then what was in it.
-		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
-		await expect(orders.getByRole('listitem').first()).toHaveText(
-			/^[A-Z][a-z]{2} \d{1,2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
 		);
 		// Deliveries are cards that say when to order by.
 		await expect(sheet.locator('[data-slot="explore-sheets-delivery-card"]').first()).toContainText(
 			'order by Mon 5pm'
 		);
+		// Each buyer has a row of its latest orders: a day, then what was in it.
+		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
+		await expect(orders.getByRole('listitem').first()).toHaveText(
+			/^\s*[A-Z][a-z]{2} \d{1,2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
+		);
+		// An order of more than 6 products runs into columns instead of growing taller.
+		const columns = await sheet
+			.locator('[data-slot="explore-results-orders"] li > div')
+			.evaluateAll((lists) =>
+				lists
+					.filter((list) => list.children.length > 6)
+					.map((list) => getComputedStyle(list).display)
+			);
+		expect(columns.length).toBeGreaterThan(0);
+		expect(new Set(columns)).toEqual(new Set(['grid']));
+	});
+
+	test("the list's cards end with their sales and purchases, naming the other business", async ({
+		page
+	}) => {
+		await open(page);
+		const farm = page.locator(
+			'[data-slot="explore-results-card"][data-slug="gathering-together-farm"]'
+		);
+		const sales = farm.locator('[data-slot="explore-results-activity"]').first();
+		await expect(sales.locator('[data-slot="explore-results-line"]')).toHaveText(
+			/^Sales: \d+ restaurants/
+		);
+		// Each order names its buyer, then its day.
+		await expect(
+			sales
+				.getByRole('list', { name: 'Recent sales: Gathering Together Farm' })
+				.getByRole('listitem')
+				.first()
+		).toHaveText(/^[A-Z].+[A-Z][a-z]{2} \d{1,2}/);
+		const store = page.locator('[data-slot="explore-results-card"][data-slug="market-of-choice"]');
+		await expect(
+			store.getByRole('list', { name: 'Recent purchases: Market of Choice' })
+		).toBeVisible();
 	});
 
 	test("a business's sales and purchases are lists of full cards, each under its counted line", async ({
@@ -125,6 +165,7 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const farm = sheets(page).last();
+		await farm.getByRole('tab', { name: 'Sales' }).click();
 		const sales = farm.locator('section', {
 			has: page.getByRole('heading', { name: 'Find Gathering Together Farm food at' })
 		});
@@ -132,17 +173,19 @@ test.describe('Explore list and sheets, wide', () => {
 			/^Sales: \d+ restaurants/
 		);
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
-		// The top of the sheet keeps Offers only.
-		await expect(
-			farm.locator('[data-slot="explore-sheets-business"] > div [data-slot="explore-results-line"]')
-		).toHaveText([/^Offers:/]);
+		await expect(sales.getByText('Purchases from Gathering Together Farm:').first()).toBeVisible();
 
+		// A store that only buys opens on its Purchases tab.
 		await open(page, '/@market-of-choice');
-		const purchases = sheets(page)
-			.last()
-			.locator('section', {
-				has: page.getByRole('heading', { name: 'Market of Choice buys from' })
-			});
+		const store = sheets(page).last();
+		await expect(store.getByRole('tab', { name: 'Purchases' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		const purchases = store.locator('section', {
+			has: page.getByRole('heading', { name: 'Market of Choice buys from' })
+		});
+		await expect(purchases.getByText('Sales to Market of Choice:').first()).toBeVisible();
 		await expect(purchases.locator('[data-slot="explore-results-line"]').first()).toHaveText(
 			/^Purchases: \d+ farms/
 		);
@@ -163,7 +206,8 @@ test.describe('Explore list and sheets, wide', () => {
 		// Only the business and its activity are on the map now.
 		await expect.poll(() => pinCount(page)).toBeGreaterThan(10);
 
-		// A buyer's card opens it on top; the farm's sheet stays underneath.
+		// A buyer's card (Sales tab) opens it on top; the farm's sheet stays underneath.
+		await sheets(page).last().getByRole('tab', { name: 'Sales' }).click();
 		await sheets(page).last().locator('[data-slug="coquine"]').click();
 		await expect(page).toHaveURL(/\/@coquine$/);
 		await expect(sheets(page)).toHaveCount(2);

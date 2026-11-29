@@ -1,9 +1,9 @@
 /**
- * How the sheets write a pickup's schedule, a delivery's details and an order (Joe,
- * 2026-11-27/28): "Saturdays 9am – 3pm · Jun 13 – Nov 21", "order by Mon 5pm",
- * "$150 minimum · free delivery", "Nov 18", "20 lb leeks".
+ * How the sheets write a pickup's schedule and a delivery's details (Joe, 2026-11-27/28):
+ * "Saturdays 9am – 3pm · Jun 13 – Nov 21", "order by Mon 5pm", "$150 minimum · free
+ * delivery". Orders are written by explore-results-orders.ts.
  */
-import type { ExploreDelivery, ExploreOrder, PickupSchedule } from '#lib/api/shop/explore-types.ts';
+import type { ExploreDelivery, PickupSchedule } from '#lib/api/shop/explore-types.ts';
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const everyDayNames = [
@@ -121,21 +121,4 @@ export function scheduleText(schedule: PickupSchedule): string {
 	return schedule.season
 		? `${when} · ${dayText(schedule.season.from)} – ${dayText(schedule.season.to)}`
 		: when;
-}
-
-/** The day an order was placed, at the farm (Pacific time): "Nov 18". */
-const orderDayFormat = new Intl.DateTimeFormat('en-US', {
-	month: 'short',
-	day: 'numeric',
-	timeZone: 'America/Los_Angeles'
-});
-
-/** "Nov 18" for an order placed then. */
-export function orderDayText(order: ExploreOrder): string {
-	return orderDayFormat.format(new Date(order.placedAt));
-}
-
-/** "20 lb leeks", "24 ct kale", "10 dz eggs". */
-export function orderLineText(line: ExploreOrder['lines'][number]): string {
-	return `${line.quantity} ${line.unit} ${line.product.toLowerCase()}`;
 }
