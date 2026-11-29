@@ -6,7 +6,6 @@ export { default as ExploreResultsKinds } from './explore-results-kinds.svelte';
 export { default as ExploreResultsLabeledLine } from './explore-results-labeled-line.svelte';
 export { default as ExploreResultsOrders } from './explore-results-orders.svelte';
 export { default as ExploreResultsPhotos } from './explore-results-photos.svelte';
-export { default as ExploreResultsRating } from './explore-results-rating.svelte';
 export { listAreaFor, listAreaStillFits, type ListArea } from './explore-results-area.ts';
 export { exploreCardClass, exploreCardStaticClass } from './explore-results-card-style.ts';
 export {
@@ -25,7 +24,8 @@ export {
 	offersLine,
 	percentLine,
 	purchasesLine,
-	ratingParts,
+	ratingText,
+	townText,
 	salesLine,
 	summaryLine,
 	type LabeledLine

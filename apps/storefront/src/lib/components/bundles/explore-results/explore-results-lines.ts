@@ -44,28 +44,20 @@ export function distanceText(meters: number): string {
 }
 
 /**
- * Line 3's parts: "★ 4.8 (435 sales)", "Albany, OR", "12 mi". Each is '' when missing: no
- * "(0 sales)" (Joe, 2026-11-26), no rating if it has none, no distance if not given (the
- * sheet leaves it out). Apart, so the town can show as written (proper nouns keep their
- * capitals) while the rest goes lowercase.
+ * "★ 4.8 (435 sales)", or '' when it has no rating. No "(0 sales)" (Joe, 2026-11-26).
  */
-export function ratingParts(
-	business: Pick<ExploreBusiness, 'rating' | 'salesCount' | 'city' | 'region'>,
-	distanceMeters?: number
-): { rating: string; town: string; distance: string } {
-	const rating =
-		business.rating === null
-			? ''
-			: `★ ${business.rating.toFixed(1)}${
-					business.salesCount > 0
-						? ` (${business.salesCount.toLocaleString('en-US')} ${business.salesCount === 1 ? 'sale' : 'sales'})`
-						: ''
-				}`;
-	return {
-		rating,
-		town: [business.city, business.region].filter(Boolean).join(', '),
-		distance: distanceMeters === undefined ? '' : distanceText(distanceMeters)
-	};
+export function ratingText(business: Pick<ExploreBusiness, 'rating' | 'salesCount'>): string {
+	if (business.rating === null) return '';
+	const sales =
+		business.salesCount > 0
+			? ` (${business.salesCount.toLocaleString('en-US')} ${business.salesCount === 1 ? 'sale' : 'sales'})`
+			: '';
+	return `★ ${business.rating.toFixed(1)}${sales}`;
+}
+
+/** "Albany, OR" (a name: shown as written), or '' when the town isn't known. */
+export function townText(business: Pick<ExploreBusiness, 'city' | 'region'>): string {
+	return [business.city, business.region].filter(Boolean).join(', ');
 }
 
 /** Counts by kind, in the given order, without the kinds that have none. */

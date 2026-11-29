@@ -69,9 +69,11 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect.poll(async () => cards(page).count()).toBe(await pinCount(page));
 		const card = cards(page).first();
 		await expect(card.locator('h3')).not.toBeEmpty();
-		// Line 3: rating, town and distance from the map's center.
+		// Its town and distance from the map's center (beside the name), and its rating.
 		// (The parts sit in a row with a gap, so there may be no spaces around the "·".)
-		await expect(card).toContainText(/★ \d\.\d.*·\s*.+, OR\s*·\s*[\d.]+ mi/);
+		const kinds = card.locator('[data-slot="explore-results-kinds"]').first();
+		await expect(kinds).toContainText(/, OR\s*·\s*[\d.]+ mi$/);
+		await expect(card.locator('[data-slot="explore-results-facts"]')).toContainText(/★ \d\.\d/);
 	});
 
 	test('the kinds sit beside the name, as icons only when the words do not fit', async ({
@@ -86,14 +88,14 @@ test.describe('Explore list and sheets, wide', () => {
 				.first();
 		// A long name with three kinds: icons only.
 		await expect(kindsOf('gathering-together-farm')).toHaveAttribute('data-icons-only');
-		// A short name with one kind: the word too.
+		// A short name with one kind: the word too, then the town and distance.
 		await expect(kindsOf('midway-farms')).not.toHaveAttribute('data-icons-only');
-		await expect(kindsOf('midway-farms')).toHaveText('Farm');
-		// "% avg to YAYCSA" shares the rating's row.
+		await expect(kindsOf('midway-farms')).toHaveText(/^\s*Farm\s*·\s*Albany, OR\s*·\s*[\d.]+ mi$/);
+		// "% avg to YAYCSA" comes right after the rating and sales count.
 		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
-		const rating = await midway.getByText(/★/).boundingBox();
-		const percent = await midway.getByText(/avg to YAYCSA/).boundingBox();
-		expect(Math.abs((rating?.y ?? 0) - (percent?.y ?? 100))).toBeLessThan(8);
+		await expect(midway.locator('[data-slot="explore-results-facts"]')).toHaveText(
+			/^\s*★ \d\.\d \(\d+ sales\)\s*·\s*\d+% avg to YAYCSA$/
+		);
 	});
 
 	test('the counted lines start with Offers, Sales and Purchases', async ({ page }) => {
@@ -201,18 +203,15 @@ test.describe('Explore list and sheets, wide', () => {
 		).toBeVisible();
 	});
 
-	test("a business's sales and purchases are lists of full cards, each under its counted line", async ({
+	test("a business's sales and purchases are lists of full cards, grouped by kind", async ({
 		page
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const farm = sheets(page).last();
 		await farm.getByRole('tab', { name: 'Sales' }).click();
-		const sales = farm.locator('section', {
-			has: page.getByRole('heading', { name: 'Find Gathering Together Farm food at' })
-		});
-		await expect(sales.locator('[data-slot="explore-results-line"]').first()).toHaveText(
-			/^Sales: \d+ restaurants/
-		);
+		// No title under the tab (its name says it), only small group labels.
+		const sales = farm.getByRole('tabpanel');
+		await expect(sales.getByText(/Restaurants \(\d+\)/).first()).toBeVisible();
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
 		await expect(sales.getByText('Purchases from Gathering Together Farm:').first()).toBeVisible();
 
@@ -223,13 +222,9 @@ test.describe('Explore list and sheets, wide', () => {
 			'aria-selected',
 			'true'
 		);
-		const purchases = store.locator('section', {
-			has: page.getByRole('heading', { name: 'Market of Choice buys from' })
-		});
+		const purchases = store.getByRole('tabpanel');
+		await expect(purchases.getByText(/Farms \(\d+\)/).first()).toBeVisible();
 		await expect(purchases.getByText('Sales to Market of Choice:').first()).toBeVisible();
-		await expect(purchases.locator('[data-slot="explore-results-line"]').first()).toHaveText(
-			/^Purchases: \d+ farms/
-		);
 		await expect(purchases.locator('[data-slug="gathering-together-farm"]')).toBeVisible();
 		await expect(
 			purchases.getByRole('list', { name: 'Recent purchases: Gathering Together Farm' })
@@ -346,6 +341,20 @@ test.describe('Explore sheets, narrow', () => {
 			'data-covered',
 			'true'
 		);
+		// At full height it reaches the top of the screen, over the search bar.
+		await sheets(page)
+			.first()
+			.getByRole('button', { name: /make taller/ })
+			.click();
+		await expect(sheets(page).first()).toHaveAttribute('data-height', 'full');
+		await expect
+			.poll(() =>
+				sheets(page)
+					.first()
+					.locator(':scope > div')
+					.evaluate((sheet) => Math.round(sheet.getBoundingClientRect().top))
+			)
+			.toBe(0);
 		await closeButton(page, 'Sunrise Organic Farm').click();
 		await expect(sheets(page)).toHaveCount(0);
 	});

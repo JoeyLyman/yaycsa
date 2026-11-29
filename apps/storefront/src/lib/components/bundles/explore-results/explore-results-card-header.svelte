@@ -1,11 +1,12 @@
 <!--
-	A business card's first row (Joe, 2026-11-28): its name on the left (keeps its capitals),
-	its kinds on the right. When the name and the kinds with their words don't fit on one line,
-	the kinds show as icons only (the words stay as a tooltip and for screen readers).
+	A business card's first row (Joe, 2026-11-28): its name on the left (keeps its capitals);
+	on the right its kinds, town and distance ("Farm · Albany, OR · 2.5 mi"). When the name and
+	all of that with the kinds' words don't fit on one line, the kinds show as icons only (the
+	words stay as a tooltip and for screen readers); if it still doesn't fit, the name wraps.
 
 	Whether they fit is measured, since it depends on the name, the kinds and the card's width:
-	invisible copies of the name and the worded kinds, on one line each, are compared with the
-	row's width, again whenever the row changes size (and once the fonts have loaded).
+	invisible copies of the name and the worded right side, on one line each, are compared with
+	the row's width, again whenever the row changes size (and once the fonts have loaded).
 -->
 <script lang="ts">
 	import type { BusinessKind } from '#lib/api/shop/explore-types.ts';
@@ -13,12 +14,18 @@
 
 	let {
 		name,
-		kinds
+		kinds,
+		town = '',
+		distance = ''
 	}: {
 		/** The business's name. */
 		name: string;
 		/** What the business is, in the order it gave them. */
 		kinds: BusinessKind[];
+		/** Its town, e.g. "Albany, OR"; '' for none. */
+		town?: string;
+		/** How far away, e.g. "2.5 mi"; '' for none. */
+		distance?: string;
 	} = $props();
 
 	/** The space between the name and the kinds, in px (gap-3). */
@@ -52,7 +59,7 @@
 	>
 		{name}
 	</h3>
-	<ExploreResultsKinds {kinds} {iconsOnly} class="shrink-0 pt-0.5" />
+	<ExploreResultsKinds {kinds} {iconsOnly} {town} {distance} class="shrink-0 pt-0.5" />
 	<!-- The measured copies: never seen or read, clipped so they can't widen the page. -->
 	<div aria-hidden="true" class="pointer-events-none invisible absolute inset-0 overflow-hidden">
 		<span
@@ -62,7 +69,7 @@
 			{name}
 		</span>
 		<div data-measure="kinds" class="absolute whitespace-nowrap">
-			<ExploreResultsKinds {kinds} class="flex-nowrap" />
+			<ExploreResultsKinds {kinds} {town} {distance} class="flex-nowrap" />
 		</div>
 	</div>
 </div>

@@ -1,42 +1,31 @@
 <!--
-	A business's facts, on its card and at the top of its sheet (design/explore.md, "The card"),
-	so both read the same:
-	- its kinds, each with a little icon ("Farm · Restaurant · Store"), unless `showKinds` is
-	  false: a card shows them beside its name instead (Joe, 2026-11-28);
-	- one row: "★ 4.8 (435 sales) · Albany, OR · 12 mi" (the distance when there is one) on the
-	  left, "3% avg to YAYCSA" on the right (Joe, 2026-11-28).
-	Offers, Sales and Purchases are rows of their own (ExploreResultsOffers, -Activity).
+	A business's rating row, on its card and at the top of its sheet (design/explore.md, "The
+	card"): "★ 4.8 (435 sales) · 3% avg to YAYCSA" (Joe, 2026-11-28: the % right after the
+	sales count). Its kinds, town and distance share the row above it (the card's name row, or
+	the sheet's first line); Offers, Sales and Purchases are rows of their own.
 -->
 <script lang="ts">
 	import type { ExploreCardBusiness } from '#lib/api/shop/explore-types.ts';
-	import ExploreResultsKinds from './explore-results-kinds.svelte';
-	import ExploreResultsRating from './explore-results-rating.svelte';
-	import { percentLine } from './explore-results-lines.ts';
+	import { percentLine, ratingText } from './explore-results-lines.ts';
 
 	let {
-		business,
-		showKinds = true
+		business
 	}: {
-		business: Pick<
-			ExploreCardBusiness,
-			| 'businessKinds'
-			| 'rating'
-			| 'salesCount'
-			| 'city'
-			| 'region'
-			| 'averagePercentToYaycsa'
-			| 'distanceMeters'
-		>;
-		/** True (default): a kinds line first. False when the kinds sit beside the name. */
-		showKinds?: boolean;
+		business: Pick<ExploreCardBusiness, 'rating' | 'salesCount' | 'averagePercentToYaycsa'>;
 	} = $props();
 
-	/** Its average payment to YAYCSA; '' when unknown. */
-	const percent = $derived(percentLine(business.averagePercentToYaycsa));
+	/** The row's parts that have something in them: the rating, then the %. */
+	const parts = $derived(
+		[ratingText(business), percentLine(business.averagePercentToYaycsa)].filter(Boolean)
+	);
 </script>
 
-{#if showKinds}<ExploreResultsKinds kinds={business.businessKinds} />{/if}
-<div class="flex items-baseline gap-x-2">
-	<ExploreResultsRating {business} distanceMeters={business.distanceMeters ?? undefined} />
-	{#if percent}<p class="ms-auto shrink-0 text-xs">{percent}</p>{/if}
-</div>
+{#if parts.length > 0}
+	<!-- A wrapping row with an even gap, so the spacing around each "·" doesn't depend on whitespace. -->
+	<p data-slot="explore-results-facts" class="flex flex-wrap gap-x-1">
+		{#each parts as part, index (part)}
+			{#if index > 0}<span aria-hidden="true">·</span>{/if}
+			<span>{part}</span>
+		{/each}
+	</p>
+{/if}
