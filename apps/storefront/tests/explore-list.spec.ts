@@ -114,6 +114,42 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(orders.getByRole('listitem').first()).toHaveText(
 			/^[A-Z][a-z]{2} \d{1,2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
 		);
+		// Deliveries are cards that say when to order by.
+		await expect(sheet.locator('[data-slot="explore-sheets-delivery-card"]').first()).toContainText(
+			'order by Mon 5pm'
+		);
+	});
+
+	test("a business's sales and purchases are lists of full cards, each under its counted line", async ({
+		page
+	}) => {
+		await open(page, '/@gathering-together-farm');
+		const farm = sheets(page).last();
+		const sales = farm.locator('section', {
+			has: page.getByRole('heading', { name: 'Find Gathering Together Farm food at' })
+		});
+		await expect(sales.locator('[data-slot="explore-results-line"]').first()).toHaveText(
+			/^Sales: \d+ restaurants/
+		);
+		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
+		// The top of the sheet keeps Offers only.
+		await expect(
+			farm.locator('[data-slot="explore-sheets-business"] > div [data-slot="explore-results-line"]')
+		).toHaveText([/^Offers:/]);
+
+		await open(page, '/@market-of-choice');
+		const purchases = sheets(page)
+			.last()
+			.locator('section', {
+				has: page.getByRole('heading', { name: 'Market of Choice buys from' })
+			});
+		await expect(purchases.locator('[data-slot="explore-results-line"]').first()).toHaveText(
+			/^Purchases: \d+ farms/
+		);
+		await expect(purchases.locator('[data-slug="gathering-together-farm"]')).toBeVisible();
+		await expect(
+			purchases.getByRole('list', { name: 'Recent purchases: Gathering Together Farm' })
+		).toBeVisible();
 	});
 
 	test('a card opens the business on top of the list; sheets stack and close one at a time', async ({
@@ -127,8 +163,8 @@ test.describe('Explore list and sheets, wide', () => {
 		// Only the business and its activity are on the map now.
 		await expect.poll(() => pinCount(page)).toBeGreaterThan(10);
 
-		// A buyer opens on top; the farm's sheet stays underneath.
-		await page.locator('[data-pin-key="business:coquine"]').locator('visible=true').click();
+		// A buyer's card opens it on top; the farm's sheet stays underneath.
+		await sheets(page).last().locator('[data-slug="coquine"]').click();
 		await expect(page).toHaveURL(/\/@coquine$/);
 		await expect(sheets(page)).toHaveCount(2);
 
@@ -197,6 +233,17 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(businesses.first().locator('h3')).not.toBeEmpty();
 		await expect(businesses.first()).toContainText('Offers:');
 		await expect(businesses.first()).toHaveAttribute('aria-selected', 'true');
+	});
+
+	test('market suggestions are cards too', async ({ page }) => {
+		await open(page);
+		const box = page.getByRole('combobox', { name: 'Search' }).locator('visible=true');
+		await box.pressSequentially('psu');
+		const market = page
+			.locator('[data-slot="explore-search-suggestion"][data-kind="location"]')
+			.first();
+		await expect(market.locator('h3')).toHaveText('PSU Farmers Market');
+		await expect(market).toContainText(/\d+ sellers pick up here/);
 	});
 });
 

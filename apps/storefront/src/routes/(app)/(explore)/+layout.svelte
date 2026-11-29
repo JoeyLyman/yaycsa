@@ -702,6 +702,7 @@
 				<ExploreSheetsBusiness
 					detail={businessDetails[layer.id]}
 					{highlightedKey}
+					hrefFor={businessHref}
 					onopenbusiness={(slug) => openBusiness(slug)}
 					onopenplace={(key) => openPlace(key)}
 					onhover={(key) => (highlightedKey = key)}
@@ -710,6 +711,7 @@
 				<ExploreSheetsPlace
 					detail={placeDetails[layer.id]}
 					{highlightedKey}
+					hrefFor={businessHref}
 					onopenbusiness={(slug) => openBusiness(slug)}
 					onhover={(key) => (highlightedKey = key)}
 				/>

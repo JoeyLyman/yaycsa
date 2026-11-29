@@ -90,6 +90,64 @@ export type ExplorePlaceRef = {
 	point: [number, number];
 };
 
+/**
+ * What a business card shows (the list, the search suggestions, and the lists inside sheets,
+ * Joe 2026-11-28). `distanceMeters` is from the map's center in the list and suggestions,
+ * from the open business or place in a sheet; null when it can't be measured.
+ */
+export type ExploreCardBusiness = Pick<
+	ExploreBusiness,
+	| 'slug'
+	| 'name'
+	| 'businessKinds'
+	| 'city'
+	| 'region'
+	| 'rating'
+	| 'salesCount'
+	| 'averagePercentToYaycsa'
+	| 'photos'
+	| 'sells'
+	| 'buys'
+> & { distanceMeters: number | null };
+
+/** A business in one of a sheet's lists: its full card, plus its pin and the kind it's listed as. */
+export type ExploreListedBusiness = ExploreBusinessRef & ExploreCardBusiness;
+
+/**
+ * What a place card shows (Joe, 2026-11-28: pickups look like the business cards): a market,
+ * a pickup spot or a business's own place.
+ */
+export type ExplorePlaceCard = ExplorePlaceRef & {
+	/** How many sellers have a pickup there. */
+	sellerCount: number;
+	/** Photo links, best first; empty when it has none yet (a business's own place uses its photos). */
+	photos: string[];
+	/** From the map's center (suggestions); null in a sheet. */
+	distanceMeters: number | null;
+};
+
+/**
+ * When and where a delivery runs: the same window on some days of each week, the order
+ * deadline, the area it covers and what it costs. Wall-clock times at the seller, like
+ * PickupSchedule.
+ */
+export type ExploreDelivery = {
+	/** As the seller names it, e.g. "Portland delivery (Wed)". */
+	name: string;
+	/** The days it delivers: 0 Sunday … 6 Saturday. Empty if the seller hasn't said. */
+	days: number[];
+	/** The delivery window, "HH:MM", or null if not given. */
+	window: { from: string; to: string } | null;
+	/** The order deadline: how many days before the delivery day, at what time ("HH:MM"). */
+	orderBy: { daysBefore: number; time: string } | null;
+	/** Where it delivers, as the seller says it, e.g. "Portland". */
+	area: string | null;
+	/** The smallest order it delivers, in cents; null for none. */
+	minimumOrderCents: number | null;
+	/** What delivery costs, in cents; 0 for free, null if not given. */
+	feeCents: number | null;
+};
+
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
 export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point'> & {
 	/** Its main location, or null if it has none. */
@@ -97,16 +155,16 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	/** Its own website, if it has one. */
 	website: string | null;
 	/**
-	 * Its pickup options, each at a place: the option's name (e.g. "PSU market pickup") and
-	 * when it's open (null if the seller hasn't said).
+	 * Its pickup options, each at a place (shown as the place's card): the option's name
+	 * (e.g. "PSU market pickup") and when it's open (null if the seller hasn't said).
 	 */
-	pickups: (ExplorePlaceRef & { optionName: string; schedule: PickupSchedule | null })[];
-	/** Its delivery options' names, e.g. "Portland delivery (Wed)". */
-	deliveries: string[];
+	pickups: (ExplorePlaceCard & { optionName: string; schedule: PickupSchedule | null })[];
+	/** Its delivery options. */
+	deliveries: ExploreDelivery[];
 	/** The businesses that bought from it (where to find its food), each with its latest orders. */
-	buyers: (ExploreBusinessRef & { orders: ExploreOrder[] })[];
+	buyers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
 	/** The businesses it bought from, each with its latest orders from them. */
-	sellers: (ExploreBusinessRef & { orders: ExploreOrder[] })[];
+	sellers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
 };
 
 /** Everything a market's or pickup spot's sheet shows (simple for now). */
@@ -115,10 +173,12 @@ export type ExploreLocationDetail = ExplorePlaceRef & {
 	locationName: string;
 	addressLine1: string | null;
 	postalCode: string | null;
+	/** Photo links, best first; empty when it has none yet. */
+	photos: string[];
 	/** The seller that added it to the map. */
 	addedBy: ExploreBusinessRef | null;
-	/** The sellers with a pickup there, what each calls it, and when it's open. */
-	sellersHere: (ExploreBusinessRef & {
+	/** The sellers with a pickup there (as their cards), what each calls it, and when it's open. */
+	sellersHere: (ExploreListedBusiness & {
 		optionName: string;
 		schedule: PickupSchedule | null;
 	})[];
@@ -129,7 +189,8 @@ export type ExploreLocationDetail = ExplorePlaceRef & {
  * a market's, a town or an address: shown as written, capitals kept) or a product (shown
  * lowercase like the app). The second line is `detail` (lowercase, e.g. "Farmers market",
  * "City") then `town` (as written, e.g. "Albany, OR", "Oregon"), either of which may be ''.
- * A business shows as its full card (`card`, Joe 2026-11-27), the rest as rows.
+ * Businesses and markets show as their full cards (`card`, Joe 2026-11-27/28); products and
+ * places as rows in a shared card.
  */
 export type ExploreSuggestion =
 	| {
@@ -149,6 +210,8 @@ export type ExploreSuggestion =
 			town: string;
 			/** A farmers market or a pickup spot: picks its icon. */
 			locationKind: LocationKind;
+			/** Its card (Joe, 2026-11-28: markets look like business cards), distance from the map's center. */
+			card: ExplorePlaceCard;
 	  }
 	| { kind: 'product'; code: string; label: string; detail: string; town: '' }
 	| {

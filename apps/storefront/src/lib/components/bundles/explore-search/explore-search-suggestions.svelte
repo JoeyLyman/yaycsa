@@ -3,10 +3,11 @@
 	Markets & pickup spots, Products, then Places from the address lookup, with the one-line
 	credit Geoapify's free plan requires under them.
 
-	Looks like Apple Maps (Joe, 2026-11-27): each business is its own full card, the same as in
-	the list; the other sections are one shared card each, a row per suggestion with an icon
-	in front and two lines (its name, then what it is and where: "City · Oregon"). Places
-	shows its title and a spinner while the address lookup works.
+	Looks like Apple Maps (Joe, 2026-11-27/28): each business, market and pickup spot is its own
+	full card, the same as in the list and the sheets; Products and Places are one shared card
+	each, a row per suggestion with an icon in front and two lines (its name, then what it is
+	and where: "City · Oregon"). Places shows its title and a spinner while the address lookup
+	works.
 
 	The search box stays focused while you pick (a press on a suggestion doesn't take the
 	focus), so the box is a combobox: give it `aria-controls={listId}` and
@@ -19,7 +20,6 @@
 	import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
 	import MapTrifoldIcon from 'phosphor-svelte/lib/MapTrifoldIcon';
 	import RoadHorizonIcon from 'phosphor-svelte/lib/RoadHorizonIcon';
-	import TentIcon from 'phosphor-svelte/lib/TentIcon';
 	import type { Component } from 'svelte';
 	import type { ExploreSuggestion } from '#lib/api/shop/explore-types.ts';
 	import { Spinner } from '#lib/components/bits/spinner/index.ts';
@@ -27,6 +27,7 @@
 		ExploreResultsCardBody,
 		exploreCardClass
 	} from '#lib/components/bundles/explore-results/index.ts';
+	import { ExploreSheetsPlaceCardBody } from '#lib/components/bundles/explore-sheets/index.ts';
 	import type { ExploreSearchState } from './explore-search-state.svelte.ts';
 
 	let {
@@ -52,7 +53,7 @@
 			{
 				title: 'Markets & pickup spots',
 				items: search.sections.locations,
-				cards: false,
+				cards: true,
 				loading: false
 			},
 			{ title: 'Products', items: search.sections.products, cards: false, loading: false },
@@ -83,12 +84,9 @@
 		street: RoadHorizonIcon
 	};
 
-	/** The icon in front of a row: what sort of thing it is. */
+	/** The icon in front of a row (products and places): what sort of thing it is. */
 	function iconFor(suggestion: ExploreSuggestion): Component {
 		if (suggestion.kind === 'product') return BasketIcon;
-		if (suggestion.kind === 'location') {
-			return suggestion.locationKind === 'farmers_market' ? TentIcon : MapPinIcon;
-		}
 		if (suggestion.kind === 'place') return placeIcons[suggestion.placeKind] ?? MapPinIcon;
 		return MapPinIcon;
 	}
@@ -116,25 +114,27 @@
 					<div class="flex flex-col gap-3">
 						{#each section.items as suggestion, index (index)}
 							{@const position = section.start + index}
-							{#if suggestion.kind === 'business'}
-								<!-- The box keeps the focus and handles the keys (aria-activedescendant). -->
-								<!-- svelte-ignore a11y_click_events_have_key_events -->
-								<div
-									id="{listId}-{position}"
-									role="option"
-									tabindex="-1"
-									aria-selected={position === search.active}
-									data-slot="explore-search-suggestion"
-									data-kind="business"
-									data-highlighted={position === search.active || undefined}
-									onpointerdown={(event) => event.preventDefault()}
-									onpointerenter={(event) => pointedAt(event, position)}
-									onclick={() => onpick(suggestion)}
-									class={['cursor-pointer', exploreCardClass]}
-								>
+							<!-- The box keeps the focus and handles the keys (aria-activedescendant). -->
+							<!-- svelte-ignore a11y_click_events_have_key_events -->
+							<div
+								id="{listId}-{position}"
+								role="option"
+								tabindex="-1"
+								aria-selected={position === search.active}
+								data-slot="explore-search-suggestion"
+								data-kind={suggestion.kind}
+								data-highlighted={position === search.active || undefined}
+								onpointerdown={(event) => event.preventDefault()}
+								onpointerenter={(event) => pointedAt(event, position)}
+								onclick={() => onpick(suggestion)}
+								class={exploreCardClass}
+							>
+								{#if suggestion.kind === 'business'}
 									<ExploreResultsCardBody business={suggestion.card} />
-								</div>
-							{/if}
+								{:else if suggestion.kind === 'location'}
+									<ExploreSheetsPlaceCardBody place={suggestion.card} />
+								{/if}
+							</div>
 						{/each}
 					</div>
 				{:else if section.items.length > 0}

@@ -17,14 +17,18 @@ import {
 	demoStandIns,
 	type BusinessKind,
 	type DemoBusiness,
+	type DemoFulfillmentOption,
 	type DemoLocation
 } from '../demo-data/index.ts';
 import type {
 	ExploreBusiness,
 	ExploreBusinessDetail,
 	ExploreBusinessRef,
+	ExploreDelivery,
+	ExploreListedBusiness,
 	ExploreLocationDetail,
 	ExploreOrder,
+	ExplorePlaceCard,
 	ExplorePlaceRef,
 	ExploreSuggestion,
 	ExploreSuggestionSections,
@@ -219,6 +223,32 @@ function placeRef(location: DemoLocation): ExplorePlaceRef {
 	};
 }
 
+/** A place's photos: its own, or for a business's own place, the business's. */
+function placePhotos(location: DemoLocation): string[] {
+	if (location.photos?.length) return location.photos;
+	if (!ownPlaceKinds.has(location.locationKind)) return [];
+	return businessBySlug.get(location.createdBySlug)?.photos ?? [];
+}
+
+/** How many sellers have a pickup at a place. */
+function sellerCountAt(key: string): number {
+	return new Set(
+		demoFulfillmentOptions
+			.filter((option) => option.locationKey === key)
+			.map((option) => option.sellerSlug)
+	).size;
+}
+
+/** A place's card; `from` is where its distance is measured from (none in a sheet). */
+function placeCard(location: DemoLocation, from?: [number, number]): ExplorePlaceCard {
+	return {
+		...placeRef(location),
+		sellerCount: sellerCountAt(location.key),
+		photos: placePhotos(location),
+		distanceMeters: from ? metersBetween(from, location.point.coordinates) : null
+	};
+}
+
 function businessRef(business: DemoBusiness, order: BusinessKind[]): ExploreBusinessRef {
 	const main = mainLocationBySlug.get(business.slug);
 	return {
@@ -232,12 +262,47 @@ function businessRef(business: DemoBusiness, order: BusinessKind[]): ExploreBusi
 	};
 }
 
-/** Look up businesses by slug, skipping any the file doesn't have. */
-function refs(slugs: string[], order: BusinessKind[]): ExploreBusinessRef[] {
+/**
+ * A business in a sheet's list, as its full card (Joe, 2026-11-28). Its distance is from
+ * `from` (the open business or place), or null when either has no place on the map.
+ */
+function listedBusiness(
+	business: DemoBusiness,
+	order: BusinessKind[],
+	from: [number, number] | null
+): ExploreListedBusiness {
+	const ref = businessRef(business, order);
+	return {
+		...ref,
+		...cardExtras(business.slug),
+		distanceMeters: from && ref.point ? metersBetween(from, ref.point) : null
+	};
+}
+
+/** Look up businesses by slug as their cards, skipping any the file doesn't have. */
+function listed(
+	slugs: string[],
+	order: BusinessKind[],
+	from: [number, number] | null
+): ExploreListedBusiness[] {
 	return slugs.flatMap((slug) => {
 		const business = businessBySlug.get(slug);
-		return business ? [businessRef(business, order)] : [];
+		return business ? [listedBusiness(business, order, from)] : [];
 	});
+}
+
+/** A delivery option as its card shows it. */
+function deliveryCard(option: DemoFulfillmentOption): ExploreDelivery {
+	const details = option.delivery;
+	return {
+		name: option.name,
+		days: details?.days ?? [],
+		window: details?.window ?? null,
+		orderBy: details?.orderBy ?? null,
+		area: details?.area ?? null,
+		minimumOrderCents: details?.minimumOrderCents ?? null,
+		feeCents: details?.feeCents ?? null
+	};
 }
 
 /**
@@ -251,6 +316,8 @@ export function businessDetail(seller: {
 	main: { city: string | null; region: string | null; point: [number, number] } | null;
 }): ExploreBusinessDetail {
 	const options = optionsOf(seller.slug);
+	/** Where the buyers' and sellers' distances are measured from: this business. */
+	const here = seller.main?.point ?? null;
 	return {
 		slug: seller.slug,
 		name: seller.name,
@@ -263,15 +330,15 @@ export function businessDetail(seller: {
 		pickups: options.flatMap((option) => {
 			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
 			return option.kind === 'pickup' && place
-				? [{ ...placeRef(place), optionName: option.name, schedule: option.schedule ?? null }]
+				? [{ ...placeCard(place), optionName: option.name, schedule: option.schedule ?? null }]
 				: [];
 		}),
-		deliveries: options.filter((option) => option.kind === 'delivery').map((option) => option.name),
-		buyers: refs(buyersOf(seller.slug), resellerKindOrder).map((buyer) => ({
+		deliveries: options.filter((option) => option.kind === 'delivery').map(deliveryCard),
+		buyers: listed(buyersOf(seller.slug), resellerKindOrder, here).map((buyer) => ({
 			...buyer,
 			orders: ordersBetween(seller.slug, buyer.slug)
 		})),
-		sellers: refs(sellersOf(seller.slug), producerKindOrder).map((from) => ({
+		sellers: listed(sellersOf(seller.slug), producerKindOrder, here).map((from) => ({
 			...from,
 			orders: ordersBetween(from.slug, seller.slug)
 		}))
@@ -288,13 +355,14 @@ export function locationDetail(key: string): ExploreLocationDetail | null {
 		locationName: location.locationName,
 		addressLine1: location.addressLine1 ?? null,
 		postalCode: location.postalCode ?? null,
+		photos: placePhotos(location),
 		addedBy: addedBy ? businessRef(addedBy, producerKindOrder) : null,
 		sellersHere: demoFulfillmentOptions.flatMap((option) => {
 			const business = businessBySlug.get(option.sellerSlug);
 			return option.locationKey === key && business
 				? [
 						{
-							...businessRef(business, producerKindOrder),
+							...listedBusiness(business, producerKindOrder, location.point.coordinates),
 							optionName: option.name,
 							schedule: option.schedule ?? null
 						}
@@ -395,7 +463,8 @@ export function suggestionsFor(text: string, center: [number, number]): ExploreS
 			label: location.locationName,
 			detail: locationKindLabel[location.locationKind] ?? '',
 			town: townLabel(location.city, location.region),
-			locationKind: location.locationKind
+			locationKind: location.locationKind,
+			card: placeCard(location, center)
 		}));
 
 	/** Every product any business has available, with how many have it. */

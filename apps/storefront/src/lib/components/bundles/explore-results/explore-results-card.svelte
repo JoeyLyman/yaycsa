@@ -1,5 +1,6 @@
 <!--
-	One business in Explore's list (design/explore.md, "The card"): ExploreResultsCardBody
+	One business as a card (design/explore.md, "The card"), in Explore's list and in the
+	sheets' lists (Joe, 2026-11-28): ExploreResultsCardBody
 	(name, facts, photos) as a link to the business's page, looking like Apple Maps' cards
 	(exploreCardClass).
 
@@ -11,7 +12,8 @@
 	`onhover` (its pin lights up), and `highlighted` lights the card up (its pin is pointed at).
 -->
 <script lang="ts">
-	import type { ExploreBusiness } from '#lib/api/shop/explore-types.ts';
+	import type { Snippet } from 'svelte';
+	import type { ExploreCardBusiness } from '#lib/api/shop/explore-types.ts';
 	import ExploreResultsCardBody from './explore-results-card-body.svelte';
 	import { exploreCardClass } from './explore-results-card-style.ts';
 
@@ -19,10 +21,13 @@
 		business,
 		href,
 		highlighted = false,
+		extra,
 		onopen,
 		onhover
 	}: {
-		business: ExploreBusiness;
+		business: ExploreCardBusiness;
+		/** Lines added after its facts (see ExploreResultsCardBody). */
+		extra?: Snippet;
 		/** The business's page, /@slug (resolved), with the current search and filters. */
 		href: string;
 		/** True while its pin is pointed at on the map. */
@@ -57,5 +62,5 @@
 	class={exploreCardClass}
 >
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	<ExploreResultsCardBody {business} />
+	<ExploreResultsCardBody {business} {extra} />
 </a>

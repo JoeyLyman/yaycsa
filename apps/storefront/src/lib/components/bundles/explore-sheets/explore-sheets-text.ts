@@ -1,8 +1,9 @@
 /**
- * How the sheets write a pickup's schedule and an order (Joe, 2026-11-27):
- * "Saturdays 9am – 3pm · Jun 13 – Nov 21", "Nov 18", "20 lb leeks".
+ * How the sheets write a pickup's schedule, a delivery's details and an order (Joe,
+ * 2026-11-27/28): "Saturdays 9am – 3pm · Jun 13 – Nov 21", "order by Mon 5pm",
+ * "$150 minimum · free delivery", "Nov 18", "20 lb leeks".
  */
-import type { ExploreOrder, PickupSchedule } from '#lib/api/shop/explore-types.ts';
+import type { ExploreDelivery, ExploreOrder, PickupSchedule } from '#lib/api/shop/explore-types.ts';
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const everyDayNames = [
@@ -64,6 +65,53 @@ function timeText(time: string): string {
 function dayText(date: string): string {
 	const [, month = 1, day = 1] = date.split('-').map(Number);
 	return `${monthNames[month - 1]} ${day}`;
+}
+
+/** "Wednesdays 8am – 12pm" for a delivery; '' when it hasn't said its days. */
+export function deliveryWhenText(delivery: ExploreDelivery): string {
+	const days = daysText(delivery.days);
+	if (!days) return '';
+	return delivery.window
+		? `${days} ${timeText(delivery.window.from)} – ${timeText(delivery.window.to)}`
+		: days;
+}
+
+/**
+ * The order deadline, lowercase except day names: "order by Mon 5pm" (one delivery day),
+ * "order by 12pm the day before", "order by 5pm, 2 days before", "order by 7am the same day".
+ * '' when it hasn't said.
+ */
+export function orderByText(delivery: ExploreDelivery): string {
+	const deadline = delivery.orderBy;
+	if (!deadline) return '';
+	const time = timeText(deadline.time);
+	const [onlyDay] = delivery.days;
+	if (delivery.days.length === 1 && onlyDay !== undefined) {
+		const day = dayNames[(((onlyDay - deadline.daysBefore) % 7) + 7) % 7];
+		return deadline.daysBefore === 0 ? `order by ${time} the same day` : `order by ${day} ${time}`;
+	}
+	if (deadline.daysBefore === 0) return `order by ${time} the same day`;
+	if (deadline.daysBefore === 1) return `order by ${time} the day before`;
+	return `order by ${time}, ${deadline.daysBefore} days before`;
+}
+
+/** Whole dollars when it's even ("$150"), cents otherwise ("$12.50"), from cents. */
+function dollars(cents: number): string {
+	return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+}
+
+/** "$150 minimum · free delivery", "$25 delivery fee"; '' when neither is given. */
+export function deliveryMoneyText(delivery: ExploreDelivery): string {
+	return [
+		delivery.minimumOrderCents ? `${dollars(delivery.minimumOrderCents)} minimum` : '',
+		delivery.feeCents === null
+			? ''
+			: delivery.feeCents === 0
+				? 'free delivery'
+				: `${dollars(delivery.feeCents)} delivery fee`
+	]
+		.filter(Boolean)
+		.join(' · ');
 }
 
 /** "Saturdays 9am – 3pm · Jun 13 – Nov 21"; all-year pickups leave the season off. */
