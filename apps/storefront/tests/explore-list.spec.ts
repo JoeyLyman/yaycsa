@@ -182,7 +182,7 @@ test.describe('Explore list and sheets, wide', () => {
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
 		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
 		await expect(orders.getByRole('listitem').first()).toHaveText(
-			/^\s*[A-Z][a-z]{2} \d{1,2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
+			/^\s*[A-Z][a-z]{2} \d{1,2}\s*’\d{2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
 		);
 		// An order of more than 6 products runs into columns instead of growing taller.
 		const columns = await sheet
