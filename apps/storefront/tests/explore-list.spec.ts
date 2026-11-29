@@ -74,6 +74,28 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(card).toContainText(/★ \d\.\d.*·\s*.+, OR\s*·\s*[\d.]+ mi/);
 	});
 
+	test('the kinds sit beside the name, as icons only when the words do not fit', async ({
+		page
+	}) => {
+		await open(page);
+		// The first kinds in a card is the one you see (a measuring copy follows it).
+		const kindsOf = (slug: string) =>
+			page
+				.locator(`[data-slot="explore-results-card"][data-slug="${slug}"]`)
+				.locator('[data-slot="explore-results-kinds"]')
+				.first();
+		// A long name with three kinds: icons only.
+		await expect(kindsOf('gathering-together-farm')).toHaveAttribute('data-icons-only');
+		// A short name with one kind: the word too.
+		await expect(kindsOf('midway-farms')).not.toHaveAttribute('data-icons-only');
+		await expect(kindsOf('midway-farms')).toHaveText('Farm');
+		// "% avg to YAYCSA" shares the rating's row.
+		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
+		const rating = await midway.getByText(/★/).boundingBox();
+		const percent = await midway.getByText(/avg to YAYCSA/).boundingBox();
+		expect(Math.abs((rating?.y ?? 0) - (percent?.y ?? 100))).toBeLessThan(8);
+	});
+
 	test('the counted lines start with Offers, Sales and Purchases', async ({ page }) => {
 		await open(page);
 		const farmLines = page

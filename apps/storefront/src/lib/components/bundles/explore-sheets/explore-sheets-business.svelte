@@ -172,7 +172,7 @@
 		{/if}
 
 		<div class="flex flex-col gap-0.5 text-muted-foreground">
-			<ExploreResultsFacts business={{ ...detail, distanceMeters: null }} lines={[]} />
+			<ExploreResultsFacts business={{ ...detail, distanceMeters: null }} />
 			{#if detail.website}
 				<!-- Its own website, outside the app, so resolve() doesn't apply. -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->

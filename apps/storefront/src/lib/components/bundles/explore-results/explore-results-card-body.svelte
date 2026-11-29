@@ -1,7 +1,8 @@
 <!--
 	What's inside a business card (design/explore.md, "The card"), top to bottom:
-	- its name (keeps its capitals);
-	- its facts: kinds, rating, town and distance, % to YAYCSA (ExploreResultsFacts);
+	- its name, with its kinds on the right (icons only when the words don't fit,
+	  ExploreResultsCardHeader);
+	- its rating, town and distance, with % to YAYCSA on the right (ExploreResultsFacts);
 	- anything extra the caller adds (`extra`, e.g. a market's sheet says which of its pickups
 	  is there);
 	- a row of photos;
@@ -17,6 +18,7 @@
 	import type { Snippet } from 'svelte';
 	import type { ExploreCardBusiness, ExploreOrder } from '#lib/api/shop/explore-types.ts';
 	import ExploreResultsActivity from './explore-results-activity.svelte';
+	import ExploreResultsCardHeader from './explore-results-card-header.svelte';
 	import ExploreResultsFacts from './explore-results-facts.svelte';
 	import ExploreResultsOffers from './explore-results-offers.svelte';
 	import ExploreResultsOrders from './explore-results-orders.svelte';
@@ -40,10 +42,8 @@
 	} = $props();
 </script>
 
-<h3 class="font-heading text-base leading-snug font-bold text-sidebar-foreground normal-case">
-	{business.name}
-</h3>
-<ExploreResultsFacts {business} lines={[]} />
+<ExploreResultsCardHeader name={business.name} kinds={business.businessKinds} />
+<ExploreResultsFacts {business} showKinds={false} />
 {@render extra?.()}
 {#if business.photos.length > 0}
 	<div class="mt-2">

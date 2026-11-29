@@ -1,60 +1,42 @@
 <!--
-	A business's facts, the middle of its card and the top of its sheet (design/explore.md,
-	"The card"), so both read the same:
-	- kinds, each with a little icon: "Farm · Restaurant · Store"
-	- "★ 4.8 (435 sales) · Albany, OR · 12 mi" (the distance when there is one)
-	- if it offers its food directly: "Offers: 4 pickup · 3 delivery"
-	- if it has sold to businesses: "Sales: 5 restaurants · 2 grocery stores"
-	- if it has bought from businesses: "Purchases: 3 farms · 1 distributor"
-	- "3% avg to YAYCSA"
-	The three counted lines each start with their word (Joe, 2026-11-27). A business's sheet
-	shows only Offers here: its Sales and Purchases sit right above those lists (Joe, 2026-11-28).
+	A business's facts, on its card and at the top of its sheet (design/explore.md, "The card"),
+	so both read the same:
+	- its kinds, each with a little icon ("Farm · Restaurant · Store"), unless `showKinds` is
+	  false: a card shows them beside its name instead (Joe, 2026-11-28);
+	- one row: "★ 4.8 (435 sales) · Albany, OR · 12 mi" (the distance when there is one) on the
+	  left, "3% avg to YAYCSA" on the right (Joe, 2026-11-28).
+	Offers, Sales and Purchases are rows of their own (ExploreResultsOffers, -Activity).
 -->
 <script lang="ts">
 	import type { ExploreCardBusiness } from '#lib/api/shop/explore-types.ts';
 	import ExploreResultsKinds from './explore-results-kinds.svelte';
-	import ExploreResultsLabeledLine from './explore-results-labeled-line.svelte';
 	import ExploreResultsRating from './explore-results-rating.svelte';
-	import {
-		offersLine,
-		percentLine,
-		purchasesLine,
-		salesLine,
-		type LabeledLine
-	} from './explore-results-lines.ts';
-
-	/** The counted lines a business can have. */
-	type CountedLine = 'offers' | 'sales' | 'purchases';
+	import { percentLine } from './explore-results-lines.ts';
 
 	let {
 		business,
-		lines = ['offers', 'sales', 'purchases']
+		showKinds = true
 	}: {
-		business: Omit<ExploreCardBusiness, 'slug' | 'name' | 'photos'>;
-		/** Which counted lines to show (when they apply), in this order. All three by default. */
-		lines?: CountedLine[];
+		business: Pick<
+			ExploreCardBusiness,
+			| 'businessKinds'
+			| 'rating'
+			| 'salesCount'
+			| 'city'
+			| 'region'
+			| 'averagePercentToYaycsa'
+			| 'distanceMeters'
+		>;
+		/** True (default): a kinds line first. False when the kinds sit beside the name. */
+		showKinds?: boolean;
 	} = $props();
-
-	/** The counted lines asked for that apply to this business. */
-	const labeledLines = $derived(
-		lines
-			.map((line) =>
-				line === 'offers'
-					? offersLine(business.sells)
-					: line === 'sales'
-						? salesLine(business.sells)
-						: purchasesLine(business.buys)
-			)
-			.filter((line): line is NonNullable<LabeledLine> => line !== null)
-	);
 
 	/** Its average payment to YAYCSA; '' when unknown. */
 	const percent = $derived(percentLine(business.averagePercentToYaycsa));
 </script>
 
-<ExploreResultsKinds kinds={business.businessKinds} />
-<ExploreResultsRating {business} distanceMeters={business.distanceMeters ?? undefined} />
-{#each labeledLines as line (line.label)}
-	<ExploreResultsLabeledLine {line} />
-{/each}
-{#if percent}<p class="text-xs">{percent}</p>{/if}
+{#if showKinds}<ExploreResultsKinds kinds={business.businessKinds} />{/if}
+<div class="flex items-baseline gap-x-2">
+	<ExploreResultsRating {business} distanceMeters={business.distanceMeters ?? undefined} />
+	{#if percent}<p class="ms-auto shrink-0 text-xs">{percent}</p>{/if}
+</div>

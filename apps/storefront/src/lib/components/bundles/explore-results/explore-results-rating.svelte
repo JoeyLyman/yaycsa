@@ -29,7 +29,7 @@
 
 {#if parts.length > 0}
 	<!-- A wrapping row with an even gap, so the spacing around each "·" doesn't depend on whitespace. -->
-	<p class="flex flex-wrap gap-x-1">
+	<p class="flex min-w-0 flex-wrap gap-x-1">
 		{#each parts as part, index (part.text)}
 			{#if index > 0}<span aria-hidden="true">·</span>{/if}
 			<span class={part.isName ? 'normal-case' : undefined}>{part.text}</span>
