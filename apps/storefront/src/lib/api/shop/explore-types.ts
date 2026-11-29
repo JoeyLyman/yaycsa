@@ -48,8 +48,10 @@ export type ExploreBusiness = {
 	distanceMeters: number;
 	/** Average rating out of 5, or null if it has none. Made up for now (ratings don't exist yet). */
 	rating: number | null;
-	/** How many sales it has made. 0 leaves "(N sales)" off the card. */
+	/** How many sales it has made. 0 leaves "N sales" off the card. */
 	salesCount: number;
+	/** How many reviews its rating comes from. Made up for now (reviews don't exist yet). */
+	reviewCount: number;
 	/** Average share of its sales it pays YAYCSA, in percent; null when unknown. */
 	averagePercentToYaycsa: number | null;
 	/** Photo links, best first, shown with referrerpolicy="no-referrer". */
@@ -115,6 +117,7 @@ export type ExploreCardBusiness = Pick<
 	| 'region'
 	| 'rating'
 	| 'salesCount'
+	| 'reviewCount'
 	| 'averagePercentToYaycsa'
 	| 'photos'
 	| 'sells'

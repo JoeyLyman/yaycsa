@@ -1,6 +1,7 @@
 <!--
 	A business's photos in a row that scrolls sideways (swipe, trackpad, or shift + mouse
-	wheel), Apple Maps style: rounded 4:3 thumbnails, about three showing (Joe, 2026-11-26).
+	wheel), Apple Maps style: rounded 4:3 thumbnails, about three showing (Joe, 2026-11-26). It
+	scrolls smoothly, without snapping to each photo (Joe, 2026-11-28).
 	Nothing at all when there are no photos.
 
 	The photos are linked from each business's own website (demo data), so they're asked for
@@ -28,7 +29,7 @@
 {#if shown.length > 0}
 	<div
 		data-slot="explore-results-photos"
-		class="-mx-1 flex snap-x snap-mandatory scroll-px-1 [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-1 [&::-webkit-scrollbar]:hidden"
+		class="-mx-1 flex [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-1 [&::-webkit-scrollbar]:hidden"
 	>
 		{#each shown as photo (photo)}
 			<img
@@ -40,7 +41,7 @@
 				draggable="false"
 				onerror={(event) => ((event.currentTarget as HTMLImageElement).hidden = true)}
 				class={[
-					'aspect-4/3 shrink-0 snap-start rounded-lg bg-muted object-cover',
+					'aspect-4/3 shrink-0 rounded-lg bg-muted object-cover',
 					size === 'card' ? 'w-[35%]' : 'w-[70%]'
 				]}
 			/>

@@ -11,14 +11,14 @@ export const exploreCardStaticClass =
 
 /**
  * A row of mini cards inside a card that scrolls sideways (Offers, Sales, Purchases, Joe
- * 2026-11-28). Each mini card keeps its own height (items-start).
+ * 2026-11-28), smoothly, with no snapping to each card (Joe, 2026-11-28). Each mini card keeps
+ * its own height (items-start).
  */
 export const exploreRowClass =
-	'-mx-2 flex snap-x scroll-px-2 [scrollbar-width:none] items-start gap-2 overflow-x-auto px-2';
+	'-mx-2 flex [scrollbar-width:none] items-start gap-2 overflow-x-auto overscroll-x-contain px-2';
 
 /** A mini card in such a row: an offer or an order. */
-export const exploreMiniCardClass =
-	'shrink-0 snap-start rounded-lg bg-sidebar-tint px-2.5 py-1.5 text-xs';
+export const exploreMiniCardClass = 'shrink-0 rounded-lg bg-sidebar-tint px-2.5 py-1.5 text-xs';
 
 /**
  * A card that opens something: it grows a little when pointed at, or when its pin is

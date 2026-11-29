@@ -170,6 +170,8 @@ export type DemoStandIns = {
 	rating: number;
 	/** How many sales it has made; later counted from orders. */
 	salesCount: number;
+	/** How many reviews its rating comes from (Joe, 2026-11-28); later counted from reviews. */
+	reviewCount: number;
 	/** Average share of its sales it pays YAYCSA, in percent (features/pricing-model.md). */
 	averagePercentToYaycsa: number;
 	/**

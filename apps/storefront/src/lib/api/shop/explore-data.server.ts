@@ -151,6 +151,7 @@ export function cardExtras(
 	ExploreBusiness,
 	| 'rating'
 	| 'salesCount'
+	| 'reviewCount'
 	| 'averagePercentToYaycsa'
 	| 'photos'
 	| 'sells'
@@ -174,6 +175,7 @@ export function cardExtras(
 	return {
 		rating: standIns?.rating ?? null,
 		salesCount: standIns?.salesCount ?? 0,
+		reviewCount: standIns?.reviewCount ?? 0,
 		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,

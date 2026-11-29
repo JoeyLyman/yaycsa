@@ -91,11 +91,16 @@ test.describe('Explore list and sheets, wide', () => {
 		// A short name with one kind: the word too, then the town and distance.
 		await expect(kindsOf('midway-farms')).not.toHaveAttribute('data-icons-only');
 		await expect(kindsOf('midway-farms')).toHaveText(/^\s*Farm\s*·\s*Albany, OR\s*·\s*[\d.]+ mi$/);
-		// "% avg to YAYCSA" comes right after the rating and sales count.
+		// The rating with its review count, the sales count, then "% avg to YAYCSA".
 		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
 		await expect(midway.locator('[data-slot="explore-results-facts"]')).toHaveText(
-			/^\s*★ \d\.\d \(\d+ sales\)\s*·\s*\d+% avg to YAYCSA$/
+			/^\s*★ \d\.\d \(\d+ reviews\)\s*·\s*\d+ sales\s*·\s*\d+% avg to YAYCSA$/
 		);
+		// Its sideways rows scroll smoothly, without snapping.
+		const snapping = await midway
+			.locator('[data-slot="explore-results-photos"], ul')
+			.evaluateAll((rows) => rows.map((row) => getComputedStyle(row).scrollSnapType));
+		expect(snapping.every((type) => type === 'none')).toBe(true);
 	});
 
 	test('the counted lines start with Offers, Sales and Purchases', async ({ page }) => {

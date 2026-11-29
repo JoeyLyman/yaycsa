@@ -43,16 +43,25 @@ export function distanceText(meters: number): string {
 	return miles < 10 ? `${miles.toFixed(1)} mi` : `${Math.round(miles)} mi`;
 }
 
+/** "1 review", "1,280 reviews": a count and its word. */
+function counting(count: number, one: string, many: string): string {
+	return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+}
+
 /**
- * "★ 4.8 (435 sales)", or '' when it has no rating. No "(0 sales)" (Joe, 2026-11-26).
+ * "★ 4.8 (54 reviews)": the rating and how many reviews it comes from (Joe, 2026-11-28), or ''
+ * when it has no rating. No "(0 reviews)".
  */
-export function ratingText(business: Pick<ExploreBusiness, 'rating' | 'salesCount'>): string {
+export function ratingText(business: Pick<ExploreBusiness, 'rating' | 'reviewCount'>): string {
 	if (business.rating === null) return '';
-	const sales =
-		business.salesCount > 0
-			? ` (${business.salesCount.toLocaleString('en-US')} ${business.salesCount === 1 ? 'sale' : 'sales'})`
-			: '';
-	return `★ ${business.rating.toFixed(1)}${sales}`;
+	const reviews =
+		business.reviewCount > 0 ? ` (${counting(business.reviewCount, 'review', 'reviews')})` : '';
+	return `★ ${business.rating.toFixed(1)}${reviews}`;
+}
+
+/** "435 sales", or '' when it has made none (no "0 sales", Joe 2026-11-26). */
+export function salesCountText(business: Pick<ExploreBusiness, 'salesCount'>): string {
+	return business.salesCount > 0 ? counting(business.salesCount, 'sale', 'sales') : '';
 }
 
 /** "Albany, OR" (a name: shown as written), or '' when the town isn't known. */

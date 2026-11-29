@@ -37,17 +37,16 @@ const groceryShelves = [
 	'honey'
 ];
 
+/** A business's stand-ins before its review count is added (see demoStandIns). */
+type WithoutReviews = Omit<DemoStandIns, 'reviewCount'>;
+
 /** A business that buys but sells nothing on YAYCSA: no sales, nothing available. */
-function buyerOnly(rating: number, averagePercentToYaycsa: number): DemoStandIns {
+function buyerOnly(rating: number, averagePercentToYaycsa: number): WithoutReviews {
 	return { rating, salesCount: 0, averagePercentToYaycsa, availableBitCodes: [] };
 }
 
-/**
- * Made-up numbers for every demo business, keyed by slug. The app will count these from
- * ratings, orders and live offers once they exist; the seed script won't store them.
- * Available items use the taxonomy's bit codes (server/src/seed-taxonomy.ts).
- */
-export const demoStandIns: Record<string, DemoStandIns> = {
+/** Made-up numbers for every demo business, keyed by slug (review counts added below). */
+const standIns: Record<string, WithoutReviews> = {
 	'gathering-together-farm': {
 		rating: 4.9,
 		salesCount: 2140,
@@ -220,3 +219,26 @@ export const demoStandIns: Record<string, DemoStandIns> = {
 		availableBitCodes: ['peppers']
 	}
 };
+
+/**
+ * A made-up review count, the same on every run: about one review per 8 sales for a business
+ * that sells, and 10 to 69 (from its slug) for one that only buys.
+ */
+function madeUpReviewCount(slug: string, salesCount: number): number {
+	if (salesCount > 0) return Math.max(3, Math.round(salesCount / 8));
+	let hash = 0;
+	for (const letter of slug) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
+	return 10 + (hash % 60);
+}
+
+/**
+ * Made-up numbers for every demo business, keyed by slug. The app will count these from
+ * ratings, reviews, orders and live offers once they exist; the seed script won't store
+ * them. Available items use the taxonomy's bit codes (server/src/seed-taxonomy.ts).
+ */
+export const demoStandIns: Record<string, DemoStandIns> = Object.fromEntries(
+	Object.entries(standIns).map(([slug, numbers]) => [
+		slug,
+		{ ...numbers, reviewCount: madeUpReviewCount(slug, numbers.salesCount) }
+	])
+);
