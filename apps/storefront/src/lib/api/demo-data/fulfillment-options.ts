@@ -1,4 +1,4 @@
-import type { DemoFulfillmentOption, DemoSchedule } from './types.ts';
+import type { DemoDeliveryDetails, DemoFulfillmentOption, DemoSchedule } from './types.ts';
 
 /** Shorthand for a pickup option at a place (a DemoLocation key), open on a schedule. */
 function pickup(
@@ -10,9 +10,36 @@ function pickup(
 	return { sellerSlug, kind: 'pickup', name, locationKey, schedule };
 }
 
-/** Shorthand for a delivery option. */
-function delivery(sellerSlug: string, name: string): DemoFulfillmentOption {
-	return { sellerSlug, kind: 'delivery', name };
+/** Shorthand for a delivery option and its details. */
+function delivery(
+	sellerSlug: string,
+	name: string,
+	details: DemoDeliveryDetails
+): DemoFulfillmentOption {
+	return { sellerSlug, kind: 'delivery', name, delivery: details };
+}
+
+/**
+ * Shorthand for a delivery's details: these days (0 Sunday … 6 Saturday) between these
+ * times, orders closing `daysBefore` days ahead at `orderTime`, to this area, with a minimum
+ * order and a fee in whole dollars (stored in cents). Made up for the demo (Joe, 2026-11-28).
+ */
+function runs(
+	days: number[],
+	[from, to]: [string, string],
+	[daysBefore, orderTime]: [number, string],
+	area: string,
+	minimumDollars?: number,
+	feeDollars?: number
+): DemoDeliveryDetails {
+	return {
+		days,
+		window: { from, to },
+		orderBy: { daysBefore, time: orderTime },
+		area,
+		minimumOrderCents: minimumDollars === undefined ? undefined : minimumDollars * 100,
+		feeCents: feeDollars === undefined ? undefined : feeDollars * 100
+	};
 }
 
 /** Shorthand for a schedule: these days (0 Sunday … 6 Saturday), these hours, this season. */
@@ -69,9 +96,21 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	pickup(gtf, 'CSA pickup: SE 25th Ave', 'csa-se-25th', csaTuesday),
 	pickup(gtf, 'CSA pickup: Irvington', 'csa-irvington', csaTuesday),
 	pickup(gtf, 'CSA pickup: G-Love', 'g-love', csaWednesday),
-	delivery(gtf, 'Portland delivery (Wed)'),
-	delivery(gtf, 'Corvallis delivery (Tue)'),
-	delivery(gtf, 'Corvallis delivery (Thu)'),
+	delivery(
+		gtf,
+		'Portland delivery (Wed)',
+		runs([3], ['08:00', '12:00'], [2, '17:00'], 'Portland', 150, 0)
+	),
+	delivery(
+		gtf,
+		'Corvallis delivery (Tue)',
+		runs([2], ['09:00', '13:00'], [1, '17:00'], 'Corvallis and Albany', 75, 0)
+	),
+	delivery(
+		gtf,
+		'Corvallis delivery (Thu)',
+		runs([4], ['09:00', '13:00'], [1, '17:00'], 'Corvallis and Albany', 75, 0)
+	),
 
 	// Neighboring farms
 	pickup('groundwork-organics', 'PSU market pickup', 'psu-farmers-market', psuMarket),
@@ -82,15 +121,35 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 		shemanskiMarket
 	),
 	pickup('groundwork-organics', 'King market pickup', 'king-farmers-market', kingMarket),
-	delivery('groundwork-organics', 'Portland delivery'),
-	delivery('groundwork-organics', 'Eugene delivery'),
+	delivery(
+		'groundwork-organics',
+		'Portland delivery',
+		runs([2, 5], ['07:00', '11:00'], [1, '12:00'], 'Portland', 200, 0)
+	),
+	delivery(
+		'groundwork-organics',
+		'Eugene delivery',
+		runs([4], ['08:00', '12:00'], [1, '12:00'], 'Eugene and Springfield', 100, 15)
+	),
 
 	pickup('deck-family-farm', 'Farm pickup', 'deck-family-farm', weekly([5, 6], '10:00', '16:00')),
 	pickup('deck-family-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
 	pickup('deck-family-farm', 'King market pickup', 'king-farmers-market', kingMarket),
-	delivery('deck-family-farm', 'Portland delivery'),
-	delivery('deck-family-farm', 'Eugene delivery'),
-	delivery('deck-family-farm', 'Corvallis delivery'),
+	delivery(
+		'deck-family-farm',
+		'Portland delivery',
+		runs([4], ['10:00', '15:00'], [2, '18:00'], 'Portland', 150, 25)
+	),
+	delivery(
+		'deck-family-farm',
+		'Eugene delivery',
+		runs([3], ['10:00', '14:00'], [1, '18:00'], 'Eugene', 100, 15)
+	),
+	delivery(
+		'deck-family-farm',
+		'Corvallis delivery',
+		runs([2], ['10:00', '14:00'], [1, '18:00'], 'Corvallis', 100, 15)
+	),
 
 	pickup('sunrise-organic-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
 	pickup(
@@ -99,7 +158,11 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 		'shemanski-farmers-market',
 		shemanskiMarket
 	),
-	delivery('sunrise-organic-farm', 'Portland delivery'),
+	delivery(
+		'sunrise-organic-farm',
+		'Portland delivery',
+		runs([3], ['07:00', '11:00'], [2, '12:00'], 'Portland', 150, 0)
+	),
 
 	pickup(
 		'berkeys-blueberries',
@@ -119,7 +182,11 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	pickup('anchor-ranch-farm', 'Albany market pickup', 'albany-farmers-market', albanyMarket),
 
 	pickup('fraga-farmstead-creamery', 'PSU market pickup', 'psu-farmers-market', psuMarket),
-	delivery('fraga-farmstead-creamery', 'Portland delivery'),
+	delivery(
+		'fraga-farmstead-creamery',
+		'Portland delivery',
+		runs([5], ['09:00', '13:00'], [2, '17:00'], 'Portland', 100, 10)
+	),
 
 	pickup('lady-lane-farm', 'Farm stand', 'lady-lane-farm', weekly([4, 5, 6], '10:00', '17:00')),
 	pickup('lady-lane-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
@@ -132,7 +199,11 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	),
 	pickup('kiyokawa-family-orchards', 'PSU market pickup', 'psu-farmers-market', psuMarket),
 	pickup('kiyokawa-family-orchards', 'King market pickup', 'king-farmers-market', kingMarket),
-	delivery('kiyokawa-family-orchards', 'Portland delivery'),
+	delivery(
+		'kiyokawa-family-orchards',
+		'Portland delivery',
+		runs([2, 5], ['08:00', '13:00'], [1, '15:00'], 'Portland', 250, 0)
+	),
 
 	pickup('helvetia-creamery', 'PSU market pickup', 'psu-farmers-market', psuMarket),
 
@@ -140,7 +211,11 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	pickup('winters-farms', 'King market pickup', 'king-farmers-market', kingMarket),
 
 	pickup('totum-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
-	delivery('totum-farm', 'Portland delivery'),
+	delivery(
+		'totum-farm',
+		'Portland delivery',
+		runs([4], ['09:00', '12:00'], [2, '17:00'], 'Portland', 100, 20)
+	),
 
 	pickup(
 		'midway-farms',
@@ -153,11 +228,31 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	pickup('westwind-gardens', 'PSU market pickup', 'psu-farmers-market', psuMarket),
 
 	pickup('our-table', 'Farm store', 'our-table', weekly([2, 3, 4, 5, 6], '10:00', '18:00')),
-	delivery('our-table', 'Portland delivery'),
+	delivery(
+		'our-table',
+		'Portland delivery',
+		runs([2, 4], ['08:00', '12:00'], [1, '14:00'], 'Portland', 150, 0)
+	),
 
 	// Distributors
-	delivery('organically-grown-company', 'Portland delivery'),
-	delivery('organically-grown-company', 'Willamette Valley delivery'),
-	delivery('gorge-farmer-collective', 'Portland delivery'),
-	delivery('gorge-farmer-collective', 'Hood River delivery')
+	delivery(
+		'organically-grown-company',
+		'Portland delivery',
+		runs([1, 2, 3, 4, 5], ['05:00', '10:00'], [1, '18:00'], 'Portland metro', 250, 25)
+	),
+	delivery(
+		'organically-grown-company',
+		'Willamette Valley delivery',
+		runs([2, 4], ['06:00', '12:00'], [1, '18:00'], 'Salem to Eugene', 300, 35)
+	),
+	delivery(
+		'gorge-farmer-collective',
+		'Portland delivery',
+		runs([3, 6], ['08:00', '12:00'], [2, '12:00'], 'Portland', 150, 20)
+	),
+	delivery(
+		'gorge-farmer-collective',
+		'Hood River delivery',
+		runs([2, 5], ['09:00', '13:00'], [1, '12:00'], 'Hood River and The Dalles', 75, 0)
+	)
 ];

@@ -53,7 +53,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * shows each buyer's recent orders, "20 lb leeks · 24 ct kale, Nov 18").
  *
  * Made up, but the same on every run: for each pair in demoSales, a few weekly orders back
- * from its latest one, each with one to three of the seller's available products.
+ * from its latest one, each with some of the seller's available products (now and then a
+ * big one).
  */
 export const demoOrders: DemoOrder[] = demoSales.flatMap((sale) => {
 	const products = demoStandIns[sale.sellerSlug]?.availableBitCodes ?? [];
@@ -63,7 +64,11 @@ export const demoOrders: DemoOrder[] = demoSales.flatMap((sale) => {
 	const count = 3 + Math.floor(next() * (MAX_ORDERS - 2));
 	const latest = Date.parse(sale.lastSoldAt);
 	return Array.from({ length: count }, (_, week) => {
-		const lineCount = Math.min(products.length, 1 + Math.floor(next() * 3));
+		// Mostly one to four products; about one order in eight is a big one (8 to 20), so a
+		// tall order card shows up in the demo (Joe, 2026-11-28: a buyer may order 20 items).
+		const isBig = next() < 0.12;
+		const wanted = isBig ? 8 + Math.floor(next() * 13) : 1 + Math.floor(next() * 4);
+		const lineCount = Math.min(products.length, wanted);
 		const chosen = new Set<string>();
 		while (chosen.size < lineCount) chosen.add(pick(products));
 		const lines: DemoOrderLine[] = [...chosen].map((bitCode) => {

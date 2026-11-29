@@ -60,6 +60,11 @@ export type DemoLocation = {
 	region: string;
 	postalCode?: string;
 	point: GeoPoint;
+	/**
+	 * Photo links, best first, like a business's (Joe, 2026-11-28: place cards can have
+	 * pictures). None yet: a business's own place shows the business's photos instead.
+	 */
+	photos?: string[];
 	/** True for the one pin that stands for its seller on Explore, and that distance is measured to. */
 	isMainLocationOfBusiness: boolean;
 	/** False only for places the creator alone should see (e.g. a customer's home). */
@@ -77,8 +82,30 @@ export type DemoFulfillmentOption = {
 	name: string;
 	/** Where a pickup happens (a DemoLocation key). Deliveries have none. */
 	locationKey?: string;
-	/** When a pickup is open. Deliveries have none yet. */
+	/** When a pickup is open. */
 	schedule?: DemoSchedule;
+	/** When and where a delivery runs, and what it costs. */
+	delivery?: DemoDeliveryDetails;
+};
+
+/**
+ * A delivery's details (Joe, 2026-11-28: delivery cards say when to order by): the days it
+ * runs, its window, the order deadline, the area and the money. Wall-clock times at the
+ * seller, like DemoSchedule; money in cents (data-conventions.md). Made up for the demo.
+ */
+export type DemoDeliveryDetails = {
+	/** The days it delivers: 0 Sunday … 6 Saturday. */
+	days: number[];
+	/** The delivery window, 24-hour "HH:MM". */
+	window: { from: string; to: string };
+	/** Orders close this many days before the delivery day, at this time ("HH:MM"). */
+	orderBy: { daysBefore: number; time: string };
+	/** Where it delivers, as the seller says it, e.g. "Portland". */
+	area: string;
+	/** The smallest order it delivers, in cents. */
+	minimumOrderCents?: number;
+	/** What delivery costs, in cents; 0 for free. */
+	feeCents?: number;
 };
 
 /**
