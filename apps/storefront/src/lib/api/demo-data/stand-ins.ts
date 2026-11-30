@@ -1,3 +1,4 @@
+import { demoSales } from './sales.ts';
 import type { DemoStandIns } from './types.ts';
 
 /** What's in season in late November: most of what a vegetable farm has. */
@@ -37,16 +38,19 @@ const groceryShelves = [
 	'honey'
 ];
 
-/** A business's stand-ins before its review count is added (see demoStandIns). */
-type WithoutReviews = Omit<DemoStandIns, 'reviewCount'>;
+/**
+ * A business's numbers as written below: one `rating` (its seller rating, or its buyer rating
+ * if it only buys), turned into seller and buyer ratings with review counts (see demoStandIns).
+ */
+type Written = Omit<DemoStandIns, 'sellerRating' | 'buyerRating'> & { rating: number };
 
 /** A business that buys but sells nothing on YAYCSA: no sales, nothing available. */
-function buyerOnly(rating: number, averagePercentToYaycsa: number): WithoutReviews {
+function buyerOnly(rating: number, averagePercentToYaycsa: number): Written {
 	return { rating, salesCount: 0, averagePercentToYaycsa, availableBitCodes: [] };
 }
 
-/** Made-up numbers for every demo business, keyed by slug (review counts added below). */
-const standIns: Record<string, WithoutReviews> = {
+/** Made-up numbers for every demo business, keyed by slug (ratings finished below). */
+const standIns: Record<string, Written> = {
 	'gathering-together-farm': {
 		rating: 4.9,
 		salesCount: 2140,
@@ -220,15 +224,39 @@ const standIns: Record<string, WithoutReviews> = {
 	}
 };
 
-/**
- * A made-up review count, the same on every run: about one review per 8 sales for a business
- * that sells, and 10 to 69 (from its slug) for one that only buys.
- */
-function madeUpReviewCount(slug: string, salesCount: number): number {
-	if (salesCount > 0) return Math.max(3, Math.round(salesCount / 8));
+/** A number from a slug, the same on every run, to vary the made-up ratings. */
+function hashOf(slug: string): number {
 	let hash = 0;
 	for (const letter of slug) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
-	return 10 + (hash % 60);
+	return hash;
+}
+
+/** The businesses that have bought from another on YAYCSA (demoSales). */
+const buyers = new Set(demoSales.map((sale) => sale.buyerSlug));
+
+/**
+ * A business's seller and buyer ratings, made up but the same on every run (Joe, 2026-11-28:
+ * seller and buyer reviews):
+ * - as a seller, if it has sold: its written rating, about one review per 8 sales;
+ * - as a buyer, if it has bought: its written rating if it only buys (10 to 69 reviews),
+ *   otherwise 4.3 to 4.9 with 3 to 27 reviews.
+ */
+function ratingsOf(
+	slug: string,
+	numbers: Written
+): Pick<DemoStandIns, 'sellerRating' | 'buyerRating'> {
+	const hash = hashOf(slug);
+	const sells = numbers.salesCount > 0;
+	return {
+		sellerRating: sells
+			? { stars: numbers.rating, reviews: Math.max(3, Math.round(numbers.salesCount / 8)) }
+			: null,
+		buyerRating: !buyers.has(slug)
+			? null
+			: sells
+				? { stars: 4.3 + (hash % 7) / 10, reviews: 3 + (hash % 25) }
+				: { stars: numbers.rating, reviews: 10 + (hash % 60) }
+	};
 }
 
 /**
@@ -237,8 +265,13 @@ function madeUpReviewCount(slug: string, salesCount: number): number {
  * them. Available items use the taxonomy's bit codes (server/src/seed-taxonomy.ts).
  */
 export const demoStandIns: Record<string, DemoStandIns> = Object.fromEntries(
-	Object.entries(standIns).map(([slug, numbers]) => [
+	Object.entries(standIns).map(([slug, written]) => [
 		slug,
-		{ ...numbers, reviewCount: madeUpReviewCount(slug, numbers.salesCount) }
+		{
+			salesCount: written.salesCount,
+			averagePercentToYaycsa: written.averagePercentToYaycsa,
+			availableBitCodes: written.availableBitCodes,
+			...ratingsOf(slug, written)
+		}
 	])
 );

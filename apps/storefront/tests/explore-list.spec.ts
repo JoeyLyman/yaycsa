@@ -73,7 +73,10 @@ test.describe('Explore list and sheets, wide', () => {
 		// (The parts sit in a row with a gap, so there may be no spaces around the "·".)
 		const kinds = card.locator('[data-slot="explore-results-kinds"]').first();
 		await expect(kinds).toContainText(/, OR\s*·\s*[\d.]+ mi$/);
-		await expect(card.locator('[data-slot="explore-results-facts"]')).toContainText(/★ \d\.\d/);
+		// Its rating sits on its Sales or Purchases row (as a seller or a buyer).
+		await expect(card.locator('[data-slot="explore-results-rating"]').first()).toHaveText(
+			/^\s*★ \d\.\d \(\d+ reviews?\)\s*$/
+		);
 	});
 
 	test('the kinds sit beside the name, as icons only when the words do not fit', async ({
@@ -91,11 +94,15 @@ test.describe('Explore list and sheets, wide', () => {
 		// A short name with one kind: the word too, then the town and distance.
 		await expect(kindsOf('midway-farms')).not.toHaveAttribute('data-icons-only');
 		await expect(kindsOf('midway-farms')).toHaveText(/^\s*Farm\s*·\s*Albany, OR\s*·\s*[\d.]+ mi$/);
-		// The rating with its review count, the sales count, then "% avg to YAYCSA".
+		// No rating line under the name: the seller rating is on the Sales row's title, and
+		// "% avg to YAYCSA" is hidden until payments exist.
 		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
-		await expect(midway.locator('[data-slot="explore-results-facts"]')).toHaveText(
-			/^\s*★ \d\.\d \(\d+ reviews\)\s*·\s*\d+% avg to YAYCSA$/
+		const sales = midway.locator('[data-slot="explore-results-activity"]').first();
+		await expect(sales.locator('[data-slot="explore-results-line"]')).toHaveText(/^Sales:/);
+		await expect(sales.locator('[data-slot="explore-results-rating"]')).toHaveText(
+			/^\s*★ \d\.\d \(\d+ reviews\)\s*$/
 		);
+		await expect(midway).not.toContainText('avg to YAYCSA');
 		// Its sideways rows scroll smoothly, without snapping.
 		const snapping = await midway
 			.locator('[data-slot="explore-results-photos"], ul')

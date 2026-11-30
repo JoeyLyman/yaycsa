@@ -20,16 +20,17 @@
 	import type {
 		ExploreBusinessDetail,
 		ExploreListedBusiness,
-		ExploreOrder
+		ExploreOrder,
+		ExploreRating
 	} from '#lib/api/shop/explore-types.ts';
 	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
 	import {
 		ExploreResultsCard,
-		ExploreResultsFacts,
 		ExploreResultsKinds,
 		ExploreResultsPhotos,
 		inCountOrder,
 		kindHeading,
+		ratingText,
 		townText
 	} from '#lib/components/bundles/explore-results/index.ts';
 	import ExploreSheetsDeliveryCard from './explore-sheets-delivery-card.svelte';
@@ -150,11 +151,12 @@
 <!--
 	A Sales or Purchases list: each business's card, by kind, with, inside it in place of its
 	own Sales and Purchases rows, the orders between the two, titled e.g. "Purchases from
-	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it).
+	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it), with its rating on
+	that side: a buyer's in the Sales list (tone "buyer"), a seller's in the Purchases list.
 -->
 {#snippet traderList(
 	businesses: Trader[],
-	tone: SheetPinTone,
+	tone: 'buyer' | 'seller',
 	ordersLabel: string,
 	ordersTitle: Snippet
 )}
@@ -167,6 +169,7 @@
 				highlighted={highlightedKey === businessPinKey(business.slug)}
 				dealings={{
 					title: ordersTitle,
+					rating: tone === 'buyer' ? business.buyerRating : business.sellerRating,
 					orders: business.orders,
 					label: `${ordersLabel}: ${business.name}`
 				}}
@@ -175,6 +178,18 @@
 			/>
 		{/each}
 	{/each}
+{/snippet}
+
+<!--
+	The business's own rating on a tab's side, first in the tab (Joe, 2026-11-28: seller
+	ratings on Sales, buyer ratings on Purchases). Nothing when it has none.
+-->
+{#snippet ownRating(rating: ExploreRating | null)}
+	{#if rating}
+		<p data-slot="explore-results-rating" class="text-sidebar-foreground/85">
+			{ratingText(rating)}
+		</p>
+	{/if}
 {/snippet}
 
 <!-- A tab with nothing in it yet. -->
@@ -191,7 +206,6 @@
 	<div data-slot="explore-sheets-business" class="flex flex-col gap-6 pt-1">
 		<div class="flex flex-col gap-0.5 text-muted-foreground">
 			<ExploreResultsKinds kinds={detail.businessKinds} town={townText(detail)} />
-			<ExploreResultsFacts business={detail} />
 			{#if detail.website}
 				<!-- Its own website, outside the app, so resolve() doesn't apply. -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -246,6 +260,7 @@
 			</Tabs.Content>
 
 			<Tabs.Content value="sales" class="flex flex-col gap-3">
+				{@render ownRating(detail.sellerRating)}
 				{#if detail.buyers.length > 0}
 					<!-- Each buyer's orders from this business; the name keeps its capitals. -->
 					{#snippet purchasesFromHere()}
@@ -258,6 +273,7 @@
 			</Tabs.Content>
 
 			<Tabs.Content value="purchases" class="flex flex-col gap-3">
+				{@render ownRating(detail.buyerRating)}
 				{#if detail.sellers.length > 0}
 					{#snippet salesToHere()}
 						Sales to <span class="normal-case">{name}</span>:

@@ -30,6 +30,9 @@ export type ExploreOrder = {
 /** How many businesses of each kind, e.g. { restaurant: 5, store: 2 }. Kinds with none are left out. */
 export type KindCounts = Partial<Record<BusinessKind, number>>;
 
+/** An average rating out of 5 and how many reviews it comes from. */
+export type ExploreRating = { stars: number; reviews: number };
+
 /** A rectangle on the map, edges in degrees. */
 export type GeoBounds = { west: number; south: number; east: number; north: number };
 
@@ -46,12 +49,15 @@ export type ExploreBusiness = {
 	point: [number, number];
 	/** From the map's center to its main location, in meters. */
 	distanceMeters: number;
-	/** Average rating out of 5, or null if it has none. Made up for now (ratings don't exist yet). */
-	rating: number | null;
-	/** How many sales it has made. 0 leaves "N sales" off the card. */
+	/**
+	 * Its rating as a seller (shown on its Sales row) and as a buyer (on its Purchases row), each
+	 * null when it hasn't sold or bought (Joe, 2026-11-28). Made up for now: ratings and
+	 * reviews don't exist yet.
+	 */
+	sellerRating: ExploreRating | null;
+	buyerRating: ExploreRating | null;
+	/** How many sales it has made (a made-up stand-in; not shown for now). */
 	salesCount: number;
-	/** How many reviews its rating comes from. Made up for now (reviews don't exist yet). */
-	reviewCount: number;
 	/** Average share of its sales it pays YAYCSA, in percent; null when unknown. */
 	averagePercentToYaycsa: number | null;
 	/** Photo links, best first, shown with referrerpolicy="no-referrer". */
@@ -121,9 +127,9 @@ export type ExploreCardBusiness = Pick<
 	| 'businessKinds'
 	| 'city'
 	| 'region'
-	| 'rating'
+	| 'sellerRating'
+	| 'buyerRating'
 	| 'salesCount'
-	| 'reviewCount'
 	| 'averagePercentToYaycsa'
 	| 'photos'
 	| 'sells'

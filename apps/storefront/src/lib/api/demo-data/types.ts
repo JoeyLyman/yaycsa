@@ -161,17 +161,23 @@ export type DemoSale = {
 	products?: string[];
 };
 
+/** An average rating out of 5 and how many reviews it comes from. */
+export type DemoRating = { stars: number; reviews: number };
+
 /**
  * Numbers that will be counted from data the app doesn't have yet. Made up for the demo, and
  * never stored by the seed script.
  */
 export type DemoStandIns = {
-	/** Average rating, out of 5. Ratings don't exist yet (features/seller-trust.md). */
-	rating: number;
+	/**
+	 * Its rating as a seller (from the businesses that bought from it) and as a buyer (from the
+	 * ones it bought from), each null when it hasn't sold or bought (Joe, 2026-11-28: seller
+	 * and buyer reviews). Ratings don't exist yet (features/seller-trust.md).
+	 */
+	sellerRating: DemoRating | null;
+	buyerRating: DemoRating | null;
 	/** How many sales it has made; later counted from orders. */
 	salesCount: number;
-	/** How many reviews its rating comes from (Joe, 2026-11-28); later counted from reviews. */
-	reviewCount: number;
 	/** Average share of its sales it pays YAYCSA, in percent (features/pricing-model.md). */
 	averagePercentToYaycsa: number;
 	/**

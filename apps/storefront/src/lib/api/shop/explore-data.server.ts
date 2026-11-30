@@ -156,9 +156,9 @@ export function cardExtras(
 	slug: string
 ): Pick<
 	ExploreBusiness,
-	| 'rating'
+	| 'sellerRating'
+	| 'buyerRating'
 	| 'salesCount'
-	| 'reviewCount'
 	| 'averagePercentToYaycsa'
 	| 'photos'
 	| 'sells'
@@ -180,9 +180,9 @@ export function cardExtras(
 				}
 			: null;
 	return {
-		rating: standIns?.rating ?? null,
+		sellerRating: standIns?.sellerRating ?? null,
+		buyerRating: standIns?.buyerRating ?? null,
 		salesCount: standIns?.salesCount ?? 0,
-		reviewCount: standIns?.reviewCount ?? 0,
 		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,

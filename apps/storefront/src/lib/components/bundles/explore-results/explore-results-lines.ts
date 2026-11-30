@@ -2,7 +2,12 @@
  * The text lines of Explore's business card (design/explore.md, "The card"), shared by the
  * card and the business's sheet so both read the same.
  */
-import type { BusinessKind, ExploreBusiness, KindCounts } from '#lib/api/shop/explore-types.ts';
+import type {
+	BusinessKind,
+	ExploreBusiness,
+	ExploreRating,
+	KindCounts
+} from '#lib/api/shop/explore-types.ts';
 
 /** Each kind's name, one and many. Stores are "grocery stores" in the card's lines (Joe). */
 const kindNames: Record<BusinessKind, { one: string; many: string; label: string }> = {
@@ -57,14 +62,13 @@ function counting(count: number, one: string, many: string): string {
 }
 
 /**
- * "★ 4.8 (54 reviews)": the rating and how many reviews it comes from (Joe, 2026-11-28), or ''
- * when it has no rating. No "(0 reviews)".
+ * "★ 4.8 (54 reviews)": a rating and how many reviews it comes from (Joe, 2026-11-28), or ''
+ * when there's none. No "(0 reviews)".
  */
-export function ratingText(business: Pick<ExploreBusiness, 'rating' | 'reviewCount'>): string {
-	if (business.rating === null) return '';
-	const reviews =
-		business.reviewCount > 0 ? ` (${counting(business.reviewCount, 'review', 'reviews')})` : '';
-	return `★ ${business.rating.toFixed(1)}${reviews}`;
+export function ratingText(rating: ExploreRating | null): string {
+	if (!rating) return '';
+	const reviews = rating.reviews > 0 ? ` (${counting(rating.reviews, 'review', 'reviews')})` : '';
+	return `★ ${rating.stars.toFixed(1)}${reviews}`;
 }
 
 /** "Albany, OR" (a name: shown as written), or '' when the town isn't known. */
