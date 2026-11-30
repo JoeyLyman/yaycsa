@@ -46,6 +46,7 @@
 		detail,
 		highlightedKey = null,
 		hrefFor,
+		here = null,
 		onopenbusiness,
 		onopenplace,
 		onhover
@@ -56,6 +57,8 @@
 		highlightedKey?: string | null;
 		/** A business's page (resolved), for its card's link. */
 		hrefFor: (slug: string) => string;
+		/** The map's center: its pickups say how far they are from it. null before the map loads. */
+		here?: [number, number] | null;
 		/** A buyer or seller was clicked: open its sheet on top. */
 		onopenbusiness: (slug: string) => void;
 		/** A pickup spot was clicked: open its sheet on top. */
@@ -242,6 +245,7 @@
 							place={pickup}
 							title={pickup.optionName}
 							schedule={pickup.schedule}
+							from={here}
 							highlighted={highlightedKey === locationPinKey(pickup.key)}
 							onopen={onopenplace}
 							{onhover}

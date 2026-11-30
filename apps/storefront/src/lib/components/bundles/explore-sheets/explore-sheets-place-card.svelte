@@ -14,6 +14,7 @@
 		place,
 		title,
 		schedule = null,
+		from = null,
 		highlighted = false,
 		onopen,
 		onhover
@@ -23,6 +24,8 @@
 		title?: string;
 		/** When the pickup is open, if known. */
 		schedule?: PickupSchedule | null;
+		/** Where its distance is measured from (the map's center); null for none. */
+		from?: [number, number] | null;
 		/** True while its pin is pointed at on the map. */
 		highlighted?: boolean;
 		/** Open the place's sheet. */
@@ -51,5 +54,5 @@
 	onpointerleave={(event) => event.pointerType === 'mouse' && onhover?.(null)}
 	class={exploreCardClass}
 >
-	<ExploreSheetsPlaceCardBody {place} {title} {schedule} />
+	<ExploreSheetsPlaceCardBody {place} {title} {schedule} {from} />
 </div>

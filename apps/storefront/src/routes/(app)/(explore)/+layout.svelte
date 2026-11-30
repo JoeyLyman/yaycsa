@@ -714,6 +714,7 @@
 					detail={businessDetails[layer.id]}
 					{highlightedKey}
 					hrefFor={businessHref}
+					here={mapArea?.center ?? null}
 					onopenbusiness={(slug) => openBusiness(slug)}
 					onopenplace={(key) => openPlace(key)}
 					onhover={(key) => (highlightedKey = key)}
