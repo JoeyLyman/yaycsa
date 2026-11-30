@@ -3,9 +3,10 @@
 	sales and purchases, and under each business in a sheet's Sales and Purchases lists. Each
 	order is a small tinted card:
 	- the other business's name, when the row mixes several (`partner`, a card's own rows);
-	- its day ("Nov 18");
+	- its day, with the year right after it under the name ("Nov 18 ’26", Joe 2026-11-30); or,
+	  with no name line (a sheet's lists), the day first with the year alone in the top right
+	  corner (Joe, 2026-11-28);
 	- what was in it ("20 lb leeks", "24 ct kale"), one line per product.
-	Its year ("’26") sits alone in the top right corner, on the first line (Joe, 2026-11-28).
 	Each card is as tall as its order (items-start), up to 6 products; past that the products
 	run into more columns and the card grows wider instead (Joe, 2026-11-28), so a 20-item order
 	stands out without towering. Names and the day keep their capitals.
@@ -33,19 +34,21 @@
 	<ul data-slot="explore-results-orders" aria-label={label} class={exploreRowClass}>
 		{#each orders as order, index (`${order.placedAt}:${order.partner?.slug ?? index}`)}
 			<li class={exploreMiniCardClass}>
-				<!-- The first line (the other business, or else the day), with the year at its right end. -->
-				<div class="flex items-baseline gap-3">
-					{#if order.partner}
-						<p class="font-semibold whitespace-nowrap text-sidebar-foreground normal-case">
-							{order.partner.name}
-						</p>
-					{:else}
-						<p class="whitespace-nowrap text-muted-foreground normal-case">{orderDayText(order)}</p>
-					{/if}
-					<p class="ms-auto whitespace-nowrap text-muted-foreground">{orderYearText(order)}</p>
-				</div>
 				{#if order.partner}
-					<p class="whitespace-nowrap text-muted-foreground normal-case">{orderDayText(order)}</p>
+					<!-- The other business, then the day with its year right after it. -->
+					<p class="font-semibold whitespace-nowrap text-sidebar-foreground normal-case">
+						{order.partner.name}
+					</p>
+					<p class="whitespace-nowrap text-muted-foreground normal-case">
+						{orderDayText(order)}
+						{orderYearText(order)}
+					</p>
+				{:else}
+					<!-- No name line: the day first, the year alone in the top right corner. -->
+					<div class="flex items-baseline gap-3">
+						<p class="whitespace-nowrap text-muted-foreground normal-case">{orderDayText(order)}</p>
+						<p class="ms-auto whitespace-nowrap text-muted-foreground">{orderYearText(order)}</p>
+					</div>
 				{/if}
 				<div
 					class={[
