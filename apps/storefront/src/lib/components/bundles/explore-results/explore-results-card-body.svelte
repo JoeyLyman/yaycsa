@@ -63,7 +63,8 @@
 {#if dealings}
 	{#if dealings.orders.length > 0}
 		<div data-slot="explore-results-dealings" class="mt-2 flex flex-col gap-1.5">
-			<p class="text-muted-foreground">{@render dealings.title()}</p>
+			<!-- The row's title in emerald, like "Sales:" and "Purchases:" (Joe, 2026-11-30). -->
+			<p class="font-medium text-row-title">{@render dealings.title()}</p>
 			<ExploreResultsOrders orders={dealings.orders} label={dealings.label} />
 		</div>
 	{/if}
