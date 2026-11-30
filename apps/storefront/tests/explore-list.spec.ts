@@ -250,6 +250,12 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(purchases.getByText(/Farms \(\d+\)/).first()).toBeVisible();
 		await expect(purchases.getByText('Sales to Market of Choice:').first()).toBeVisible();
 		await expect(purchases.locator('[data-slug="gathering-together-farm"]')).toBeVisible();
+		// Cards in these lists show only the orders between the two: no Offers, no ratings.
+		await expect(
+			purchases
+				.locator('[data-slug="gathering-together-farm"]')
+				.locator('[data-slot="explore-results-offers"], [data-slot="explore-results-rating"]')
+		).toHaveCount(0);
 		await expect(
 			purchases.getByRole('list', { name: 'Recent purchases: Gathering Together Farm' })
 		).toBeVisible();

@@ -395,16 +395,18 @@ export function businessDetail(seller: {
 			sales: demoOrders.filter((order) => order.sellerSlug === seller.slug).length,
 			purchases: demoOrders.filter((order) => order.buyerSlug === seller.slug).length
 		},
-		// Each card in these lists shows the orders between the two businesses instead of its
-		// own Sales and Purchases rows, so those aren't sent.
+		// Each card in these lists shows only the orders between the two businesses (Joe,
+		// 2026-11-30: no Offers, Sales or Purchases rows), so those aren't sent.
 		buyers: listed(buyersOf(seller.slug), resellerKindOrder, here).map((buyer) => ({
 			...buyer,
+			offers: [],
 			recentSales: [],
 			recentPurchases: [],
 			orders: ordersBetween(seller.slug, buyer.slug)
 		})),
 		sellers: listed(sellersOf(seller.slug), producerKindOrder, here).map((from) => ({
 			...from,
+			offers: [],
 			recentSales: [],
 			recentPurchases: [],
 			orders: ordersBetween(from.slug, seller.slug)

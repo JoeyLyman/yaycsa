@@ -154,8 +154,8 @@
 <!--
 	A Sales or Purchases list: each business's card, by kind, with, inside it in place of its
 	own Sales and Purchases rows, the orders between the two, titled e.g. "Purchases from
-	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it), with its rating on
-	that side: a buyer's in the Sales list (tone "buyer"), a seller's in the Purchases list.
+	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it). No Offers or ratings
+	on these cards (Joe, 2026-11-30): only the orders between the two.
 -->
 {#snippet traderList(
 	businesses: Trader[],
@@ -172,7 +172,6 @@
 				highlighted={highlightedKey === businessPinKey(business.slug)}
 				dealings={{
 					title: ordersTitle,
-					rating: tone === 'buyer' ? business.buyerRating : business.sellerRating,
 					orders: business.orders,
 					label: `${ordersLabel}: ${business.name}`
 				}}
