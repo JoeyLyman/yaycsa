@@ -17,8 +17,12 @@ export const exploreCardStaticClass =
 export const exploreRowClass =
 	'-mx-2 flex [scrollbar-width:none] items-start gap-2 overflow-x-auto overscroll-x-contain px-2';
 
-/** A mini card in such a row: an offer or an order. */
-export const exploreMiniCardClass = 'shrink-0 rounded-lg bg-sidebar-tint px-2.5 py-1.5 text-xs';
+/**
+ * A mini card in such a row: an offer or an order. A little lighter than the card it sits in,
+ * with a faint edge (an inset ring, so it takes no room), so it stands apart (Joe, 2026-12-01).
+ */
+export const exploreMiniCardClass =
+	'shrink-0 rounded-lg bg-mini-card px-2.5 py-1.5 text-xs ring-1 ring-mini-card-edge ring-inset';
 
 /**
  * A card that opens something: it grows a little when pointed at, or when its pin is

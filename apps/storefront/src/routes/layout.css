@@ -59,6 +59,12 @@
 		emerald, so they stand out from the white and gray text around them.
 	*/
 	--row-title: oklch(0.596 0.145 163.225);
+	/*
+		The mini cards in a card's rows (offers, orders): a little lighter than the card, with a
+		faint edge, so they stand apart from it (Joe, 2026-12-01). Near-white here.
+	*/
+	--mini-card: oklch(1 0 0 / 60%);
+	--mini-card-edge: oklch(0 0 0 / 8%);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -106,6 +112,8 @@
 	--sidebar-ring: oklch(0.553 0.013 58.071);
 	--sidebar-tint: oklch(0 0 0 / 40%);
 	--row-title: oklch(0.765 0.177 163.223);
+	--mini-card: oklch(1 0 0 / 7%);
+	--mini-card-edge: oklch(1 0 0 / 10%);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -208,6 +216,8 @@
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-tint: var(--sidebar-tint);
 	--color-row-title: var(--row-title);
+	--color-mini-card: var(--mini-card);
+	--color-mini-card-edge: var(--mini-card-edge);
 
 	--radius-lg: var(--radius);
 	--radius-md: calc(var(--radius) - 2px);
