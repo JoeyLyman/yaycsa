@@ -1,24 +1,110 @@
 /**
- * The pins an open sheet puts on Explore's map (design/explore.md, "Opening a business"):
- * the business (or place) itself, bigger with a ring, and its activity, every other pin gone.
+ * Explore's pins (Joe, 2026-12-01): every business is a round pin in its kind's color with
+ * its kind's icon inside (the same icons as the cards' kinds), and a ring for each other kind
+ * it is. Markets and pickup spots are stone gray with their own icon.
+ *
+ * The list's pins are every business on the map. An open sheet's pins (design/explore.md,
+ * "Opening a business") are the business (or place) itself, bigger with a ring, and its
+ * activity, every other pin gone.
  */
+import BowlFoodIcon from 'phosphor-svelte/lib/BowlFoodIcon';
+import GrainsIcon from 'phosphor-svelte/lib/GrainsIcon';
+import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
+import StorefrontIcon from 'phosphor-svelte/lib/StorefrontIcon';
+import TentIcon from 'phosphor-svelte/lib/TentIcon';
+import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 import type { Feature, Point } from 'geojson';
-import type { ExploreBusinessDetail, ExploreLocationDetail } from '#lib/api/shop/explore-types.ts';
+import type {
+	BusinessKind,
+	ExploreBusiness,
+	ExploreBusinessDetail,
+	ExploreLocationDetail,
+	LocationKind
+} from '#lib/api/shop/explore-types.ts';
 import type { MapViewPinProperties, MapViewPins } from '#lib/components/bits/map-view/index.ts';
+import type { SheetOffer } from './explore-sheets-offers.ts';
 
 /**
- * The sheets' pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`:
- * - pickup: the business's pickup spots (farmstand, markets, CSA spots);
- * - buyer: the businesses that buy from it (where to find its food);
- * - seller: the businesses it buys from, or that sell at a place.
+ * Explore's pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`
+ * (Joe, 2026-12-01): emerald for farms, amber for restaurants, indigo for stores and
+ * distributors, stone gray for markets and pickup spots.
  */
-export const sheetPinTones = {
-	pickup: '--pin-pickup',
-	buyer: '--pin-buyer',
-	seller: '--pin-seller'
+export const explorePinTones = {
+	farm: '--pin-farm',
+	restaurant: '--pin-restaurant',
+	store: '--pin-store',
+	place: '--pin-place'
 } as const;
 
-export type SheetPinTone = keyof typeof sheetPinTones;
+export type ExplorePinTone = keyof typeof explorePinTones;
+
+/**
+ * Explore's pin icons, for MapView's `pinIcons`: each kind of business's icon from its card
+ * (wheat, a bowl of food, a storefront, a truck), and a tent for a farmers market and a pin
+ * for a pickup spot, like their cards.
+ */
+export const explorePinIcons = {
+	farm: GrainsIcon,
+	restaurant: BowlFoodIcon,
+	store: StorefrontIcon,
+	distributor: TruckIcon,
+	market: TentIcon,
+	pickup: MapPinIcon
+} as const;
+
+type ExplorePinIcon = keyof typeof explorePinIcons;
+
+/** Each kind of business's pin color and icon. Distributors share the stores' indigo. */
+const kindLooks: Record<BusinessKind, { tone: ExplorePinTone; icon: ExplorePinIcon }> = {
+	farm: { tone: 'farm', icon: 'farm' },
+	restaurant: { tone: 'restaurant', icon: 'restaurant' },
+	store: { tone: 'store', icon: 'store' },
+	distributor: { tone: 'store', icon: 'distributor' }
+};
+
+/** Which kind picks a business's pin color and icon when it's several: farm, then restaurant, then store. */
+const kindPriority: BusinessKind[] = ['farm', 'restaurant', 'store', 'distributor'];
+
+/** The color of a group of businesses of this kind (the dot by a sheet's group label). */
+export function kindPinTone(kind: BusinessKind): ExplorePinTone {
+	return kindLooks[kind].tone;
+}
+
+/**
+ * A business's pin look: the first of its kinds (farm, restaurant, store, distributor) picks
+ * the color and the icon; each other kind with another color adds a ring, in the same order.
+ * So a farm that's also a restaurant and a store is emerald with wheat inside, an amber ring
+ * and an indigo ring; a restaurant that's also a store is amber with an indigo ring. A
+ * business that hasn't said what it is gets the plain primary-colored pin.
+ */
+export function businessPinLook(
+	kinds: BusinessKind[]
+): Pick<MapViewPinProperties, 'tone' | 'icon' | 'rings'> {
+	const [first, ...others] = kindPriority.filter((kind) => kinds.includes(kind));
+	if (!first) return {};
+	const { tone, icon } = kindLooks[first];
+	const rings = [...new Set(others.map((kind) => kindLooks[kind].tone))].filter(
+		(ringTone) => ringTone !== tone
+	);
+	return { tone, icon, ...(rings.length > 0 ? { rings } : {}) };
+}
+
+/**
+ * A market's or pickup spot's pin look: stone gray, with its sort's icon (a tent for a
+ * farmers market, a pin for a pickup spot; a business's own place shows its kind's icon).
+ */
+function placePinLook(kind: LocationKind): Pick<MapViewPinProperties, 'tone' | 'icon'> {
+	const icons: Record<LocationKind, ExplorePinIcon> = {
+		farmers_market: 'market',
+		pickup_spot: 'pickup',
+		farmstand: 'store',
+		farm: 'farm',
+		restaurant: 'restaurant',
+		store: 'store',
+		distributor: 'distributor'
+	};
+	return { tone: 'place', icon: icons[kind] };
+}
 
 /** A pin's key for a business, as the map reports it: "business:coquine". */
 export function businessPinKey(slug: string): string {
@@ -28,6 +114,22 @@ export function businessPinKey(slug: string): string {
 /** A pin's key for a place: "location:psu-farmers-market". */
 export function locationPinKey(key: string): string {
 	return `location:${key}`;
+}
+
+/** The list's pins: every business on the map, by kind. */
+export function listPins(businesses: ExploreBusiness[]): MapViewPins {
+	return {
+		type: 'FeatureCollection',
+		features: businesses.map((business) => ({
+			type: 'Feature',
+			geometry: { type: 'Point', coordinates: business.point },
+			properties: {
+				label: business.name,
+				key: businessPinKey(business.slug),
+				...businessPinLook(business.businessKinds)
+			}
+		}))
+	};
 }
 
 /** What a sheet puts on the map: its pins, and the points to fit into view. */
@@ -65,21 +167,50 @@ function collector() {
  */
 export function businessPins(detail: ExploreBusinessDetail): SheetPins {
 	const pins = collector();
-	pins.add(detail.point, { key: businessPinKey(detail.slug), label: detail.name, emphasis: true });
+	pins.add(detail.point, {
+		key: businessPinKey(detail.slug),
+		label: detail.name,
+		emphasis: true,
+		...businessPinLook(detail.businessKinds)
+	});
 	for (const pickup of detail.pickups) {
-		pins.add(pickup.point, { key: locationPinKey(pickup.key), label: pickup.name, tone: 'pickup' });
+		pins.add(pickup.point, {
+			key: locationPinKey(pickup.key),
+			label: pickup.name,
+			...placePinLook(pickup.locationKind)
+		});
 	}
-	for (const buyer of detail.buyers) {
-		pins.add(buyer.point, { key: businessPinKey(buyer.slug), label: buyer.name, tone: 'buyer' });
-	}
-	for (const seller of detail.sellers) {
-		pins.add(seller.point, {
-			key: businessPinKey(seller.slug),
-			label: seller.name,
-			tone: 'seller'
+	for (const trader of [...detail.buyers, ...detail.sellers]) {
+		pins.add(trader.point, {
+			key: businessPinKey(trader.slug),
+			label: trader.name,
+			...businessPinLook(trader.businessKinds)
 		});
 	}
 	return pins.done();
+}
+
+/**
+ * An offer's pins (Joe, 2026-12-01): a pickup's place, bigger with a ring, and the business,
+ * with the map moving to the place. A delivery has no place of its own, so the business's
+ * pins stay and the map stays where it is (no points to fit).
+ */
+export function offerPins(detail: ExploreBusinessDetail, offer: SheetOffer): SheetPins {
+	if (offer.kind === 'delivery') return { pins: businessPins(detail).pins, points: [] };
+	const { pickup } = offer;
+	const pins = collector();
+	pins.add(pickup.point, {
+		key: locationPinKey(pickup.key),
+		label: pickup.name,
+		emphasis: true,
+		...placePinLook(pickup.locationKind)
+	});
+	pins.add(detail.point, {
+		key: businessPinKey(detail.slug),
+		label: detail.name,
+		...businessPinLook(detail.businessKinds)
+	});
+	return { pins: pins.done().pins, points: [pickup.point] };
 }
 
 /** A place's pins: itself, and the businesses with a pickup there. */
@@ -88,14 +219,14 @@ export function placePins(detail: ExploreLocationDetail): SheetPins {
 	pins.add(detail.point, {
 		key: locationPinKey(detail.key),
 		label: detail.name,
-		tone: 'pickup',
-		emphasis: true
+		emphasis: true,
+		...placePinLook(detail.locationKind)
 	});
 	for (const seller of detail.sellersHere) {
 		pins.add(seller.point, {
 			key: businessPinKey(seller.slug),
 			label: seller.name,
-			tone: 'seller'
+			...businessPinLook(seller.businessKinds)
 		});
 	}
 	return pins.done();

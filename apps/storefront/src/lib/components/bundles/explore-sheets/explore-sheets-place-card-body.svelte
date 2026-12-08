@@ -6,7 +6,8 @@
 	  the right an icon (a pin for a pickup, otherwise the sort of place, e.g. a tent for a
 	  farmers market), its town and how far away it is ("Portland, OR · 68 mi");
 	- when the pickup is open: "Saturdays 8:30am – 2pm";
-	- how many sellers pick up there, when it's more than one;
+	- how many sellers offer pickup there, when it's more than one ("11 sellers offer pickup
+	  here", Joe 2026-12-01);
 	- its photos, when it has some.
 	Names, towns and the schedule keep their capitals; the rest is lowercase like the app.
 -->
@@ -91,7 +92,7 @@
 {#if schedule}
 	<p class="text-sidebar-foreground/85 normal-case">{scheduleText(schedule)}</p>
 {/if}
-{#if place.sellerCount > 1}<p>{place.sellerCount} sellers pick up here</p>{/if}
+{#if place.sellerCount > 1}<p>{place.sellerCount} sellers offer pickup here</p>{/if}
 {#if place.photos.length > 0}
 	<div class="mt-2">
 		<ExploreResultsPhotos photos={place.photos} />

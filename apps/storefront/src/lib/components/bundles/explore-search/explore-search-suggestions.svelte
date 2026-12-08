@@ -111,7 +111,8 @@
 				</p>
 
 				{#if section.cards}
-					<div class="flex flex-col gap-3">
+					<!-- 16px apart, like the list's cards (Joe, 2026-12-01). -->
+					<div class="flex flex-col gap-4">
 						{#each section.items as suggestion, index (index)}
 							{@const position = section.start + index}
 							<!-- The box keeps the focus and handles the keys (aria-activedescendant). -->

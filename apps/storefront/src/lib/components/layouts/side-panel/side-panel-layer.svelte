@@ -184,8 +184,11 @@
 			covered && 'invisible'
 		]}
 	>
-		<!-- Wide: a title row like the panel's, with the ✕ on the right. -->
-		<div class="max-md:hidden">
+		<!--
+			Wide: a title row like the panel's, with the ✕ on the right. Positioned so it stays on
+			top of the content, which reaches up under the row's bottom (and the ✕'s last 2px).
+		-->
+		<div class="relative max-md:hidden">
 			<PaneHeader>
 				<h2 class={['truncate', titleClass]}>
 					{#if ontitleclick}
@@ -241,13 +244,17 @@
 		<!--
 			The content. Narrow: invisible and out of reach while the sheet only peeks (but it
 			stays visible during a drag); pulling it down from its top drags the sheet.
+			It starts 12px up into the title row's empty bottom (-mt-3), so with the sheets' own
+			4px (pt-1) its first line sits 2px under the title's line, the same as the lines under
+			it (Joe, 2026-12-01). The title and ✕ don't move: the wide row still lines up with the
+			other columns' title rows.
 		-->
 		<div
 			data-slot="side-panel-layer-content"
 			inert={isMobile.current && height === 'peek'}
 			{@attach drag.pullDown}
 			class={[
-				'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 text-sm max-md:pb-[calc(var(--bottom-nav-space)+1rem)] max-md:duration-300 max-md:motion-safe:transition-[visibility]',
+				'-mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 text-sm max-md:pb-[calc(var(--bottom-nav-space)+1rem)] max-md:duration-300 max-md:motion-safe:transition-[visibility]',
 				height === 'peek' && drag.distance === null && 'max-md:invisible'
 			]}
 		>

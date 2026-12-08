@@ -1,11 +1,21 @@
 export { default as ExploreSheetsBusiness } from './explore-sheets-business.svelte';
+export { default as ExploreSheetsOffer } from './explore-sheets-offer.svelte';
 export { default as ExploreSheetsPlace } from './explore-sheets-place.svelte';
 export { default as ExploreSheetsPlaceCardBody } from './explore-sheets-place-card-body.svelte';
 export {
+	findOffer,
+	offerSheetId,
+	readOfferSheetId,
+	type SheetOffer
+} from './explore-sheets-offers.ts';
+export {
 	businessPinKey,
 	businessPins,
+	explorePinIcons,
+	explorePinTones,
+	listPins,
 	locationPinKey,
+	offerPins,
 	placePins,
-	sheetPinTones,
 	type SheetPins
 } from './explore-sheets-pins.ts';

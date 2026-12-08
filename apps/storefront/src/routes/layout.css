@@ -60,11 +60,24 @@
 	*/
 	--row-title: oklch(0.596 0.145 163.225);
 	/*
-		The mini cards in a card's rows (offers, orders): a little lighter than the card, with a
-		faint edge, so they stand apart from it (Joe, 2026-12-01). Near-white here.
+		The mini cards in a card's rows (offers, orders): a little lighter than the card, so they
+		stand apart from it (Joe, 2026-12-01). Near-white here.
 	*/
 	--mini-card: oklch(1 0 0 / 60%);
-	--mini-card-edge: oklch(0 0 0 / 8%);
+	/* The thin edge around Explore's cards, big and mini (Joe, 2026-12-01). */
+	--card-edge: oklch(0 0 0 / 8%);
+	/*
+		Links in text, like a business's website or "11 sellers offer pickup here" (Joe,
+		2026-12-01): emerald, like the row titles. The dark amber primary read like a warning.
+	*/
+	--link: oklch(0.596 0.145 163.225);
+	/*
+		An offer card's "order for delivery" button (Joe, 2026-12-01): gold (yellow-500, with
+		yellow-950 words), so deliveries stand apart from pickups' primary "order for pickup" at a
+		glance. The same in dark mode.
+	*/
+	--delivery: oklch(0.795 0.184 86.047);
+	--delivery-foreground: oklch(0.286 0.066 53.813);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -72,13 +85,16 @@
 	--chart-5: oklch(0.432 0.095 166.913);
 
 	/*
-		Explore's pin colors while a business or place is open (bundles/explore-sheets): its
-		pickup spots, the businesses that buy from it, and the ones it buys from. The business
-		itself uses --primary. Bright enough to read on the satellite map.
+		Explore's pin colors by kind (bundles/explore-sheets, Joe 2026-12-01), from Tailwind's
+		palette as shadcn shows it: emerald-600 for farms, amber-600 for restaurants, indigo-500
+		for stores and distributors, stone-500 for markets and pickup spots. Each about as light
+		as the others, dark enough for a white icon inside. The same in dark mode: the satellite
+		map doesn't change.
 	*/
-	--pin-pickup: oklch(0.68 0.15 237);
-	--pin-buyer: oklch(0.66 0.22 330);
-	--pin-seller: oklch(0.72 0.17 150);
+	--pin-farm: oklch(0.596 0.145 163.225);
+	--pin-restaurant: oklch(0.666 0.179 58.318);
+	--pin-store: oklch(0.585 0.233 277.117);
+	--pin-place: oklch(0.553 0.013 58.071);
 }
 
 .dark {
@@ -113,7 +129,8 @@
 	--sidebar-tint: oklch(0 0 0 / 40%);
 	--row-title: oklch(0.765 0.177 163.223);
 	--mini-card: oklch(1 0 0 / 7%);
-	--mini-card-edge: oklch(1 0 0 / 10%);
+	--card-edge: oklch(1 0 0 / 10%);
+	--link: oklch(0.765 0.177 163.223);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -217,7 +234,10 @@
 	--color-sidebar-tint: var(--sidebar-tint);
 	--color-row-title: var(--row-title);
 	--color-mini-card: var(--mini-card);
-	--color-mini-card-edge: var(--mini-card-edge);
+	--color-card-edge: var(--card-edge);
+	--color-link: var(--link);
+	--color-delivery: var(--delivery);
+	--color-delivery-foreground: var(--delivery-foreground);
 
 	--radius-lg: var(--radius);
 	--radius-md: calc(var(--radius) - 2px);

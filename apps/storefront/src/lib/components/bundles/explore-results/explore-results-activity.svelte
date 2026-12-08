@@ -1,8 +1,8 @@
 <!--
 	A business's Sales or Purchases on its card (Joe, 2026-11-28): a title line with the counted
-	line on the left ("Sales: restaurants (95) · grocery stores (23)") and its rating on that
-	side at the right end ("★ 4.9 (268 reviews)": as a seller on Sales, as a buyer on
-	Purchases), then its latest orders with every business, each naming the other business.
+	line on the left ("Sales: restaurants 95 · stores 23") and its rating on that side at the
+	right end ("★ 4.9": as a seller on Sales, as a buyer on Purchases), then its latest orders
+	with every business, each naming the other business.
 	Nothing when it has neither a line, a rating nor orders.
 -->
 <script lang="ts">
@@ -27,7 +27,7 @@
 		label: string;
 	} = $props();
 
-	/** "★ 4.9 (268 reviews)", or ''. */
+	/** "★ 4.9", or ''. */
 	const stars = $derived(ratingText(rating));
 </script>
 

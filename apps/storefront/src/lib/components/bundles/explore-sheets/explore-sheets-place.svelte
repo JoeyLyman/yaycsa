@@ -71,7 +71,7 @@
 					Added by
 					<button
 						type="button"
-						class="text-primary normal-case underline-offset-4 hover:underline"
+						class="text-link normal-case underline-offset-4 hover:underline"
 						onclick={() => onopenbusiness(addedBy.slug)}
 					>
 						{addedBy.name}
@@ -85,7 +85,7 @@
 		{/if}
 
 		{#if detail.sellersHere.length > 0}
-			<ExploreSheetsSection title="Sellers here" tone="seller">
+			<ExploreSheetsSection title="Sellers here">
 				{#each detail.sellersHere as seller (seller.slug)}
 					<!-- Which of its pickups is here, and when: names and days keep their capitals. -->
 					{#snippet pickupHere()}

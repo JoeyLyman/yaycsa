@@ -73,9 +73,10 @@ test.describe('Explore list and sheets, wide', () => {
 		// (The parts sit in a row with a gap, so there may be no spaces around the "·".)
 		const kinds = card.locator('[data-slot="explore-results-kinds"]').first();
 		await expect(kinds).toContainText(/, OR\s*·\s*[\d.]+ mi$/);
-		// Its rating sits on its Sales or Purchases row (as a seller or a buyer).
+		// Its rating sits on its Sales or Purchases row (as a seller or a buyer), with no review
+		// count (Joe, 2026-12-01).
 		await expect(card.locator('[data-slot="explore-results-rating"]').first()).toHaveText(
-			/^\s*★ \d\.\d \(\d+ reviews?\)\s*$/
+			/^\s*★ \d\.\d\s*$/
 		);
 	});
 
@@ -100,7 +101,7 @@ test.describe('Explore list and sheets, wide', () => {
 		const sales = midway.locator('[data-slot="explore-results-activity"]').first();
 		await expect(sales.locator('[data-slot="explore-results-line"]')).toHaveText(/^Sales:/);
 		await expect(sales.locator('[data-slot="explore-results-rating"]')).toHaveText(
-			/^\s*★ \d\.\d \(\d+ reviews\)\s*$/
+			/^\s*★ \d\.\d\s*$/
 		);
 		await expect(midway).not.toContainText('avg to YAYCSA');
 		// Its sideways rows scroll smoothly, without snapping.
@@ -116,20 +117,21 @@ test.describe('Explore list and sheets, wide', () => {
 			.locator('[data-slug="gathering-together-farm"]')
 			.locator('[data-slot="explore-results-line"]');
 		// GTF sells and also buys (meat from neighboring farms, fruit from a distributor). Sales
-		// and Purchases count orders by kind, the number after the kind.
+		// and Purchases count orders by kind. Every count follows its word, without parentheses
+		// (Joe, 2026-12-01).
 		await expect(farmLines).toHaveText([
-			/^Offers: \d+ pickup · \d+ delivery$/,
-			/^Sales: restaurants \(\d+\) · grocery stores \(\d+\) · distributors \(\d+\)$/,
-			/^Purchases: farms? \(\d+\) · distributors? \(\d+\)$/
+			/^Offers: pickup \d+ · delivery \d+$/,
+			/^Sales: restaurants \d+ · stores \d+ · distributors \d+$/,
+			/^Purchases: farms? \d+ · distributors? \d+$/
 		]);
 		const storeLines = page
 			.locator('[data-slug="market-of-choice"]')
 			.locator('[data-slot="explore-results-line"]');
-		await expect(storeLines).toHaveText([/^Purchases: farms? \(\d+\) · distributors? \(\d+\)$/]);
+		await expect(storeLines).toHaveText([/^Purchases: farms? \d+ · distributors? \d+$/]);
 
 		// The Sales line's orders add up to the Sales tab's count on the business's page.
 		const salesLine = (await farmLines.nth(1).textContent()) ?? '';
-		const salesTotal = [...salesLine.matchAll(/\((\d+)\)/g)].reduce(
+		const salesTotal = [...salesLine.matchAll(/ (\d+)/g)].reduce(
 			(sum, match) => sum + Number(match[1]),
 			0
 		);
@@ -179,12 +181,12 @@ test.describe('Explore list and sheets, wide', () => {
 			'true'
 		);
 		await expect(sheet.locator('[data-pin-key="location:beaverton-farmers-market"]')).toContainText(
-			'Saturdays 9am – 3pm · Jun 13 – Nov 21'
+			'Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26'
 		);
 		// Deliveries are cards that say when to order by.
-		await expect(sheet.locator('[data-slot="explore-sheets-delivery-card"]').first()).toContainText(
-			'order by Mon 5pm'
-		);
+		await expect(
+			sheet.locator('[data-slot="explore-sheets-offer-card"][data-kind="delivery"]').first()
+		).toContainText('order by Mon 5pm');
 		// Each buyer has a row of its latest orders: a day, then what was in it.
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
 		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
@@ -212,7 +214,7 @@ test.describe('Explore list and sheets, wide', () => {
 		);
 		const sales = farm.locator('[data-slot="explore-results-activity"]').first();
 		await expect(sales.locator('[data-slot="explore-results-line"]')).toHaveText(
-			/^Sales: restaurants \(\d+\)/
+			/^Sales: restaurants \d+/
 		);
 		// Each order names its buyer, then its day.
 		await expect(
@@ -235,7 +237,7 @@ test.describe('Explore list and sheets, wide', () => {
 		await farm.getByRole('tab', { name: 'Sales' }).click();
 		// No title under the tab (its name says it), only small group labels.
 		const sales = farm.getByRole('tabpanel');
-		await expect(sales.getByText(/Restaurants \(\d+\)/).first()).toBeVisible();
+		await expect(sales.getByText(/Restaurants \d+/).first()).toBeVisible();
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
 		await expect(sales.getByText('Purchases from Gathering Together Farm:').first()).toBeVisible();
 
@@ -247,7 +249,7 @@ test.describe('Explore list and sheets, wide', () => {
 			'true'
 		);
 		const purchases = store.getByRole('tabpanel');
-		await expect(purchases.getByText(/Farms \(\d+\)/).first()).toBeVisible();
+		await expect(purchases.getByText(/Farms \d+/).first()).toBeVisible();
 		await expect(purchases.getByText('Sales to Market of Choice:').first()).toBeVisible();
 		await expect(purchases.locator('[data-slug="gathering-together-farm"]')).toBeVisible();
 		// Cards in these lists show only the orders between the two: no Offers, no ratings.
@@ -293,9 +295,11 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		await expect(sheets(page)).toHaveCount(1);
+		// A pickup's "N sellers offer pickup here" opens the market, with the other sellers.
 		await page
 			.locator('[data-pin-key="location:psu-farmers-market"]')
 			.locator('visible=true')
+			.getByRole('button', { name: /^\d+ sellers offer pickup here$/ })
 			.click();
 		await expect(sheets(page)).toHaveCount(2);
 		await expect(sheets(page).last()).toContainText('Sellers here');
@@ -304,6 +308,80 @@ test.describe('Explore list and sheets, wide', () => {
 		await page.goBack();
 		await expect(sheets(page)).toHaveCount(1);
 		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
+	});
+
+	test('offer cards say pickup or delivery and end in a button for ordering or the menu', async ({
+		page
+	}) => {
+		await open(page, '/@gathering-together-farm');
+		const sheet = sheets(page).last();
+		const offerCards = sheet.locator('[data-slot="explore-sheets-offer-card"]');
+		await expect(offerCards.first()).toBeVisible();
+		// No "Pickup" / "Delivery" group labels: each card's second line says which it is.
+		const beaverton = offerCards.filter({ hasText: 'Beaverton market pickup' });
+		await expect(beaverton).toContainText(/pickup\s*Saturdays 9am – 3pm/i);
+		await expect(
+			offerCards.filter({ hasText: 'Portland delivery (Wed)' }).getByRole('button')
+		).toHaveText('Order for delivery');
+		await expect(beaverton.getByRole('button', { name: 'Order for pickup' })).toBeVisible();
+		// The farm stand and restaurant can't be ordered online: it shows its menu instead.
+		await expect(
+			offerCards.filter({ hasText: 'Farm pickup' }).getByRole('button', { name: 'See menu' })
+		).toBeVisible();
+
+		// The tab's checkboxes: unticking "delivery" leaves only the pickups.
+		const deliveries = sheet.locator(
+			'[data-slot="explore-sheets-offer-card"][data-kind="delivery"]'
+		);
+		await expect(deliveries).not.toHaveCount(0);
+		await sheet.getByRole('checkbox', { name: 'Delivery' }).click();
+		await expect(deliveries).toHaveCount(0);
+		await expect(beaverton).toBeVisible();
+		await sheet.getByRole('checkbox', { name: 'Delivery' }).click();
+		await expect(deliveries).not.toHaveCount(0);
+	});
+
+	test("a business page's Sales tab can hide kinds of buyer", async ({ page }) => {
+		await open(page, '/@gathering-together-farm');
+		const sheet = sheets(page).last();
+		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		// Coquine is a restaurant: unticking restaurants hides it, and ticking brings it back.
+		await expect(sheet.locator('[data-slug="coquine"]')).toBeVisible();
+		await sheet.getByRole('checkbox', { name: 'Restaurants' }).click();
+		await expect(sheet.locator('[data-slug="coquine"]')).toHaveCount(0);
+		await sheet.getByRole('checkbox', { name: 'Restaurants' }).click();
+		await expect(sheet.locator('[data-slug="coquine"]')).toBeVisible();
+	});
+
+	test("an offer's card opens its sheet on top and moves the map to the pickup", async ({
+		page
+	}) => {
+		await open(page, '/@gathering-together-farm');
+		const beaverton = sheets(page)
+			.last()
+			.locator('[data-slot="explore-sheets-offer-card"]')
+			.filter({ hasText: 'Beaverton market pickup' });
+		// A click on the card (not its button) opens the offer, not the market.
+		await beaverton.locator('h3').click();
+		await expect(sheets(page)).toHaveCount(2);
+		await expect(sheets(page).last()).toHaveAttribute('aria-label', 'Beaverton market pickup');
+		await expect(sheets(page).last()).toContainText('The order sheet goes here');
+		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
+		// Only the pickup's place and the farm are on the map.
+		await expect.poll(() => pinCount(page)).toBe(2);
+
+		await closeButton(page, 'Beaverton market pickup').click();
+		await expect(sheets(page)).toHaveCount(1);
+
+		// A menu-only offer's button opens its menu.
+		await sheets(page)
+			.last()
+			.locator('[data-slot="explore-sheets-offer-card"]')
+			.filter({ hasText: 'Farm pickup' })
+			.getByRole('button', { name: 'See menu' })
+			.click();
+		await expect(sheets(page)).toHaveCount(2);
+		await expect(sheets(page).last()).toContainText('The menu goes here');
 	});
 
 	test('a business page opened from a link closes to the list', async ({ page }) => {
@@ -353,7 +431,7 @@ test.describe('Explore list and sheets, wide', () => {
 			.locator('[data-slot="explore-search-suggestion"][data-kind="location"]')
 			.first();
 		await expect(market.locator('h3')).toHaveText('PSU Farmers Market');
-		await expect(market).toContainText(/\d+ sellers pick up here/);
+		await expect(market).toContainText(/\d+ sellers offer pickup here/);
 	});
 });
 

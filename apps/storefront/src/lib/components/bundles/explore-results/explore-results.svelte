@@ -3,6 +3,8 @@
 	Maps, in the order given (closest to the map's center first). It follows the map: the
 	page hands it the businesses on the map, loaded again after every move.
 
+	Cards sit 16px apart (Joe, 2026-12-01: they had grown denser and needed more room).
+
 	Updates aren't abrupt (Joe, 2026-11-26): when the map moves, cards that stay glide to
 	their new place and new ones fade in. If a load takes a while (`slow`), the old list dims
 	until the new one arrives (the page shows a spinner by its summary line).
@@ -61,7 +63,7 @@
 	<ul
 		data-slot="explore-results"
 		class={[
-			'flex flex-col gap-3 motion-safe:transition-opacity motion-safe:duration-200',
+			'flex flex-col gap-4 motion-safe:transition-opacity motion-safe:duration-200',
 			slow && 'opacity-50'
 		]}
 	>

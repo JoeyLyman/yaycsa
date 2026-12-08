@@ -6,11 +6,16 @@
 	- its photos in a row (no cover photo, Joe 2026-11-28);
 	- tabs that say how many each holds (Joe, 2026-11-28; more will come), opening on the first
 	  that has something. The tab names say what's in them, so there are no titles under them,
-	  only small group labels with a dot in the color of their pins on the map:
-	  - Offers: its pickups as place cards, each saying when it's open (each opens that place's
-	    sheet), and its deliveries as cards with their days, order deadline, area and money;
-	  - Sales: every business that buys from it, by kind, as its full card (each opens its
-	    sheet) with "Purchases from Gathering Together Farm:" and those orders inside it;
+	  only a row of checkboxes when the tab has something (Joe, 2026-12-01; all ticked to
+	  start, each tab its own): "pickup" and "delivery" on Offers, "farms", "restaurants",
+	  "stores" and "distributors" on Sales and Purchases (by the kind each is listed under):
+	  - Offers: its pickups, then its deliveries, as offer cards with no group labels (Joe,
+	    2026-12-01: each card's second line starts "pickup" or "delivery" after its icon), each
+	    ending in its button ("order for pickup", "order for delivery" or "see menu"), which
+	    opens the offer's sheet on top, as does a click on the card (ExploreSheetsOfferCard);
+	  - Sales: every business that buys from it, by kind (small group labels with a dot in the
+	    color of their pins on the map), as its full card (each opens its sheet) with
+	    "Purchases from Gathering Together Farm:" and those orders inside it;
 	  - Purchases: every business it buys from, the same way ("Sales to Market of Choice:").
 	Every business can both sell and buy; a tab with nothing yet says so. Ideas for later
 	(reviews, calendar) are in design/explore.md, "Business page ideas".
@@ -18,12 +23,14 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type {
+		BusinessKind,
 		ExploreBusinessDetail,
 		ExploreListedBusiness,
 		ExploreOrder,
 		ExploreRating
 	} from '#lib/api/shop/explore-types.ts';
 	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
+	import { CheckboxRow } from '#lib/components/blocks/checkbox-row/index.ts';
 	import {
 		ExploreResultsCard,
 		ExploreResultsKinds,
@@ -33,13 +40,14 @@
 		ratingText,
 		townText
 	} from '#lib/components/bundles/explore-results/index.ts';
-	import ExploreSheetsDeliveryCard from './explore-sheets-delivery-card.svelte';
-	import ExploreSheetsPlaceCard from './explore-sheets-place-card.svelte';
+	import ExploreSheetsOfferCard from './explore-sheets-offer-card.svelte';
+	import { offersOf, type SheetOffer } from './explore-sheets-offers.ts';
 	import {
 		businessPinKey,
+		explorePinTones,
+		kindPinTone,
 		locationPinKey,
-		sheetPinTones,
-		type SheetPinTone
+		type ExplorePinTone
 	} from './explore-sheets-pins.ts';
 
 	let {
@@ -49,6 +57,7 @@
 		here = null,
 		onopenbusiness,
 		onopenplace,
+		onopenoffer,
 		onhover
 	}: {
 		/** The business; undefined while it loads, null if there's no such business. */
@@ -61,8 +70,10 @@
 		here?: [number, number] | null;
 		/** A buyer or seller was clicked: open its sheet on top. */
 		onopenbusiness: (slug: string) => void;
-		/** A pickup spot was clicked: open its sheet on top. */
+		/** A pickup's "N sellers offer pickup here" was clicked: open the place's sheet on top. */
 		onopenplace: (key: string) => void;
+		/** An offer card or its button was clicked: open the offer's sheet on top (its key). */
+		onopenoffer: (key: string) => void;
 		/** The mouse moved onto a card (its pin's key) or off it (null). */
 		onhover?: (key: string | null) => void;
 	} = $props();
@@ -73,9 +84,49 @@
 	/** The sheet's tabs. */
 	type SheetTab = 'offers' | 'sales' | 'purchases';
 
+	/** Its pickups, then its deliveries, as the Offers tab's cards; empty while it loads. */
+	const offers = $derived(detail ? offersOf(detail) : []);
+
 	/** True when it has a pickup or a delivery to show on the Offers tab. */
-	const hasOffers = $derived(
-		!!detail && (detail.pickups.length > 0 || detail.deliveries.length > 0)
+	const hasOffers = $derived(offers.length > 0);
+
+	/** The Offers tab's checkboxes (Joe, 2026-12-01): its pickups and its deliveries. */
+	const offerKindBoxes = [
+		{ value: 'pickup', label: 'Pickup' },
+		{ value: 'delivery', label: 'Delivery' }
+	] as const;
+
+	/**
+	 * The Sales and Purchases tabs' checkboxes (Joe, 2026-12-01): the kinds of business, in
+	 * the order a card lists them ("farm · restaurant · store").
+	 */
+	const businessKindBoxes: readonly { value: BusinessKind; label: string }[] = [
+		{ value: 'farm', label: 'Farms' },
+		{ value: 'restaurant', label: 'Restaurants' },
+		{ value: 'store', label: 'Stores' },
+		{ value: 'distributor', label: 'Distributors' }
+	];
+
+	/** The kinds of offer the Offers tab shows (its ticked boxes): both to start. */
+	let shownOfferKinds = $state<SheetOffer['kind'][]>(['pickup', 'delivery']);
+
+	/** The kinds of buyer the Sales tab shows (its ticked boxes): all to start. */
+	let shownBuyerKinds = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
+
+	/** The kinds of seller the Purchases tab shows (its ticked boxes): all to start. */
+	let shownSellerKinds = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
+
+	/** The offers whose kind is ticked, as the Offers tab lists them. */
+	const shownOffers = $derived(offers.filter((offer) => shownOfferKinds.includes(offer.kind)));
+
+	/** The buyers listed under a ticked kind, as the Sales tab lists them. */
+	const shownBuyers = $derived(
+		detail ? detail.buyers.filter((buyer) => shownBuyerKinds.includes(buyer.groupKind)) : []
+	);
+
+	/** The sellers listed under a ticked kind, as the Purchases tab lists them. */
+	const shownSellers = $derived(
+		detail ? detail.sellers.filter((seller) => shownSellerKinds.includes(seller.groupKind)) : []
 	);
 
 	/**
@@ -137,17 +188,20 @@
 	}
 </script>
 
-<!-- A small group label, "Restaurants (20)", with a dot in its pins' color when they have one. -->
-{#snippet groupLabel(label: string, count: number, tone?: SheetPinTone)}
+<!--
+	A small group label, "Restaurants 20" (the count without parentheses, like the cards' lines,
+	Joe 2026-12-01), with a dot in its pins' color when they have one.
+-->
+{#snippet groupLabel(label: string, count: number, tone?: ExplorePinTone)}
 	<p class="-mb-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
 		{#if tone}
 			<span
 				aria-hidden="true"
 				class="size-2 shrink-0 rounded-full ring-2 ring-white"
-				style:background-color="var({sheetPinTones[tone]})"
+				style:background-color="var({explorePinTones[tone]})"
 			></span>
 		{/if}
-		{label} ({count})
+		{`${label} ${count}`}
 	</p>
 {/snippet}
 
@@ -157,14 +211,9 @@
 	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it). No Offers or ratings
 	on these cards (Joe, 2026-11-30): only the orders between the two.
 -->
-{#snippet traderList(
-	businesses: Trader[],
-	tone: 'buyer' | 'seller',
-	ordersLabel: string,
-	ordersTitle: Snippet
-)}
+{#snippet traderList(businesses: Trader[], ordersLabel: string, ordersTitle: Snippet)}
 	{#each grouped(businesses) as group (group.kind)}
-		{@render groupLabel(kindHeading(group.kind), group.businesses.length, tone)}
+		{@render groupLabel(kindHeading(group.kind), group.businesses.length, kindPinTone(group.kind))}
 		{#each group.businesses as business (business.slug)}
 			<ExploreResultsCard
 				{business}
@@ -215,7 +264,7 @@
 					href={detail.website}
 					target="_blank"
 					rel="noopener"
-					class="mt-1 w-fit text-primary underline-offset-4 hover:underline"
+					class="-mt-px w-fit text-link underline-offset-4 hover:underline"
 				>
 					{websiteLabel(detail.website)}
 				</a>
@@ -236,52 +285,78 @@
 				<Tabs.Trigger value="purchases">{tabLabels.purchases}</Tabs.Trigger>
 			</Tabs.List>
 
-			<Tabs.Content value="offers" class="flex flex-col gap-3">
-				{#if detail.pickups.length > 0}
-					{@render groupLabel('Pickup', detail.pickups.length, 'pickup')}
-					{#each detail.pickups as pickup (pickup.optionName)}
-						<ExploreSheetsPlaceCard
-							place={pickup}
-							title={pickup.optionName}
-							schedule={pickup.schedule}
+			<!-- Cards 16px apart, like the list's (Joe, 2026-12-01). -->
+			<!--
+				Each tab with something in it starts with its checkboxes (Joe, 2026-12-01): pickup and
+				delivery over the offers, the kinds of business over the sales and purchases.
+			-->
+			<Tabs.Content value="offers" class="flex flex-col gap-4">
+				{#if hasOffers}
+					<CheckboxRow
+						legend="Show offers"
+						options={offerKindBoxes}
+						bind:checked={shownOfferKinds}
+					/>
+					{#each shownOffers as offer (offer.key)}
+						<ExploreSheetsOfferCard
+							{offer}
 							from={here}
-							highlighted={highlightedKey === locationPinKey(pickup.key)}
-							onopen={onopenplace}
+							highlighted={offer.kind === 'pickup' &&
+								highlightedKey === locationPinKey(offer.pickup.key)}
+							onopen={onopenoffer}
+							{onopenplace}
 							{onhover}
 						/>
+					{:else}
+						{@render nothingYet('Nothing to show with these boxes unticked.')}
 					{/each}
-				{/if}
-				{#if detail.deliveries.length > 0}
-					{@render groupLabel('Delivery', detail.deliveries.length)}
-					{#each detail.deliveries as delivery (delivery.name)}
-						<ExploreSheetsDeliveryCard {delivery} />
-					{/each}
-				{/if}
-				{#if !hasOffers}
+				{:else}
 					{@render nothingYet('No pickups or deliveries on yaycsa yet.')}
 				{/if}
 			</Tabs.Content>
 
-			<Tabs.Content value="sales" class="flex flex-col gap-3">
+			<Tabs.Content value="sales" class="flex flex-col gap-4">
+				{#if detail.buyers.length > 0}
+					<CheckboxRow
+						legend="Show sales to"
+						options={businessKindBoxes}
+						bind:checked={shownBuyerKinds}
+					/>
+				{/if}
 				{@render ownRating(detail.sellerRating)}
 				{#if detail.buyers.length > 0}
 					<!-- Each buyer's orders from this business; the name keeps its capitals. -->
 					{#snippet purchasesFromHere()}
 						Purchases from <span class="normal-case">{name}</span>:
 					{/snippet}
-					{@render traderList(detail.buyers, 'buyer', 'Recent orders', purchasesFromHere)}
+					{#if shownBuyers.length > 0}
+						{@render traderList(shownBuyers, 'Recent orders', purchasesFromHere)}
+					{:else}
+						{@render nothingYet('Nothing to show with these boxes unticked.')}
+					{/if}
 				{:else}
 					{@render nothingYet('No sales on yaycsa yet.')}
 				{/if}
 			</Tabs.Content>
 
-			<Tabs.Content value="purchases" class="flex flex-col gap-3">
+			<Tabs.Content value="purchases" class="flex flex-col gap-4">
+				{#if detail.sellers.length > 0}
+					<CheckboxRow
+						legend="Show purchases from"
+						options={businessKindBoxes}
+						bind:checked={shownSellerKinds}
+					/>
+				{/if}
 				{@render ownRating(detail.buyerRating)}
 				{#if detail.sellers.length > 0}
 					{#snippet salesToHere()}
 						Sales to <span class="normal-case">{name}</span>:
 					{/snippet}
-					{@render traderList(detail.sellers, 'seller', 'Recent purchases', salesToHere)}
+					{#if shownSellers.length > 0}
+						{@render traderList(shownSellers, 'Recent purchases', salesToHere)}
+					{:else}
+						{@render nothingYet('Nothing to show with these boxes unticked.')}
+					{/if}
 				{:else}
 					{@render nothingYet('No purchases on yaycsa yet.')}
 				{/if}

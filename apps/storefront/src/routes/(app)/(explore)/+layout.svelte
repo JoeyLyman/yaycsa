@@ -6,19 +6,23 @@
 	- The list follows the map, like Airbnb: the businesses whose main location is on the map
 	  (plus a margin around it) and whose kinds are shown (?show=), closest to the map's center
 	  first. Like Apple Maps, small moves leave it alone; it loads again after a bigger move
-	  (explore-results-area.ts). The pins come from the same load. Close pins group into
-	  numbered circles.
+	  (explore-results-area.ts). The pins come from the same load, each in its kind's color
+	  with its kind's icon (a ring for each other kind). Close pins of one color group into a
+	  numbered circle in that color.
 	- With a mouse, pointing at a card lights up its pin and pointing at a pin lights up its
 	  card.
 
 	Opening a business (a card, a pin, a search suggestion) goes to /@slug and slides its
 	sheet over the list (SidePanelLayer): over the panel on a wide screen, a new bottom sheet
 	on a narrow one. Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
-	so sheets stack; ✕ or Back closes them one at a time. The stack lives in the history
-	(page.state.exploreLayers), so Back works; a market's sheet doesn't change the address yet.
+	and so does each of its offers (Joe, 2026-12-01: its card or its "order for …" / "see menu"
+	button; for a pickup the map moves to the place), so sheets stack; ✕ or Back closes them one
+	at a time. The stack lives in the history (page.state.exploreLayers), so Back works; a
+	market's or an offer's sheet doesn't change the address yet.
 	While a sheet is open, the map shows only its pins (the business bigger with a ring, its
-	activity in their own colors) and fits them into view; closing it puts the map back, unless
-	the person moved the map themselves while it was open.
+	activity by kind, markets and pickup spots in stone gray), with its own pin in the middle,
+	zoomed out to show the rest. Closing it (its ✕, Back, or a click on its own pin) puts the
+	map back, unless the person moved the map themselves while it was open.
 
 	Search (?q=…, in the address so it can be shared, reloaded and undone with Back):
 	- wide: a search box under the panel's title; while typing, suggestions take the list's
@@ -85,9 +89,16 @@
 		businessPinKey,
 		businessPins,
 		ExploreSheetsBusiness,
+		ExploreSheetsOffer,
 		ExploreSheetsPlace,
+		explorePinIcons,
+		explorePinTones,
+		findOffer,
+		listPins,
+		offerPins,
+		offerSheetId,
 		placePins,
-		sheetPinTones
+		readOfferSheetId
 	} from '#lib/components/bundles/explore-sheets/index.ts';
 	import { Spinner } from '#lib/components/bits/spinner/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
@@ -265,38 +276,56 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const loadingDetails = new Set<string>();
 
+	/**
+	 * What a sheet's data is loaded from: a business (for its own sheet, or one of its offers',
+	 * which comes with the business) or a place.
+	 */
+	function sourceOf(layer: Layer): { kind: 'business' | 'location'; id: string } {
+		return layer.kind === 'offer'
+			? { kind: 'business', id: readOfferSheetId(layer.id).slug }
+			: { kind: layer.kind, id: layer.id };
+	}
+
 	/** Load each open sheet's data that isn't loaded yet. */
 	$effect(() => {
 		for (const layer of layers) {
-			const id = `${layer.kind}:${layer.id}`;
+			const source = sourceOf(layer);
+			const id = `${source.kind}:${source.id}`;
 			const known =
-				layer.kind === 'business'
-					? untrack(() => layer.id in businessDetails)
-					: untrack(() => layer.id in placeDetails);
+				source.kind === 'business'
+					? untrack(() => source.id in businessDetails)
+					: untrack(() => source.id in placeDetails);
 			if (known || loadingDetails.has(id)) continue;
 			loadingDetails.add(id);
-			if (layer.kind === 'business') {
-				exploreBusiness(layer.id)
-					.then((detail) => (businessDetails = { ...businessDetails, [layer.id]: detail }))
+			if (source.kind === 'business') {
+				exploreBusiness(source.id)
+					.then((detail) => (businessDetails = { ...businessDetails, [source.id]: detail }))
 					.catch((error) => console.error('Explore could not load a business:', error))
 					.finally(() => loadingDetails.delete(id));
 			} else {
-				exploreLocation(layer.id)
-					.then((detail) => (placeDetails = { ...placeDetails, [layer.id]: detail }))
+				exploreLocation(source.id)
+					.then((detail) => (placeDetails = { ...placeDetails, [source.id]: detail }))
 					.catch((error) => console.error('Explore could not load a place:', error))
 					.finally(() => loadingDetails.delete(id));
 			}
 		}
 	});
 
-	/** A sheet's data: undefined while it loads, null if there's no such business or place. */
-	function detailOf(layer: Layer) {
-		return layer.kind === 'business' ? businessDetails[layer.id] : placeDetails[layer.id];
+	/**
+	 * An offer sheet's business (undefined while it loads, null if there's no such business)
+	 * and the offer in it (undefined until then, or if the business has no such offer).
+	 */
+	function offerOf(layer: Layer) {
+		const { slug, key } = readOfferSheetId(layer.id);
+		const detail = businessDetails[slug];
+		return { detail, offer: detail ? findOffer(detail, key) : undefined };
 	}
 
-	/** What a sheet is called: the business's or place's name, once it has loaded. */
+	/** What a sheet is called: the business's, place's or offer's name, once it has loaded. */
 	function titleOf(layer: Layer) {
-		return detailOf(layer)?.name ?? '';
+		if (layer.kind === 'business') return businessDetails[layer.id]?.name ?? '';
+		if (layer.kind === 'location') return placeDetails[layer.id]?.name ?? '';
+		return offerOf(layer).offer?.name ?? '';
 	}
 
 	/**
@@ -309,22 +338,19 @@
 			const detail = businessDetails[topLayer.id];
 			return detail ? businessPins(detail) : null;
 		}
+		if (topLayer.kind === 'offer') {
+			const { detail, offer } = offerOf(topLayer);
+			return detail && offer ? offerPins(detail, offer) : null;
+		}
 		const detail = placeDetails[topLayer.id];
 		return detail ? placePins(detail) : null;
 	});
 
-	/** The map's pins: the top sheet's, or every business on the map when only the list shows. */
-	const pins: MapViewPins = $derived.by(() => {
-		if (topLayer) return sheetPins?.pins ?? noPins;
-		return {
-			type: 'FeatureCollection',
-			features: businesses.map((business) => ({
-				type: 'Feature',
-				geometry: { type: 'Point', coordinates: business.point },
-				properties: { label: business.name, key: businessPinKey(business.slug) }
-			}))
-		};
-	});
+	/**
+	 * The map's pins: the top sheet's, or every business on the map when only the list shows.
+	 * Each in its kind's color with its kind's icon (explore-sheets-pins.ts).
+	 */
+	const pins: MapViewPins = $derived(topLayer ? (sheetPins?.pins ?? noPins) : listPins(businesses));
 
 	/**
 	 * The stack as it was the last time it changed, to tell a sheet closing from one
@@ -351,11 +377,17 @@
 
 	/**
 	 * A sheet's title was clicked: center the part of the map you can see on its business or
-	 * place, keeping the zoom (Joe, 2026-11-28). Nothing while it's loading or has no place.
+	 * place (an offer's pickup place, or a delivery's business), keeping the zoom (Joe,
+	 * 2026-11-28). Nothing while it's loading or has no place.
 	 */
 	function centerOnLayer(layer: Layer) {
-		const point =
-			layer.kind === 'business' ? businessDetails[layer.id]?.point : placeDetails[layer.id]?.point;
+		let point: [number, number] | null | undefined;
+		if (layer.kind === 'business') point = businessDetails[layer.id]?.point;
+		else if (layer.kind === 'location') point = placeDetails[layer.id]?.point;
+		else {
+			const { detail, offer } = offerOf(layer);
+			point = offer?.kind === 'pickup' ? offer.pickup.point : detail?.point;
+		}
 		if (point) mapView?.centerOn(point, { coverBottom: sheetCover() });
 	}
 
@@ -405,14 +437,23 @@
 		});
 	});
 
-	/** When a sheet opens (and its pins are known), fit them into the part of the map you see. */
+	/**
+	 * When a sheet opens (and its pins are known), fit them into the part of the map you see,
+	 * with the sheet's own pin (the business or place, the bigger one) in the middle, zoomed
+	 * out as far as its farthest pin needs (Joe, 2026-12-01).
+	 */
 	$effect(() => {
 		if (!topLayer || !sheetPins || !mapArea) return;
 		const id = `${layers.length}:${topLayer.kind}:${topLayer.id}`;
 		if (id === fittedFor) return;
 		fittedFor = id;
 		const points = sheetPins.points;
-		untrack(() => mapView?.fitPoints(points, { coverBottom: sheetCover(), maxZoom: 13 }));
+		const own = sheetPins.pins.features.find((pin) => pin.properties.emphasis);
+		const middle = own?.geometry.coordinates as [number, number] | undefined;
+		const options = { coverBottom: sheetCover(), maxZoom: 13 };
+		untrack(() =>
+			middle ? mapView?.fitAround(middle, points, options) : mapView?.fitPoints(points, options)
+		);
 	});
 
 	// ── Addresses ───────────────────────────────────────────────────────────────────────
@@ -486,6 +527,22 @@
 	}
 
 	/**
+	 * Open one of a business's offers on top (Joe, 2026-12-01: its card, or its "order for …"
+	 * / "see menu" button). Like a place, a step in the history on the same address. For a
+	 * pickup the map moves to the place (offerPins); for a delivery it stays put.
+	 */
+	function openOffer(slug: string, key: string) {
+		const next: Layer[] = [
+			...layers,
+			{ kind: 'offer', id: offerSheetId(slug, key), viewBefore: mapView?.currentCamera() }
+		];
+		panelState.show();
+		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });
+	}
+
+	/**
 	 * Close the top sheet (its ✕): one step back in the history. A business page opened
 	 * straight from a link has no step to go back to, so it goes to the list instead.
 	 */
@@ -496,9 +553,16 @@
 		else goto(listHref(currentQuery()));
 	}
 
-	/** A pin was clicked: open its business or place on top (the open one's own pin does nothing). */
+	/**
+	 * A pin was clicked: the open sheet's own pin (the bigger one with a ring) closes that
+	 * sheet, like its ✕ (Joe, 2026-12-01); any other opens its business or place on top.
+	 */
 	function pinClicked(key: string) {
-		if (topLayer && key === `${topLayer.kind}:${topLayer.id}`) return;
+		const clicked = pins.features.find((pin) => pin.properties.key === key);
+		if (topLayer && clicked?.properties.emphasis) {
+			closeLayer();
+			return;
+		}
 		if (key.startsWith('business:')) openBusiness(key.slice('business:'.length));
 		else if (key.startsWith('location:')) openPlace(key.slice('location:'.length));
 	}
@@ -717,7 +781,14 @@
 					here={mapArea?.center ?? null}
 					onopenbusiness={(slug) => openBusiness(slug)}
 					onopenplace={(key) => openPlace(key)}
+					onopenoffer={(key) => openOffer(layer.id, key)}
 					onhover={(key) => (highlightedKey = key)}
+				/>
+			{:else if layer.kind === 'offer'}
+				<ExploreSheetsOffer
+					detail={offerOf(layer).detail}
+					offerKey={readOfferSheetId(layer.id).key}
+					onopenplace={(key) => openPlace(key)}
 				/>
 			{:else}
 				<ExploreSheetsPlace
@@ -807,7 +878,8 @@
 			styles={mapStyles}
 			{pins}
 			clusterPins={!topLayer}
-			pinTones={sheetPinTones}
+			pinTones={explorePinTones}
+			pinIcons={explorePinIcons}
 			highlightedPin={highlightedKey}
 			onviewchange={mapMoved}
 			onpinclick={pinClicked}

@@ -358,7 +358,8 @@ function deliveryCard(option: DemoFulfillmentOption): ExploreDelivery {
 		orderBy: details?.orderBy ?? null,
 		area: details?.area ?? null,
 		minimumOrderCents: details?.minimumOrderCents ?? null,
-		feeCents: details?.feeCents ?? null
+		feeCents: details?.feeCents ?? null,
+		ordersOnline: !option.menuOnly
 	};
 }
 
@@ -387,7 +388,14 @@ export function businessDetail(seller: {
 		pickups: options.flatMap((option) => {
 			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
 			return option.kind === 'pickup' && place
-				? [{ ...placeCard(place), optionName: option.name, schedule: option.schedule ?? null }]
+				? [
+						{
+							...placeCard(place),
+							optionName: option.name,
+							schedule: option.schedule ?? null,
+							ordersOnline: !option.menuOnly
+						}
+					]
 				: [];
 		}),
 		deliveries: options.filter((option) => option.kind === 'delivery').map(deliveryCard),

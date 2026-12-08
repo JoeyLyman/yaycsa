@@ -175,6 +175,8 @@ export type ExploreDelivery = {
 	minimumOrderCents: number | null;
 	/** What delivery costs, in cents; 0 for free, null if not given. */
 	feeCents: number | null;
+	/** True when it can be ordered on yaycsa; false for a menu-only offer (see a menu, order another way). */
+	ordersOnline: boolean;
 };
 
 /**
@@ -192,10 +194,15 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	/** Its own website, if it has one. */
 	website: string | null;
 	/**
-	 * Its pickup options, each at a place (shown as the place's card): the option's name
-	 * (e.g. "PSU market pickup") and when it's open (null if the seller hasn't said).
+	 * Its pickup options, each at a place: the option's name (e.g. "PSU market pickup"), when
+	 * it's open (null if the seller hasn't said) and whether it can be ordered on yaycsa (false
+	 * for a menu-only offer).
 	 */
-	pickups: (ExplorePlaceCard & { optionName: string; schedule: PickupSchedule | null })[];
+	pickups: (ExplorePlaceCard & {
+		optionName: string;
+		schedule: PickupSchedule | null;
+		ordersOnline: boolean;
+	})[];
 	/** Its delivery options. */
 	deliveries: ExploreDelivery[];
 	/**

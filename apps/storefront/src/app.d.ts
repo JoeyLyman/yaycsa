@@ -15,12 +15,13 @@ declare global {
 			searchOpen?: boolean;
 			/**
 			 * Explore: the sheets stacked on top of the list (design/explore.md, "Opening a
-			 * business"), bottom first: a business (`id` = its slug, also in the address) or a
-			 * market / pickup spot (`id` = its key). Each remembers where the map was before it
+			 * business"), bottom first: a business (`id` = its slug, also in the address), a
+			 * market / pickup spot (`id` = its key) or one of a business's offers (`id` = its
+			 * slug and the offer, see offerSheetId). Each remembers where the map was before it
 			 * opened, so closing it puts the map back.
 			 */
 			exploreLayers?: {
-				kind: 'business' | 'location';
+				kind: 'business' | 'location' | 'offer';
 				id: string;
 				viewBefore?: { center: [number, number]; zoom: number };
 			}[];

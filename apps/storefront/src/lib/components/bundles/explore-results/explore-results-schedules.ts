@@ -1,7 +1,7 @@
 /**
  * How Explore writes a pickup's schedule and a delivery's details (Joe, 2026-11-27/28), on
  * the cards' Offers rows and the sheets' pickup and delivery cards: "Saturdays 9am – 3pm ·
- * Jun 13 – Nov 21", "order by Mon 5pm", "$150 minimum · free delivery". Orders are written by
+ * Jun 13 – Nov 21 ’26", "order by Mon 5pm", "$150 minimum · free delivery". Orders are written by
  * explore-results-orders.ts.
  */
 import type { ExploreDelivery, PickupSchedule } from '#lib/api/shop/explore-types.ts';
@@ -68,6 +68,23 @@ function dayText(date: string): string {
 	return `${monthNames[month - 1]} ${day}`;
 }
 
+/** "2026-06-13" → "’26": the two-digit year, written like an order card's year. */
+function yearText(date: string): string {
+	return `’${date.slice(2, 4)}`;
+}
+
+/**
+ * A season with its year (Joe, 2026-12-01): "Jun 13 – Nov 21 ’26", the year once at the end
+ * when both days are in the same year; "Nov 1 ’26 – Mar 31 ’27" when it runs into the next.
+ */
+function seasonText(season: { from: string; to: string }): string {
+	const fromYear = yearText(season.from);
+	const toYear = yearText(season.to);
+	return fromYear === toYear
+		? `${dayText(season.from)} – ${dayText(season.to)} ${toYear}`
+		: `${dayText(season.from)} ${fromYear} – ${dayText(season.to)} ${toYear}`;
+}
+
 /** "Wednesdays 8am – 12pm" for a delivery; '' when it hasn't said its days. */
 export function deliveryWhenText(delivery: ExploreDelivery): string {
 	const days = daysText(delivery.days);
@@ -117,19 +134,17 @@ export function deliveryMoneyText(delivery: ExploreDelivery): string {
 
 /**
  * A pickup's schedule in two parts: when ("Saturdays 9am – 3pm") and its season
- * ("Jun 13 – Nov 21", '' when it's open all year).
+ * ("Jun 13 – Nov 21 ’26", '' when it's open all year).
  */
 export function scheduleParts(schedule: PickupSchedule): { when: string; season: string } {
 	const hours = `${timeText(schedule.opens)} – ${timeText(schedule.closes)}`;
 	return {
 		when: `${daysText(schedule.days)} ${hours}`,
-		season: schedule.season
-			? `${dayText(schedule.season.from)} – ${dayText(schedule.season.to)}`
-			: ''
+		season: schedule.season ? seasonText(schedule.season) : ''
 	};
 }
 
-/** "Saturdays 9am – 3pm · Jun 13 – Nov 21"; all-year pickups leave the season off. */
+/** "Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26"; all-year pickups leave the season off. */
 export function scheduleText(schedule: PickupSchedule): string {
 	const { when, season } = scheduleParts(schedule);
 	return season ? `${when} · ${season}` : when;

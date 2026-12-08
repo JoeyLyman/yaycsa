@@ -3,7 +3,7 @@
 	counted line as the title ("Offers: 14 pickup · 3 delivery"), then a row of mini cards that
 	scrolls sideways, one per way to get its food:
 	- a pickup: "Pickup" with a pin, its name ("PSU market pickup"), its days and hours
-	  ("Saturdays 8:30am – 2pm"), and its season if it has one ("Jun 13 – Nov 21");
+	  ("Saturdays 8:30am – 2pm"), and its season if it has one ("Jun 13 – Nov 21 ’26");
 	- a delivery: "Delivery" with a truck, its name, its days and window, and its order deadline
 	  ("order by Mon 5pm").
 	Names, days and months keep their capitals. Nothing when it offers nothing.
