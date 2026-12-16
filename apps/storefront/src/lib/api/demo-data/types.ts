@@ -87,8 +87,9 @@ export type DemoFulfillmentOption = {
 	/** When and where a delivery runs, and what it costs. */
 	delivery?: DemoDeliveryDetails;
 	/**
-	 * True for a menu-only offer: buyers see what it usually has, but can't order it on yaycsa
-	 * (they buy in person, or call or email). Left out: it can be ordered online.
+	 * True for a menu-only offer, which is on-site only (Joe, 2026-12-14): buyers see what it
+	 * usually has, come by and buy in person; they can't order it on yaycsa. Only pickups.
+	 * Left out: it can be ordered online.
 	 */
 	menuOnly?: boolean;
 };

@@ -88,6 +88,7 @@
 	import {
 		businessPinKey,
 		businessPins,
+		BusinessSheetFilters,
 		ExploreSheetsBusiness,
 		ExploreSheetsOffer,
 		ExploreSheetsPlace,
@@ -321,6 +322,25 @@
 		return { detail, offer: detail ? findOffer(detail, key) : undefined };
 	}
 
+	/**
+	 * Each business page's checkboxes (Joe, 2026-12-01/14), by slug, made the first time
+	 * they're asked for: its sheet ticks them, and its pins (and its offers' pins) follow them.
+	 * Kept while the page is open, so reopening a business keeps what was ticked. A plain Map:
+	 * the filters inside are reactive, and the map itself only ever gains entries.
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const businessFilters = new Map<string, BusinessSheetFilters>();
+
+	/** A business page's checkboxes, made (all ticked) the first time they're asked for. */
+	function filtersFor(slug: string): BusinessSheetFilters {
+		let filters = businessFilters.get(slug);
+		if (!filters) {
+			filters = new BusinessSheetFilters();
+			businessFilters.set(slug, filters);
+		}
+		return filters;
+	}
+
 	/** What a sheet is called: the business's, place's or offer's name, once it has loaded. */
 	function titleOf(layer: Layer) {
 		if (layer.kind === 'business') return businessDetails[layer.id]?.name ?? '';
@@ -330,17 +350,19 @@
 
 	/**
 	 * The top sheet's pins (the business or place, and its activity) and the points to fit,
-	 * or null while it loads or when only the list shows.
+	 * or null while it loads or when only the list shows. A business's pins follow its page's
+	 * checkboxes (Joe, 2026-12-14); ticking them changes the pins but doesn't move the map
+	 * (it only fits once, when the sheet opens).
 	 */
 	const sheetPins = $derived.by(() => {
 		if (!topLayer) return null;
 		if (topLayer.kind === 'business') {
 			const detail = businessDetails[topLayer.id];
-			return detail ? businessPins(detail) : null;
+			return detail ? businessPins(detail, filtersFor(topLayer.id)) : null;
 		}
 		if (topLayer.kind === 'offer') {
 			const { detail, offer } = offerOf(topLayer);
-			return detail && offer ? offerPins(detail, offer) : null;
+			return detail && offer ? offerPins(detail, offer, filtersFor(detail.slug)) : null;
 		}
 		const detail = placeDetails[topLayer.id];
 		return detail ? placePins(detail) : null;
@@ -776,6 +798,7 @@
 			{#if layer.kind === 'business'}
 				<ExploreSheetsBusiness
 					detail={businessDetails[layer.id]}
+					filters={filtersFor(layer.id)}
 					{highlightedKey}
 					hrefFor={businessHref}
 					here={mapArea?.center ?? null}

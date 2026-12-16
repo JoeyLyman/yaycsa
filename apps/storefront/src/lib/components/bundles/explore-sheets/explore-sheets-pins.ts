@@ -22,7 +22,8 @@ import type {
 	LocationKind
 } from '#lib/api/shop/explore-types.ts';
 import type { MapViewPinProperties, MapViewPins } from '#lib/components/bits/map-view/index.ts';
-import type { SheetOffer } from './explore-sheets-offers.ts';
+import type { BusinessSheetFilters } from './explore-sheets-filters.svelte.ts';
+import { offersOf, type SheetOffer } from './explore-sheets-offers.ts';
 
 /**
  * Explore's pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`
@@ -163,9 +164,14 @@ function collector() {
 
 /**
  * A business's pins: itself, its pickup spots, the businesses that buy from it and the ones
- * it buys from. Fitting all of them shows its whole activity (Joe, 2026-11-26).
+ * it buys from. Fitting all of them shows its whole activity (Joe, 2026-11-26). With its
+ * page's checkboxes (`filters`), only what's ticked (Joe, 2026-12-14): an unticked kind of
+ * offer drops its pickup spots, an unticked kind of buyer or seller drops those businesses.
  */
-export function businessPins(detail: ExploreBusinessDetail): SheetPins {
+export function businessPins(
+	detail: ExploreBusinessDetail,
+	filters?: BusinessSheetFilters
+): SheetPins {
 	const pins = collector();
 	pins.add(detail.point, {
 		key: businessPinKey(detail.slug),
@@ -173,14 +179,23 @@ export function businessPins(detail: ExploreBusinessDetail): SheetPins {
 		emphasis: true,
 		...businessPinLook(detail.businessKinds)
 	});
-	for (const pickup of detail.pickups) {
+	const pickups = filters
+		? offersOf(detail).flatMap((offer) =>
+				offer.kind === 'pickup' && filters.showsOffer(offer) ? [offer.pickup] : []
+			)
+		: detail.pickups;
+	for (const pickup of pickups) {
 		pins.add(pickup.point, {
 			key: locationPinKey(pickup.key),
 			label: pickup.name,
 			...placePinLook(pickup.locationKind)
 		});
 	}
-	for (const trader of [...detail.buyers, ...detail.sellers]) {
+	const traders = [
+		...detail.buyers.filter((buyer) => !filters || filters.showsBuyer(buyer)),
+		...detail.sellers.filter((seller) => !filters || filters.showsSeller(seller))
+	];
+	for (const trader of traders) {
 		pins.add(trader.point, {
 			key: businessPinKey(trader.slug),
 			label: trader.name,
@@ -193,10 +208,17 @@ export function businessPins(detail: ExploreBusinessDetail): SheetPins {
 /**
  * An offer's pins (Joe, 2026-12-01): a pickup's place, bigger with a ring, and the business,
  * with the map moving to the place. A delivery has no place of its own, so the business's
- * pins stay and the map stays where it is (no points to fit).
+ * pins stay (as its page's checkboxes leave them) and the map stays where it is (no points
+ * to fit).
  */
-export function offerPins(detail: ExploreBusinessDetail, offer: SheetOffer): SheetPins {
-	if (offer.kind === 'delivery') return { pins: businessPins(detail).pins, points: [] };
+export function offerPins(
+	detail: ExploreBusinessDetail,
+	offer: SheetOffer,
+	filters?: BusinessSheetFilters
+): SheetPins {
+	if (offer.kind === 'delivery') {
+		return { pins: businessPins(detail, filters).pins, points: [] };
+	}
 	const { pickup } = offer;
 	const pins = collector();
 	pins.add(pickup.point, {

@@ -19,7 +19,17 @@
       "Bash(git -C /Users/joeylyman/Programs/yaycsa status --short)",
       "Bash(git -C /Users/joeylyman/Programs/yaycsa show --stat --format=\"%h %s %ci\" 8c368bd)",
       "mcp__playwright__browser_run_code_unsafe",
-      "mcp__playwright__browser_emulate_media"
+      "mcp__playwright__browser_emulate_media",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa status)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa branch -a -vv)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa stash list)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs status)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa show --stat --format=\"%h %ad %s\" --date=short 14c0931)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa diff --stat)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs diff --stat)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa diff .claude/settings.json)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa grep -n \"fitAround\\\\|clicked?.properties.emphasis\" HEAD -- apps/storefront/src)",
+      "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs diff)"
     ]
   }
 }

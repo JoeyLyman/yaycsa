@@ -20,9 +20,10 @@ function delivery(
 }
 
 /**
- * Marks an option menu-only: buyers see what it usually has but can't order it on yaycsa
- * (they come by, or call or email). The demo mixes both for every seller (Joe, 2026-12-01:
- * GTF's restaurant has no online ordering, its produce deliveries do).
+ * Marks a pickup menu-only, which means on-site only: buyers see what it usually has, come by
+ * and buy in person; it can't be ordered on yaycsa. The demo mixes both for every seller
+ * (Joe, 2026-12-01: GTF's restaurant has no online ordering, its produce deliveries do).
+ * Deliveries can all be ordered (Joe, 2026-12-14: "on-site" doesn't fit a delivery).
  */
 function menuOnly(option: DemoFulfillmentOption): DemoFulfillmentOption {
 	return { ...option, menuOnly: true };
@@ -138,12 +139,10 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 		'Portland delivery',
 		runs([2, 5], ['07:00', '11:00'], [1, '12:00'], 'Portland', 200, 0)
 	),
-	menuOnly(
-		delivery(
-			'groundwork-organics',
-			'Eugene delivery',
-			runs([4], ['08:00', '12:00'], [1, '12:00'], 'Eugene and Springfield', 100, 15)
-		)
+	delivery(
+		'groundwork-organics',
+		'Eugene delivery',
+		runs([4], ['08:00', '12:00'], [1, '12:00'], 'Eugene and Springfield', 100, 15)
 	),
 
 	menuOnly(
@@ -161,12 +160,10 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 		'Eugene delivery',
 		runs([3], ['10:00', '14:00'], [1, '18:00'], 'Eugene', 100, 15)
 	),
-	menuOnly(
-		delivery(
-			'deck-family-farm',
-			'Corvallis delivery',
-			runs([2], ['10:00', '14:00'], [1, '18:00'], 'Corvallis', 100, 15)
-		)
+	delivery(
+		'deck-family-farm',
+		'Corvallis delivery',
+		runs([2], ['10:00', '14:00'], [1, '18:00'], 'Corvallis', 100, 15)
 	),
 
 	pickup('sunrise-organic-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
@@ -245,12 +242,10 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 	menuOnly(pickup('winters-farms', 'King market pickup', 'king-farmers-market', kingMarket)),
 
 	pickup('totum-farm', 'PSU market pickup', 'psu-farmers-market', psuMarket),
-	menuOnly(
-		delivery(
-			'totum-farm',
-			'Portland delivery',
-			runs([4], ['09:00', '12:00'], [2, '17:00'], 'Portland', 100, 20)
-		)
+	delivery(
+		'totum-farm',
+		'Portland delivery',
+		runs([4], ['09:00', '12:00'], [2, '17:00'], 'Portland', 100, 20)
 	),
 
 	menuOnly(
@@ -280,23 +275,19 @@ export const demoFulfillmentOptions: DemoFulfillmentOption[] = [
 		'Portland delivery',
 		runs([1, 2, 3, 4, 5], ['05:00', '10:00'], [1, '18:00'], 'Portland metro', 250, 25)
 	),
-	menuOnly(
-		delivery(
-			'organically-grown-company',
-			'Willamette Valley delivery',
-			runs([2, 4], ['06:00', '12:00'], [1, '18:00'], 'Salem to Eugene', 300, 35)
-		)
+	delivery(
+		'organically-grown-company',
+		'Willamette Valley delivery',
+		runs([2, 4], ['06:00', '12:00'], [1, '18:00'], 'Salem to Eugene', 300, 35)
 	),
 	delivery(
 		'gorge-farmer-collective',
 		'Portland delivery',
 		runs([3, 6], ['08:00', '12:00'], [2, '12:00'], 'Portland', 150, 20)
 	),
-	menuOnly(
-		delivery(
-			'gorge-farmer-collective',
-			'Hood River delivery',
-			runs([2, 5], ['09:00', '13:00'], [1, '12:00'], 'Hood River and The Dalles', 75, 0)
-		)
+	delivery(
+		'gorge-farmer-collective',
+		'Hood River delivery',
+		runs([2, 5], ['09:00', '13:00'], [1, '12:00'], 'Hood River and The Dalles', 75, 0)
 	)
 ];

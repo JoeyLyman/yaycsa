@@ -6,13 +6,15 @@
 	- its photos in a row (no cover photo, Joe 2026-11-28);
 	- tabs that say how many each holds (Joe, 2026-11-28; more will come), opening on the first
 	  that has something. The tab names say what's in them, so there are no titles under them,
-	  only a row of checkboxes when the tab has something (Joe, 2026-12-01; all ticked to
-	  start, each tab its own): "pickup" and "delivery" on Offers, "farms", "restaurants",
-	  "stores" and "distributors" on Sales and Purchases (by the kind each is listed under):
+	  only a row of checkboxes when the tab has something (`filters`, Joe 2026-12-01/14; all
+	  ticked to start, each tab its own, and the map's pins follow them): "order pickup",
+	  "order delivery" and "on-site options" on Offers, "farms", "restaurants", "stores" and
+	  "distributors" on Sales and Purchases (by the kind each is listed under):
 	  - Offers: its pickups, then its deliveries, as offer cards with no group labels (Joe,
 	    2026-12-01: each card's second line starts "pickup" or "delivery" after its icon), each
-	    ending in its button ("order for pickup", "order for delivery" or "see menu"), which
-	    opens the offer's sheet on top, as does a click on the card (ExploreSheetsOfferCard);
+	    ending in its button ("order for pickup", "order for delivery" or "on-site only – see
+	    menu"), which opens the offer's sheet on top, as does a click on the card
+	    (ExploreSheetsOfferCard);
 	  - Sales: every business that buys from it, by kind (small group labels with a dot in the
 	    color of their pins on the map), as its full card (each opens its sheet) with
 	    "Purchases from Gathering Together Farm:" and those orders inside it;
@@ -23,7 +25,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type {
-		BusinessKind,
 		ExploreBusinessDetail,
 		ExploreListedBusiness,
 		ExploreOrder,
@@ -40,8 +41,13 @@
 		ratingText,
 		townText
 	} from '#lib/components/bundles/explore-results/index.ts';
+	import {
+		businessKindBoxes,
+		offerBoxes,
+		type BusinessSheetFilters
+	} from './explore-sheets-filters.svelte.ts';
 	import ExploreSheetsOfferCard from './explore-sheets-offer-card.svelte';
-	import { offersOf, type SheetOffer } from './explore-sheets-offers.ts';
+	import { offersOf } from './explore-sheets-offers.ts';
 	import {
 		businessPinKey,
 		explorePinTones,
@@ -52,6 +58,7 @@
 
 	let {
 		detail,
+		filters,
 		highlightedKey = null,
 		hrefFor,
 		here = null,
@@ -62,6 +69,11 @@
 	}: {
 		/** The business; undefined while it loads, null if there's no such business. */
 		detail: ExploreBusinessDetail | null | undefined;
+		/**
+		 * The checkboxes under its tabs: the page ticks them, and the map's pins (drawn by the
+		 * page that owns this) follow them.
+		 */
+		filters: BusinessSheetFilters;
 		/** The pin pointed at on the map (e.g. "business:coquine"): its card lights up. */
 		highlightedKey?: string | null;
 		/** A business's page (resolved), for its card's link. */
@@ -90,43 +102,20 @@
 	/** True when it has a pickup or a delivery to show on the Offers tab. */
 	const hasOffers = $derived(offers.length > 0);
 
-	/** The Offers tab's checkboxes (Joe, 2026-12-01): its pickups and its deliveries. */
-	const offerKindBoxes = [
-		{ value: 'pickup', label: 'Pickup' },
-		{ value: 'delivery', label: 'Delivery' }
-	] as const;
-
 	/**
-	 * The Sales and Purchases tabs' checkboxes (Joe, 2026-12-01): the kinds of business, in
-	 * the order a card lists them ("farm · restaurant · store").
+	 * The offers whose box is ticked ("order pickup", "order delivery", "on-site options"), as
+	 * the Offers tab lists them.
 	 */
-	const businessKindBoxes: readonly { value: BusinessKind; label: string }[] = [
-		{ value: 'farm', label: 'Farms' },
-		{ value: 'restaurant', label: 'Restaurants' },
-		{ value: 'store', label: 'Stores' },
-		{ value: 'distributor', label: 'Distributors' }
-	];
-
-	/** The kinds of offer the Offers tab shows (its ticked boxes): both to start. */
-	let shownOfferKinds = $state<SheetOffer['kind'][]>(['pickup', 'delivery']);
-
-	/** The kinds of buyer the Sales tab shows (its ticked boxes): all to start. */
-	let shownBuyerKinds = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
-
-	/** The kinds of seller the Purchases tab shows (its ticked boxes): all to start. */
-	let shownSellerKinds = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
-
-	/** The offers whose kind is ticked, as the Offers tab lists them. */
-	const shownOffers = $derived(offers.filter((offer) => shownOfferKinds.includes(offer.kind)));
+	const shownOffers = $derived(offers.filter((offer) => filters.showsOffer(offer)));
 
 	/** The buyers listed under a ticked kind, as the Sales tab lists them. */
 	const shownBuyers = $derived(
-		detail ? detail.buyers.filter((buyer) => shownBuyerKinds.includes(buyer.groupKind)) : []
+		detail ? detail.buyers.filter((buyer) => filters.showsBuyer(buyer)) : []
 	);
 
 	/** The sellers listed under a ticked kind, as the Purchases tab lists them. */
 	const shownSellers = $derived(
-		detail ? detail.sellers.filter((seller) => shownSellerKinds.includes(seller.groupKind)) : []
+		detail ? detail.sellers.filter((seller) => filters.showsSeller(seller)) : []
 	);
 
 	/**
@@ -287,15 +276,16 @@
 
 			<!-- Cards 16px apart, like the list's (Joe, 2026-12-01). -->
 			<!--
-				Each tab with something in it starts with its checkboxes (Joe, 2026-12-01): pickup and
-				delivery over the offers, the kinds of business over the sales and purchases.
+				Each tab with something in it starts with its checkboxes (Joe, 2026-12-01/14): order
+				pickup, order delivery and on-site options over the offers, the kinds of business over
+				the sales and purchases. They tick `filters`, which the map's pins follow too.
 			-->
 			<Tabs.Content value="offers" class="flex flex-col gap-4">
 				{#if hasOffers}
 					<CheckboxRow
 						legend="Show offers"
-						options={offerKindBoxes}
-						bind:checked={shownOfferKinds}
+						options={offerBoxes}
+						bind:checked={() => filters.offers, (ticked) => (filters.offers = ticked)}
 					/>
 					{#each shownOffers as offer (offer.key)}
 						<ExploreSheetsOfferCard
@@ -320,7 +310,7 @@
 					<CheckboxRow
 						legend="Show sales to"
 						options={businessKindBoxes}
-						bind:checked={shownBuyerKinds}
+						bind:checked={() => filters.buyers, (ticked) => (filters.buyers = ticked)}
 					/>
 				{/if}
 				{@render ownRating(detail.sellerRating)}
@@ -344,7 +334,7 @@
 					<CheckboxRow
 						legend="Show purchases from"
 						options={businessKindBoxes}
-						bind:checked={shownSellerKinds}
+						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
 					/>
 				{/if}
 				{@render ownRating(detail.buyerRating)}

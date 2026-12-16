@@ -68,9 +68,10 @@
 				<p>Pick a day, type how much of each you want, and see the total. Coming soon.</p>
 			{:else}
 				<p class="font-semibold text-sidebar-foreground">The menu goes here</p>
+				<!-- Menu-only offers are on-site only (Joe, 2026-12-14). -->
 				<p>
-					What <span class="normal-case">{detail.name}</span> usually has. It can't be ordered on
-					yaycsa: {offer.kind === 'pickup' ? 'buy it in person.' : 'call or email to order.'}
+					What <span class="normal-case">{detail.name}</span> usually has. It's on-site only: come by
+					and buy it in person.
 				</p>
 			{/if}
 		</div>

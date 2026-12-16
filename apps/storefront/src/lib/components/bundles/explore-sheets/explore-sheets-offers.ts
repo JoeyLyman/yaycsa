@@ -1,9 +1,9 @@
 /**
  * A business's offers on its sheet (Joe, 2026-12-01): its pickups and deliveries as one
  * list of cards on the Offers tab, each with a button that opens the offer's own sheet on
- * top: "order for pickup" / "order for delivery" when it can be ordered on yaycsa, "see menu"
- * when it's menu-only. The offer's sheet is a stand-in for now; it becomes the order sheet
- * (design/flows.md, 3b) or the menu.
+ * top: "order for pickup" / "order for delivery" when it can be ordered on yaycsa, "on-site
+ * only – see menu" when it's menu-only (bought in person). The offer's sheet is a stand-in
+ * for now; it becomes the order sheet (design/flows.md, 3b) or the menu.
  */
 import type { ExploreBusinessDetail, ExploreDelivery } from '#lib/api/shop/explore-types.ts';
 
@@ -75,8 +75,11 @@ export function readOfferSheetId(id: string): { slug: string; key: string } {
 	return { slug: id.slice(0, slash), key: id.slice(slash + 1) };
 }
 
-/** The offer's button: "order for pickup", "order for delivery", or "see menu" (menu-only). */
+/**
+ * The offer's button: "order for pickup", "order for delivery", or "on-site only – see menu"
+ * for a menu-only offer (Joe, 2026-12-14).
+ */
 export function offerActionText(offer: SheetOffer): string {
-	if (!offer.ordersOnline) return 'See menu';
+	if (!offer.ordersOnline) return 'On-site only – see menu';
 	return offer.kind === 'pickup' ? 'Order for pickup' : 'Order for delivery';
 }

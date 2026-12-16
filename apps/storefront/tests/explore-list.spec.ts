@@ -324,33 +324,41 @@ test.describe('Explore list and sheets, wide', () => {
 			offerCards.filter({ hasText: 'Portland delivery (Wed)' }).getByRole('button')
 		).toHaveText('Order for delivery');
 		await expect(beaverton.getByRole('button', { name: 'Order for pickup' })).toBeVisible();
-		// The farm stand and restaurant can't be ordered online: it shows its menu instead.
-		await expect(
-			offerCards.filter({ hasText: 'Farm pickup' }).getByRole('button', { name: 'See menu' })
-		).toBeVisible();
+		// The farm stand and restaurant can't be ordered online: it's on-site only, with a menu.
+		const farmPickup = offerCards.filter({ hasText: 'Farm pickup' });
+		await expect(farmPickup.getByRole('button', { name: 'On-site only – see menu' })).toBeVisible();
 
-		// The tab's checkboxes: unticking "delivery" leaves only the pickups.
+		// The tab's checkboxes: unticking "order delivery" leaves only the pickups.
 		const deliveries = sheet.locator(
 			'[data-slot="explore-sheets-offer-card"][data-kind="delivery"]'
 		);
 		await expect(deliveries).not.toHaveCount(0);
-		await sheet.getByRole('checkbox', { name: 'Delivery' }).click();
+		await sheet.getByRole('checkbox', { name: 'Order delivery' }).click();
 		await expect(deliveries).toHaveCount(0);
 		await expect(beaverton).toBeVisible();
-		await sheet.getByRole('checkbox', { name: 'Delivery' }).click();
+		await sheet.getByRole('checkbox', { name: 'Order delivery' }).click();
 		await expect(deliveries).not.toHaveCount(0);
+		// Unticking "on-site options" hides the menu-only offers, not the ones to order.
+		await sheet.getByRole('checkbox', { name: 'On-site options' }).click();
+		await expect(farmPickup).toHaveCount(0);
+		await expect(beaverton).toBeVisible();
 	});
 
-	test("a business page's Sales tab can hide kinds of buyer", async ({ page }) => {
+	test("a business page's Sales tab can hide kinds of buyer, cards and pins", async ({ page }) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
-		// Coquine is a restaurant: unticking restaurants hides it, and ticking brings it back.
+		await expect.poll(() => pinCount(page)).toBeGreaterThan(10);
+		const allPins = await pinCount(page);
+		// Coquine is a restaurant: unticking restaurants hides it and the restaurants' pins,
+		// and ticking brings them back.
 		await expect(sheet.locator('[data-slug="coquine"]')).toBeVisible();
 		await sheet.getByRole('checkbox', { name: 'Restaurants' }).click();
 		await expect(sheet.locator('[data-slug="coquine"]')).toHaveCount(0);
+		await expect.poll(() => pinCount(page)).toBeLessThan(allPins);
 		await sheet.getByRole('checkbox', { name: 'Restaurants' }).click();
 		await expect(sheet.locator('[data-slug="coquine"]')).toBeVisible();
+		await expect.poll(() => pinCount(page)).toBe(allPins);
 	});
 
 	test("an offer's card opens its sheet on top and moves the map to the pickup", async ({
@@ -373,12 +381,12 @@ test.describe('Explore list and sheets, wide', () => {
 		await closeButton(page, 'Beaverton market pickup').click();
 		await expect(sheets(page)).toHaveCount(1);
 
-		// A menu-only offer's button opens its menu.
+		// A menu-only (on-site only) offer's button opens its menu.
 		await sheets(page)
 			.last()
 			.locator('[data-slot="explore-sheets-offer-card"]')
 			.filter({ hasText: 'Farm pickup' })
-			.getByRole('button', { name: 'See menu' })
+			.getByRole('button', { name: 'On-site only – see menu' })
 			.click();
 		await expect(sheets(page)).toHaveCount(2);
 		await expect(sheets(page).last()).toContainText('The menu goes here');
