@@ -356,49 +356,75 @@
 
 		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
 			<!--
-				The tabs are the page's navigation (Joe, 2026-12-16), so they catch the eye: tall,
-				big and bold, capitalized, each its own card, the one showing in amber, with "More ▾"
-				beside them looking like one. Words only: the counts are in each tab's checkboxes.
-				They stick under the sheet's title row while it scrolls (top-3: the sheet's content
-				starts 12px up inside that row; md:top-12 under a cover, where the 48px title row
-				lies over the content), full width, with the sheet header's solid background
-				(--sheet-bar) and a thin edge only while stuck (stuckToTop sets data-stuck), so with
-				the title row they read as one header. The bar's 8px around the tabs (py-2) is
-				taken back by its margins (-my-2), so the tabs sit where they would.
+				The page's header under its name: the tabs, then the checkboxes of the tab showing,
+				then a divider, full width, that sets the header apart from the list scrolling under
+				it (Joe, 2026-12-16).
+				- The tabs are the page's navigation, so they catch the eye: tall, in the heading
+				  font, capitalized, each its own card, the one showing in amber, with "…" (the More
+				  menu) beside them looking like one. Words only: the counts are in the checkboxes.
+				- The checkboxes sit 12px under the tabs, and the divider 12px under them (10px
+				  gaps plus the row's own 2px).
+				- The whole header sticks under the sheet's title row while the page scrolls, with
+				  the sheet header's solid background (--sheet-bar) only while stuck (stuckToTop sets
+				  data-stuck), so with the title row it reads as one header. Stuck, the tabs touch
+				  the title row's bottom, so the room over them (the row's own 10px under the name)
+				  matches the room under them: top-1 puts the header's 8px of top padding under
+				  that row (the sheet's content starts 12px up inside it); md:top-10 under a cover,
+				  where the 48px title row lies over the content. In its place in the page, that
+				  top padding is taken back by its margin (-mt-2).
 			-->
 			<div
 				{@attach stuckToTop}
 				data-slot="explore-sheets-business-tabs"
 				class={[
-					'sticky top-3 z-10 -mx-4 -my-2 flex gap-1.5 px-4 py-2 data-stuck:border-b data-stuck:border-card-edge data-stuck:bg-sheet-bar',
-					cover && 'md:top-12'
+					'sticky top-1 z-10 -mx-4 -mt-2 flex flex-col gap-2.5 border-b border-card-edge px-4 pt-2 pb-2.5 data-stuck:bg-sheet-bar',
+					cover && 'md:top-10'
 				]}
 			>
-				<PrimaryTabsList class="min-w-0 flex-1">
-					<PrimaryTabsTrigger value="offers">Offers</PrimaryTabsTrigger>
-					<PrimaryTabsTrigger value="sales">Sales</PrimaryTabsTrigger>
-					<PrimaryTabsTrigger value="purchases">Purchases</PrimaryTabsTrigger>
-					<PrimaryTabsTrigger value="photos">Photos</PrimaryTabsTrigger>
-				</PrimaryTabsList>
-				<ExploreSheetsBusinessMore
-					{name}
-					point={detail.point}
-					website={detail.website}
-					shareHref={hrefFor(detail.slug)}
-					aboutShowing={tab === 'about'}
-					onabout={() => (chosenTab = 'about')}
-				/>
-			</div>
-
-			<!-- Cards 16px apart, like the list's (Joe, 2026-12-01). -->
-			<Tabs.Content value="offers" class="flex flex-col gap-4">
-				{#if hasOffers}
+				<div class="flex gap-1.5">
+					<PrimaryTabsList class="min-w-0 flex-1">
+						<PrimaryTabsTrigger value="offers">Offers</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="sales">Sales</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="purchases">Purchases</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="photos">Photos</PrimaryTabsTrigger>
+					</PrimaryTabsList>
+					<ExploreSheetsBusinessMore
+						{name}
+						point={detail.point}
+						website={detail.website}
+						shareHref={hrefFor(detail.slug)}
+						aboutShowing={tab === 'about'}
+						onabout={() => (chosenTab = 'about')}
+					/>
+				</div>
+				<!-- The checkboxes of the tab showing, when it has something to show. -->
+				{#if tab === 'offers' && hasOffers}
 					<CheckboxRow
 						legend="Show offers"
 						options={offerBoxesHere}
 						class="-mx-4 px-4"
 						bind:checked={() => filters.offers, (ticked) => (filters.offers = ticked)}
 					/>
+				{:else if tab === 'sales' && hasSales}
+					<CheckboxRow
+						legend="Show sales to"
+						options={groupBoxesFor(detail.salesGroups)}
+						class="-mx-4 px-4"
+						bind:checked={() => filters.buyers, (ticked) => (filters.buyers = ticked)}
+					/>
+				{:else if tab === 'purchases' && hasPurchases}
+					<CheckboxRow
+						legend="Show purchases from"
+						options={groupBoxesFor(detail.purchaseGroups)}
+						class="-mx-4 px-4"
+						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
+					/>
+				{/if}
+			</div>
+
+			<!-- Cards 16px apart, like the list's (Joe, 2026-12-01). -->
+			<Tabs.Content value="offers" class="flex flex-col gap-4">
+				{#if hasOffers}
 					{#each shownOffers as offer (offer.key)}
 						<ExploreSheetsOfferCard
 							{offer}
@@ -419,12 +445,6 @@
 
 			<Tabs.Content value="sales" class="flex flex-col gap-4">
 				{#if hasSales}
-					<CheckboxRow
-						legend="Show sales to"
-						options={groupBoxesFor(detail.salesGroups)}
-						class="-mx-4 px-4"
-						bind:checked={() => filters.buyers, (ticked) => (filters.buyers = ticked)}
-					/>
 					<!-- Each buyer's orders from this business; the name keeps its capitals. -->
 					{#snippet purchasesFromHere()}
 						Purchases from <span class="normal-case">{name}</span>:
@@ -448,12 +468,6 @@
 
 			<Tabs.Content value="purchases" class="flex flex-col gap-4">
 				{#if hasPurchases}
-					<CheckboxRow
-						legend="Show purchases from"
-						options={groupBoxesFor(detail.purchaseGroups)}
-						class="-mx-4 px-4"
-						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
-					/>
 					{#snippet salesToHere()}
 						Sales to <span class="normal-case">{name}</span>:
 					{/snippet}

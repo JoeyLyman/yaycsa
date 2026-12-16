@@ -137,7 +137,8 @@ test.describe('Explore list and sheets, wide', () => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
-		const boxes = sheet.getByRole('tabpanel').locator('[data-slot="checkbox-row"] label');
+		// The checkboxes sit in the page's header, under its tabs.
+		const boxes = sheet.locator('[data-slot="checkbox-row"] label');
 		await expect(boxes.first()).toBeVisible();
 		const boxTexts = await boxes.allTextContents();
 		expect(total(boxTexts.filter((text) => !/People/.test(text)).join(' '))).toBe(salesTotal);
@@ -180,9 +181,9 @@ test.describe('Explore list and sheets, wide', () => {
 		// More menu beside them.
 		await expect(sheet.getByRole('tab')).toHaveText(['Offers', 'Sales', 'Purchases', 'Photos']);
 		await expect(sheet.getByRole('button', { name: 'More' })).toBeVisible();
-		await expect(
-			sheet.getByRole('tabpanel').locator('[data-slot="checkbox-row"] label').first()
-		).toHaveText(/^\s*Order pickup\s*\d+\s*$/);
+		await expect(sheet.locator('[data-slot="checkbox-row"] label').first()).toHaveText(
+			/^\s*Order pickup\s*\d+\s*$/
+		);
 		// It opens on the Offers tab: pickups and deliveries.
 		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
 			'aria-selected',
@@ -412,7 +413,7 @@ test.describe('Explore list and sheets, wide', () => {
 		// A restaurant's Sales are people: review cards under a People line, with a box.
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
 		const panel = sheet.getByRole('tabpanel');
-		await expect(panel.getByRole('checkbox', { name: 'People' })).toBeChecked();
+		await expect(sheet.getByRole('checkbox', { name: 'People' })).toBeChecked();
 		await expect(
 			panel.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'People' })
 		).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);

@@ -18,25 +18,44 @@ function scrollParent(node: HTMLElement): HTMLElement | null {
  *
  * How: an IntersectionObserver whose box is the scrolling box with its top cut down to 1px
  * below where the element sticks (its CSS `top`). Stuck, the element's top edge sits above
- * the cut box, so it's no longer all inside it.
+ * the cut box, so it's no longer all inside it. Where it sticks can change with the window's
+ * width (`top-1 md:top-10`), so the observer is made again when a resize changes it.
  */
 export const stuckToTop: Attachment<HTMLElement> = (node) => {
-	const sticksAt = parseFloat(getComputedStyle(node).top) || 0;
-	const observer = new IntersectionObserver(
-		([entry]) => {
-			if (!entry) return;
-			const top = entry.rootBounds?.top ?? 0;
-			node.toggleAttribute(
-				'data-stuck',
-				entry.intersectionRatio < 1 && entry.boundingClientRect.top < top
-			);
-		},
-		{
-			root: scrollParent(node),
-			rootMargin: `-${sticksAt + 1}px 0px 0px 0px`,
-			threshold: [0, 1]
-		}
-	);
-	observer.observe(node);
-	return () => observer.disconnect();
+	/** The observer watching now, cut to where the element sticks at this width. */
+	let observer: IntersectionObserver | undefined;
+
+	/** The element's CSS `top` the observer was made for (px); NaN before the first one. */
+	let sticksAt = NaN;
+
+	/** (Re)make the observer when where the element sticks has changed. */
+	function watch() {
+		const top = parseFloat(getComputedStyle(node).top) || 0;
+		if (top === sticksAt) return;
+		sticksAt = top;
+		observer?.disconnect();
+		observer = new IntersectionObserver(
+			([entry]) => {
+				if (!entry) return;
+				const rootTop = entry.rootBounds?.top ?? 0;
+				node.toggleAttribute(
+					'data-stuck',
+					entry.intersectionRatio < 1 && entry.boundingClientRect.top < rootTop
+				);
+			},
+			{
+				root: scrollParent(node),
+				rootMargin: `-${top + 1}px 0px 0px 0px`,
+				threshold: [0, 1]
+			}
+		);
+		observer.observe(node);
+	}
+
+	watch();
+	window.addEventListener('resize', watch);
+	return () => {
+		window.removeEventListener('resize', watch);
+		observer?.disconnect();
+	};
 };

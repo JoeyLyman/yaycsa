@@ -60,10 +60,11 @@
 					class={option.class}
 					bind:checked={() => checked.includes(option.value), (on) => setChecked(option.value, on)}
 				/>
+				<!-- The count sits two spaces after its word (ms-1 adds one, Joe 2026-12-16). -->
 				<span>
 					{option.label}
 					{#if option.count !== undefined}
-						<span class="text-muted-foreground">{option.count}</span>
+						<span class="ms-1 text-muted-foreground">{option.count}</span>
 					{/if}
 				</span>
 			</label>
