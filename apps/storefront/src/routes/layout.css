@@ -72,12 +72,28 @@
 	*/
 	--link: oklch(0.596 0.145 163.225);
 	/*
-		An offer card's "order for delivery" button (Joe, 2026-12-01): gold (yellow-500, with
-		yellow-950 words), so deliveries stand apart from pickups' primary "order for pickup" at a
-		glance. The same in dark mode.
+		An offer card's "order delivery" button and its checkbox (Joe, 2026-12-01/16): gold,
+		deeper and closer to amber (amber-500, with amber-950 words; was yellow-500), so
+		deliveries stand apart from pickups' primary "order pickup" at a glance. The same in
+		dark mode.
 	*/
-	--delivery: oklch(0.795 0.184 86.047);
-	--delivery-foreground: oklch(0.286 0.066 53.813);
+	--delivery: oklch(0.769 0.188 70.08);
+	--delivery-foreground: oklch(0.279 0.077 45.635);
+	/*
+		An offer card's "on-site menu" button and its checkbox (Joe, 2026-12-16): brown, a little
+		darker than amber-900, with the primary's cream words, so the three offer colors run from
+		brown (on-site) through the primary amber (pickup) to gold (delivery). Dark mode's
+		primary is darker, so there the brown is a darker, duller coffee brown, to stay apart.
+	*/
+	--on-site: oklch(0.36 0.1 45);
+	--on-site-foreground: oklch(0.987 0.022 95.277);
+	/*
+		A sheet's header while its content scrolls under it: the title row and a business
+		page's stuck tabs (Joe, 2026-12-16). The sidebar's color made solid: even a few
+		percent see-through let bright buttons and white words read through, and a blur
+		inside the sheet's own blur doesn't take. At the top of a sheet it's see-through.
+	*/
+	--sheet-bar: oklch(0.985 0.001 106.423);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -131,6 +147,8 @@
 	--mini-card: oklch(1 0 0 / 7%);
 	--card-edge: oklch(1 0 0 / 10%);
 	--link: oklch(0.765 0.177 163.223);
+	--sheet-bar: oklch(0.216 0.006 56.043);
+	--on-site: oklch(0.32 0.065 45);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);
@@ -238,6 +256,9 @@
 	--color-link: var(--link);
 	--color-delivery: var(--delivery);
 	--color-delivery-foreground: var(--delivery-foreground);
+	--color-on-site: var(--on-site);
+	--color-on-site-foreground: var(--on-site-foreground);
+	--color-sheet-bar: var(--sheet-bar);
 
 	--radius-lg: var(--radius);
 	--radius-md: calc(var(--radius) - 2px);

@@ -101,14 +101,17 @@ function labeled(label: string, parts: string[]): LabeledLine {
 }
 
 /**
- * Line 4, if it offers its food directly: "Offers: pickup 4 · delivery 3", the word first like
- * Sales and Purchases (Joe, 2026-12-01).
+ * Line 4, if it offers its food directly: "Offers: pickup 4 · delivery 3 · on-site menu 1",
+ * the word first like Sales and Purchases (Joe, 2026-12-01). On-site (menu-only) offers
+ * count on their own, after the ones to order, like a business page's checkboxes (Joe,
+ * 2026-12-16).
  */
 export function offersLine(sells: ExploreBusiness['sells']): LabeledLine {
 	if (!sells) return null;
 	return labeled('Offers', [
 		sells.pickup > 0 ? `pickup ${sells.pickup}` : '',
-		sells.delivery > 0 ? `delivery ${sells.delivery}` : ''
+		sells.delivery > 0 ? `delivery ${sells.delivery}` : '',
+		sells.onSite > 0 ? `on-site menu ${sells.onSite}` : ''
 	]);
 }
 

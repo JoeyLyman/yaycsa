@@ -8,9 +8,10 @@
 	- a pickup's "11 sellers offer pickup here" when it's more than one: it opens the place's
 	  sheet, with the other sellers there;
 	- the place's photos, when it has some;
-	- its button, full width: "order for pickup" in the strong primary color, "order for
-	  delivery" in gold (so the two tell apart at a glance), or a quieter "see menu" when it's
-	  menu-only.
+	- its button on the right, sized to its words, in its kind's color like its checkbox and
+	  with its kind's icon first (Joe, 2026-12-16): "order pickup" in the primary amber with a
+	  pin, "order delivery" in gold with a truck, "on-site menu" (menu-only) in brown with a
+	  basket.
 	A click anywhere else on the card does what its button does: open the offer's sheet (for a
 	pickup the map moves to the place). The button is how the keyboard gets there, so the card
 	itself takes no focus. With a mouse, pointing at a pickup's card calls `onhover` with its
@@ -24,6 +25,7 @@
 		exploreCardClass,
 		ExploreResultsPhotos
 	} from '#lib/components/bundles/explore-results/index.ts';
+	import { offerBoxLooks, offerBoxOf } from './explore-sheets-filters.svelte.ts';
 	import ExploreSheetsOfferLines from './explore-sheets-offer-lines.svelte';
 	import { offerActionText, type SheetOffer } from './explore-sheets-offers.ts';
 	import { locationPinKey } from './explore-sheets-pins.ts';
@@ -63,6 +65,9 @@
 		const meters = pickup.distanceMeters ?? (from ? metersBetween(from, pickup.point) : null);
 		return [town, meters === null ? '' : distanceText(meters)].filter(Boolean).join(' · ');
 	});
+
+	/** Its kind's color and icon (on-site, pickup or delivery), for its button. */
+	const look = $derived(offerBoxLooks[offerBoxOf(offer)]);
 
 	/** A click on the card outside its buttons (they do their own thing) opens the offer. */
 	function cardClick(event: MouseEvent) {
@@ -115,16 +120,12 @@
 		</div>
 	{/if}
 	<!--
-		Ordering stands out: a pickup in the primary color, a delivery in gold (Joe, 2026-12-01),
-		so the two tell apart at a glance. A menu is the quieter secondary.
+		Each kind of offer in its color (Joe, 2026-12-01/16), the same as its checkbox: an
+		on-site menu brown, a pickup the primary amber, a delivery gold, so they tell apart at a
+		glance; sized to its words, on the right, its kind's icon first (offerBoxLooks).
 	-->
-	<Button
-		variant={offer.ordersOnline ? 'default' : 'secondary'}
-		class={offer.ordersOnline && offer.kind === 'delivery'
-			? 'mt-2 w-full bg-delivery text-delivery-foreground hover:bg-delivery/80'
-			: 'mt-2 w-full'}
-		onclick={() => onopen(offer.key)}
-	>
+	<Button class={['mt-2 self-end', look.button]} onclick={() => onopen(offer.key)}>
+		<look.icon data-icon="inline-start" aria-hidden="true" />
 		{offerActionText(offer)}
 	</Button>
 </div>

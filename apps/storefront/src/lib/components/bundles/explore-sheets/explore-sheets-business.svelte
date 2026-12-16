@@ -5,16 +5,19 @@
 	- its rating and sales, then % to YAYCSA; its website;
 	- its photos in a row (no cover photo, Joe 2026-11-28);
 	- tabs that say how many each holds (Joe, 2026-11-28; more will come), opening on the first
-	  that has something. The tab names say what's in them, so there are no titles under them,
+	  that has something. They're the page's navigation (Joe, 2026-12-16): big, bold,
+	  capitalized ("17 Offers"), each a card with the one showing in amber, and they stick to
+	  the top while the sheet scrolls. The tab
+	  names say what's in them, so there are no titles under them,
 	  only a row of checkboxes when the tab has something (`filters`, Joe 2026-12-01/14; all
 	  ticked to start, each tab its own, and the map's pins follow them): "order pickup",
-	  "order delivery" and "on-site options" on Offers, "farms", "restaurants", "stores" and
+	  "order delivery" and "on-site menu" on Offers, "farms", "restaurants", "stores" and
 	  "distributors" on Sales and Purchases (by the kind each is listed under):
 	  - Offers: its pickups, then its deliveries, as offer cards with no group labels (Joe,
-	    2026-12-01: each card's second line starts "pickup" or "delivery" after its icon), each
-	    ending in its button ("order for pickup", "order for delivery" or "on-site only – see
-	    menu"), which opens the offer's sheet on top, as does a click on the card
-	    (ExploreSheetsOfferCard);
+	    2026-12-01: each card's second line starts "pickup", "delivery" or, for an on-site
+	    one, "open" after its icon), each ending in its button ("order pickup", "order
+	    delivery" or "on-site menu", like the boxes), which opens the offer's sheet on top, as
+	    does a click on the card (ExploreSheetsOfferCard);
 	  - Sales: every business that buys from it, by kind (small group labels with a dot in the
 	    color of their pins on the map), as its full card (each opens its sheet) with
 	    "Purchases from Gathering Together Farm:" and those orders inside it;
@@ -25,18 +28,23 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type {
+		BusinessKind,
 		ExploreBusinessDetail,
+		ExploreKindGroup,
 		ExploreListedBusiness,
-		ExploreOrder,
-		ExploreRating
+		ExploreOrder
 	} from '#lib/api/shop/explore-types.ts';
 	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
 	import { CheckboxRow } from '#lib/components/blocks/checkbox-row/index.ts';
 	import {
+		PrimaryTabsList,
+		PrimaryTabsTrigger
+	} from '#lib/components/blocks/primary-tabs/index.ts';
+	import { stuckToTop } from '#lib/components/attachments/stuck-to-top.ts';
+	import {
 		ExploreResultsCard,
 		ExploreResultsKinds,
 		ExploreResultsPhotos,
-		inCountOrder,
 		kindHeading,
 		ratingText,
 		townText
@@ -52,8 +60,7 @@
 		businessPinKey,
 		explorePinTones,
 		kindPinTone,
-		locationPinKey,
-		type ExplorePinTone
+		locationPinKey
 	} from './explore-sheets-pins.ts';
 
 	let {
@@ -139,8 +146,9 @@
 	const tab = $derived(chosenTab ?? firstTab);
 
 	/**
-	 * Each tab's label with how many it holds (Joe, 2026-11-28): "17 offers" (its pickups and
-	 * deliveries), "126 sales" and "12 purchases" (orders).
+	 * Each tab's label with how many it holds (Joe, 2026-11-28): "17 Offers" (its pickups and
+	 * deliveries), "126 Sales" and "12 Purchases" (orders). Capitalized (Joe, 2026-12-16: the
+	 * tabs are the page's navigation), so the tabs keep their capitals (normal-case).
 	 */
 	const tabLabels = $derived.by(() => {
 		const count = (amount: number, one: string, many: string) =>
@@ -148,23 +156,35 @@
 		return {
 			offers: count(
 				(detail?.pickups.length ?? 0) + (detail?.deliveries.length ?? 0),
-				'offer',
-				'offers'
+				'Offer',
+				'Offers'
 			),
-			sales: count(detail?.orderCounts.sales ?? 0, 'sale', 'sales'),
-			purchases: count(detail?.orderCounts.purchases ?? 0, 'purchase', 'purchases')
+			sales: count(detail?.orderCounts.sales ?? 0, 'Sale', 'Sales'),
+			purchases: count(detail?.orderCounts.purchases ?? 0, 'Purchase', 'Purchases')
 		};
 	});
 
-	/** Businesses grouped by the kind they're listed under, in the card's order. */
-	function grouped(businesses: Trader[]) {
-		const kinds = [...new Set(businesses.map((business) => business.groupKind))];
-		return inCountOrder(
-			kinds.map((kind) => ({
-				kind,
-				businesses: businesses.filter((business) => business.groupKind === kind)
+	/**
+	 * Businesses grouped by the kind they're listed under, always farms first, then
+	 * restaurants, stores, distributors (Joe, 2026-12-16: the checkboxes' order), each with
+	 * its line's numbers from `groups` (undefined if it has none).
+	 */
+	function grouped(businesses: Trader[], groups: ExploreKindGroup[]) {
+		return businessKindBoxes
+			.map((box) => ({
+				kind: box.value,
+				line: groups.find((group) => group.kind === box.value),
+				businesses: businesses.filter((business) => business.groupKind === box.value)
 			}))
-		);
+			.filter((group) => group.businesses.length > 0);
+	}
+
+	/** "95 sales · ★ 4.7": a group's orders (`one` / `many` say what they are) and its rating. */
+	function groupNumbers(line: ExploreKindGroup | undefined, one: string, many: string) {
+		if (!line) return '';
+		return [`${line.orders} ${line.orders === 1 ? one : many}`, ratingText(line.rating)]
+			.filter(Boolean)
+			.join(' · ');
 	}
 
 	/** Its website's address without "https://www." (e.g. "gatheringtogetherfarm.com"). */
@@ -178,31 +198,46 @@
 </script>
 
 <!--
-	A small group label, "Restaurants 20" (the count without parentheses, like the cards' lines,
-	Joe 2026-12-01), with a dot in its pins' color when they have one.
+	The line over each group on Sales and Purchases (Joe, 2026-12-16), one line: on the left
+	the kind with a dot in its pins' color ("Restaurants"), on the right how many sales (or
+	purchases) and the rating that kind gave this business ("95 sales · ★ 4.7"). The reviews
+	are split by group, so there's no single rating at the top of the tab.
 -->
-{#snippet groupLabel(label: string, count: number, tone?: ExplorePinTone)}
-	<p class="-mb-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-		{#if tone}
+{#snippet groupLine(kind: BusinessKind, numbers: string)}
+	<p
+		data-slot="explore-sheets-group-line"
+		class="-mb-1 flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground"
+	>
+		<span class="flex items-center gap-2">
 			<span
 				aria-hidden="true"
 				class="size-2 shrink-0 rounded-full ring-2 ring-white"
-				style:background-color="var({explorePinTones[tone]})"
+				style:background-color="var({explorePinTones[kindPinTone(kind)]})"
 			></span>
-		{/if}
-		{`${label} ${count}`}
+			{kindHeading(kind)}
+		</span>
+		{#if numbers}<span>{numbers}</span>{/if}
 	</p>
 {/snippet}
 
 <!--
-	A Sales or Purchases list: each business's card, by kind, with, inside it in place of its
-	own Sales and Purchases rows, the orders between the two, titled e.g. "Purchases from
-	Gathering Together Farm:" (Joe, 2026-11-28; `ordersTitle` writes it). No Offers or ratings
-	on these cards (Joe, 2026-11-30): only the orders between the two.
+	A Sales or Purchases list: each business's card, by kind (farms, restaurants, stores,
+	distributors), under its group's line, with, inside it in place of its own Sales and
+	Purchases rows, the orders between the two, titled e.g. "Purchases from Gathering Together
+	Farm:" (Joe, 2026-11-28; `ordersTitle` writes it). No Offers or ratings on these cards
+	(Joe, 2026-11-30): only the orders between the two. `one` / `many` name the orders in the
+	group lines ("sale" / "sales").
 -->
-{#snippet traderList(businesses: Trader[], ordersLabel: string, ordersTitle: Snippet)}
-	{#each grouped(businesses) as group (group.kind)}
-		{@render groupLabel(kindHeading(group.kind), group.businesses.length, kindPinTone(group.kind))}
+{#snippet traderList(
+	businesses: Trader[],
+	groups: ExploreKindGroup[],
+	one: string,
+	many: string,
+	ordersLabel: string,
+	ordersTitle: Snippet
+)}
+	{#each grouped(businesses, groups) as group (group.kind)}
+		{@render groupLine(group.kind, groupNumbers(group.line, one, many))}
 		{#each group.businesses as business (business.slug)}
 			<ExploreResultsCard
 				{business}
@@ -218,18 +253,6 @@
 			/>
 		{/each}
 	{/each}
-{/snippet}
-
-<!--
-	The business's own rating on a tab's side, first in the tab (Joe, 2026-11-28: seller
-	ratings on Sales, buyer ratings on Purchases). Nothing when it has none.
--->
-{#snippet ownRating(rating: ExploreRating | null)}
-	{#if rating}
-		<p data-slot="explore-results-rating" class="text-sidebar-foreground/85">
-			{ratingText(rating)}
-		</p>
-	{/if}
 {/snippet}
 
 <!-- A tab with nothing in it yet. -->
@@ -267,12 +290,29 @@
 
 		<!-- Offers, Sales, Purchases (Joe, 2026-11-28; more tabs later). -->
 		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
-			<!-- The cards' tint (Joe, 2026-11-28), in place of shadcn's muted gray. -->
-			<Tabs.List class="w-full bg-sidebar-tint">
-				<Tabs.Trigger value="offers">{tabLabels.offers}</Tabs.Trigger>
-				<Tabs.Trigger value="sales">{tabLabels.sales}</Tabs.Trigger>
-				<Tabs.Trigger value="purchases">{tabLabels.purchases}</Tabs.Trigger>
-			</Tabs.List>
+			<!--
+				The tabs are the page's navigation (Joe, 2026-12-16), so they catch the eye right
+				after the name: tall, big and bold, capitalized, each its own card, the one showing
+				in amber (PrimaryTabsList / PrimaryTabsTrigger). They stick under the sheet's title
+				row while it scrolls (top-3: the sheet's content starts 12px up inside that row),
+				full width, with the sheet header's nearly solid background (--sheet-bar) and a thin
+				edge only while stuck (stuckToTop sets data-stuck), so with the title row (the same
+				background once scrolled) they read as one header; elsewhere the see-through sheet
+				shows. The bar's 8px around the
+				tabs (py-2) is taken back by its margins (-my-2), so the tabs sit where they did.
+			-->
+			<div
+				{@attach stuckToTop}
+				data-slot="explore-sheets-business-tabs"
+				class="sticky top-3 z-10 -mx-4 -my-2 px-4 py-2 data-stuck:border-b data-stuck:border-card-edge data-stuck:bg-sheet-bar"
+			>
+				<!-- Choice-card tabs: the one showing in amber (Joe, 2026-12-16). -->
+				<PrimaryTabsList>
+					<PrimaryTabsTrigger value="offers">{tabLabels.offers}</PrimaryTabsTrigger>
+					<PrimaryTabsTrigger value="sales">{tabLabels.sales}</PrimaryTabsTrigger>
+					<PrimaryTabsTrigger value="purchases">{tabLabels.purchases}</PrimaryTabsTrigger>
+				</PrimaryTabsList>
+			</div>
 
 			<!-- Cards 16px apart, like the list's (Joe, 2026-12-01). -->
 			<!--
@@ -313,14 +353,20 @@
 						bind:checked={() => filters.buyers, (ticked) => (filters.buyers = ticked)}
 					/>
 				{/if}
-				{@render ownRating(detail.sellerRating)}
 				{#if detail.buyers.length > 0}
 					<!-- Each buyer's orders from this business; the name keeps its capitals. -->
 					{#snippet purchasesFromHere()}
 						Purchases from <span class="normal-case">{name}</span>:
 					{/snippet}
 					{#if shownBuyers.length > 0}
-						{@render traderList(shownBuyers, 'Recent orders', purchasesFromHere)}
+						{@render traderList(
+							shownBuyers,
+							detail.salesGroups,
+							'sale',
+							'sales',
+							'Recent orders',
+							purchasesFromHere
+						)}
 					{:else}
 						{@render nothingYet('Nothing to show with these boxes unticked.')}
 					{/if}
@@ -337,13 +383,19 @@
 						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
 					/>
 				{/if}
-				{@render ownRating(detail.buyerRating)}
 				{#if detail.sellers.length > 0}
 					{#snippet salesToHere()}
 						Sales to <span class="normal-case">{name}</span>:
 					{/snippet}
 					{#if shownSellers.length > 0}
-						{@render traderList(shownSellers, 'Recent purchases', salesToHere)}
+						{@render traderList(
+							shownSellers,
+							detail.purchaseGroups,
+							'purchase',
+							'purchases',
+							'Recent purchases',
+							salesToHere
+						)}
 					{:else}
 						{@render nothingYet('Nothing to show with these boxes unticked.')}
 					{/if}

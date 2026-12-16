@@ -1,5 +1,5 @@
 import { demoSales } from './sales.ts';
-import type { DemoStandIns } from './types.ts';
+import type { DemoRating, DemoStandIns } from './types.ts';
 
 /** What's in season in late November: most of what a vegetable farm has. */
 const lateFallVegetables = [
@@ -257,6 +257,25 @@ function ratingsOf(
 				? { stars: 4.3 + (hash % 7) / 10, reviews: 3 + (hash % 25) }
 				: { stars: numbers.rating, reviews: 10 + (hash % 60) }
 	};
+}
+
+/**
+ * The rating one kind of business gave a business, for its page's Sales and Purchases group
+ * lines (Joe, 2026-12-16: "restaurants · 95 sales · ★ 4.7", reviews split by group). Made up
+ * but the same on every run: within a few tenths of its overall rating on that side (3.8 to
+ * 5.0), about one review per 8 orders. Null when it has no rating on that side.
+ */
+export function demoGroupRating(
+	slug: string,
+	side: 'sales' | 'purchases',
+	kind: string,
+	overall: DemoRating | null,
+	orders: number
+): DemoRating | null {
+	if (!overall || orders === 0) return null;
+	const nudge = ((hashOf(`${slug}:${side}:${kind}`) % 7) - 4) / 10;
+	const stars = Math.round(Math.min(5, Math.max(3.8, overall.stars + nudge)) * 10) / 10;
+	return { stars, reviews: Math.max(1, Math.round(orders / 8)) };
 }
 
 /**

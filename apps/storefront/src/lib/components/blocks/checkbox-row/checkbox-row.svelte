@@ -3,7 +3,8 @@
 	narrow screen. Clicking a label ticks its box. `checked` holds the ticked options' values,
 	in the options' order; bind it to read and set them.
 
-	E.g. a business page's tabs (Joe, 2026-12-01): "pickup" and "delivery" over its offers,
+	E.g. a business page's tabs (Joe, 2026-12-01/16): "order pickup", "order delivery" and
+	"on-site menu" over its offers (each box in its offers' color, via the option's `class`),
 	"farms", "restaurants", "stores", "distributors" over its sales and purchases.
 -->
 <script lang="ts" generics="Value extends string">
@@ -16,8 +17,11 @@
 		legend,
 		class: className
 	}: {
-		/** The boxes, in order: each one's value and its label. */
-		options: readonly { value: Value; label: string }[];
+		/**
+		 * The boxes, in order: each one's value, its label, and optional classes for its
+		 * checkbox (e.g. a color for its edge and its fill when ticked).
+		 */
+		options: readonly { value: Value; label: string; class?: string }[];
 		/** The ticked boxes' values. */
 		checked?: Value[];
 		/** What the boxes choose, for screen readers (e.g. "Show offers"). */
@@ -39,6 +43,7 @@
 	{#each options as option (option.value)}
 		<label class="flex items-center gap-2">
 			<Checkbox
+				class={option.class}
 				bind:checked={() => checked.includes(option.value), (on) => setChecked(option.value, on)}
 			/>
 			<span>{option.label}</span>

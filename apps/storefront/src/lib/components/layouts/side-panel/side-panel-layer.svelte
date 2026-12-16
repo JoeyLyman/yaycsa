@@ -109,6 +109,23 @@
 	const isMobile = new IsMobile();
 
 	/**
+	 * True while the content is scrolled down from its top. The title row then takes the
+	 * sheet's frosted background (`frosted`), so what scrolls up under it doesn't show
+	 * through, and it reads as one header with anything the content pins under it (a business
+	 * page's tabs, Joe 2026-12-16). False at the top, where the row is see-through.
+	 */
+	let scrolled = $state(false);
+
+	/**
+	 * The title row's background while the content is scrolled: the sheet's color made solid
+	 * (--sheet-bar), so what scrolls up under it doesn't show through.
+	 */
+	const frosted = 'bg-sheet-bar';
+
+	/** The title row fades its background in and out as the content leaves or reaches its top. */
+	const fades = 'motion-safe:transition-colors motion-safe:duration-200';
+
+	/**
 	 * The sheet's distance down from full height, as a CSS length, plus the drag in progress,
 	 * never past either end. Middle leaves --layer-middle-height (half the screen) showing;
 	 * peek leaves the Explore sheet's peek height (--sheet-peek). --layer-height is the layer's
@@ -185,18 +202,27 @@
 		]}
 	>
 		<!--
-			Wide: a title row like the panel's, with the ✕ on the right. Positioned so it stays on
-			top of the content, which reaches up under the row's bottom (and the ✕'s last 2px).
+			Wide: a title row like the panel's, with the ✕ on the right. Positioned above the
+			content (z-20), which reaches up under the row's bottom (and the ✕'s last 2px), and
+			above anything the content pins to its top (e.g. a business page's tabs, z-10).
+			Frosted while the content is scrolled.
 		-->
-		<div class="relative max-md:hidden">
+		<div class={['relative z-20 max-md:hidden', fades, scrolled && frosted]}>
 			<PaneHeader>
 				<h2 class={['truncate', titleClass]}>
 					{#if ontitleclick}
+						<!--
+							titleClass again here: the app lowercases buttons on their own (layout.css), so
+							a business's name only keeps its capitals with normal-case on the button too.
+						-->
 						<button
 							type="button"
 							title={titleAction}
 							aria-label="{title}: {titleAction}"
-							class="max-w-full truncate text-start underline-offset-4 hover:underline"
+							class={[
+								'max-w-full truncate text-start underline-offset-4 hover:underline',
+								titleClass
+							]}
 							onclick={ontitleclick}
 						>
 							{title}
@@ -213,9 +239,10 @@
 
 		<!--
 			Narrow: the handle row (drag it, or tap it to switch heights), with the title under
-			the grabber and the ✕ on top of the row's right end.
+			the grabber and the ✕ on top of the row's right end. Frosted while the content is
+			scrolled, with the sheet's rounded top corners.
 		-->
-		<div class="relative shrink-0 md:hidden">
+		<div class={['relative z-20 shrink-0 rounded-t-3xl md:hidden', fades, scrolled && frosted]}>
 			<button
 				type="button"
 				aria-label="{title}: {height === 'full' ? 'make smaller' : 'make taller'}"
@@ -253,6 +280,7 @@
 			data-slot="side-panel-layer-content"
 			inert={isMobile.current && height === 'peek'}
 			{@attach drag.pullDown}
+			onscroll={(event) => (scrolled = event.currentTarget.scrollTop > 0)}
 			class={[
 				'-mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 text-sm max-md:pb-[calc(var(--bottom-nav-space)+1rem)] max-md:duration-300 max-md:motion-safe:transition-[visibility]',
 				height === 'peek' && drag.distance === null && 'max-md:invisible'

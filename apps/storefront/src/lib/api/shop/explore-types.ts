@@ -67,10 +67,15 @@ export type ExploreBusiness = {
 	 * doesn't sell, so the card leaves the line out.
 	 */
 	sells: {
-		/** Its own pickup options (farmstand, markets, CSA spots). */
+		/** Its pickup options that can be ordered on yaycsa (markets, CSA spots). */
 		pickup: number;
-		/** Its delivery options. */
+		/** Its delivery options that can be ordered on yaycsa. */
 		delivery: number;
+		/**
+		 * Its on-site options: menu-only, bought in person (a farm stand, a restaurant), counted
+		 * on their own as "on-site menu" (Joe, 2026-12-16).
+		 */
+		onSite: number;
 		/**
 		 * The orders it has sold, by the kind of buyer (the kind it passes the food on as).
 		 * Orders, not businesses (Joe, 2026-11-28).
@@ -184,8 +189,26 @@ export type ExploreDelivery = {
  * the place, when it's open) or a delivery (its details).
  */
 export type ExploreOffer =
-	| { kind: 'pickup'; name: string; placeName: string; schedule: PickupSchedule | null }
+	| {
+			kind: 'pickup';
+			name: string;
+			placeName: string;
+			schedule: PickupSchedule | null;
+			/** False for an on-site (menu-only) pickup: its mini card says "on-site menu". */
+			ordersOnline: boolean;
+	  }
 	| ({ kind: 'delivery' } & ExploreDelivery);
+
+/**
+ * One kind of business on a business page's Sales or Purchases tab (Joe, 2026-12-16): its
+ * line above that group reads "Restaurants · 95 sales · ★ 4.7". How many orders went to (or
+ * came from) businesses of that kind, and the rating they gave it (null when none).
+ */
+export type ExploreKindGroup = {
+	kind: BusinessKind;
+	orders: number;
+	rating: ExploreRating | null;
+};
 
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
 export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point'> & {
@@ -210,6 +233,12 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	 * Sales and Purchases tabs' numbers (Joe, 2026-11-28).
 	 */
 	orderCounts: { sales: number; purchases: number };
+	/**
+	 * The Sales and Purchases tabs' group lines (Joe, 2026-12-16): each kind of business it
+	 * sold to / bought from, farms first, then restaurants, stores, distributors.
+	 */
+	salesGroups: ExploreKindGroup[];
+	purchaseGroups: ExploreKindGroup[];
 	/** The businesses that bought from it (where to find its food), each with its latest orders. */
 	buyers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
 	/** The businesses it bought from, each with its latest orders from them. */

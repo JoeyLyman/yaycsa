@@ -13,6 +13,7 @@ import {
 	demoFulfillmentOptions,
 	demoLocations,
 	demoOrders,
+	demoGroupRating,
 	demoSales,
 	demoStandIns,
 	type BusinessKind,
@@ -25,6 +26,7 @@ import type {
 	ExploreBusinessDetail,
 	ExploreBusinessRef,
 	ExploreDelivery,
+	ExploreKindGroup,
 	ExploreListedBusiness,
 	ExploreLocationDetail,
 	ExploreOffer,
@@ -80,6 +82,27 @@ function ordersByKind(slug: string, side: 'sales' | 'purchases'): KindCounts {
 		counts[kind] = (counts[kind] ?? 0) + 1;
 	}
 	return counts;
+}
+
+/** The order of a business page's Sales and Purchases groups (Joe, 2026-12-16). */
+const groupOrder: BusinessKind[] = ['farm', 'restaurant', 'store', 'distributor'];
+
+/**
+ * A business page's Sales or Purchases groups (Joe, 2026-12-16): each kind of business on
+ * that side with orders, farms first, then restaurants, stores, distributors, with its
+ * orders (counted like ordersByKind, so they add up to the tab) and the rating that kind gave
+ * it (made up around its seller or buyer rating, demoGroupRating).
+ */
+function kindGroups(slug: string, side: 'sales' | 'purchases'): ExploreKindGroup[] {
+	const counts = ordersByKind(slug, side);
+	const standIns = demoStandIns[slug];
+	const overall = (side === 'sales' ? standIns?.sellerRating : standIns?.buyerRating) ?? null;
+	return groupOrder.flatMap((kind) => {
+		const orders = counts[kind] ?? 0;
+		return orders > 0
+			? [{ kind, orders, rating: demoGroupRating(slug, side, kind, overall, orders) }]
+			: [];
+	});
 }
 
 /** The distinct buyers of a seller, most recent sale first. */
@@ -175,8 +198,11 @@ export function cardExtras(
 	const sells =
 		options.length > 0 || buyers.length > 0
 			? {
-					pickup: options.filter((option) => option.kind === 'pickup').length,
-					delivery: options.filter((option) => option.kind === 'delivery').length,
+					// On-site (menu-only) options count on their own (Joe, 2026-12-16).
+					pickup: options.filter((option) => option.kind === 'pickup' && !option.menuOnly).length,
+					delivery: options.filter((option) => option.kind === 'delivery' && !option.menuOnly)
+						.length,
+					onSite: options.filter((option) => option.menuOnly).length,
 					through: ordersByKind(slug, 'sales')
 				}
 			: null;
@@ -197,7 +223,8 @@ export function cardExtras(
 							kind: 'pickup',
 							name: option.name,
 							placeName: placeName(place),
-							schedule: option.schedule ?? null
+							schedule: option.schedule ?? null,
+							ordersOnline: !option.menuOnly
 						}
 					]
 				: [];
@@ -403,6 +430,8 @@ export function businessDetail(seller: {
 			sales: demoOrders.filter((order) => order.sellerSlug === seller.slug).length,
 			purchases: demoOrders.filter((order) => order.buyerSlug === seller.slug).length
 		},
+		salesGroups: kindGroups(seller.slug, 'sales'),
+		purchaseGroups: kindGroups(seller.slug, 'purchases'),
 		// Each card in these lists shows only the orders between the two businesses (Joe,
 		// 2026-11-30: no Offers, Sales or Purchases rows), so those aren't sent.
 		buyers: listed(buyersOf(seller.slug), resellerKindOrder, here).map((buyer) => ({
