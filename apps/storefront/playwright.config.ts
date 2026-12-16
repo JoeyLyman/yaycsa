@@ -47,6 +47,10 @@ const oldProjects = [
 export default defineConfig({
 	testDir: './tests',
 	fullyParallel: false,
+	// Two at a time: at the default (5 here) the Vendure server runs out of dev-database
+	// connections (the pooler allows 15, "max clients reached") and random tests time out.
+	// With 2, the whole suite passes (2026-12-16).
+	workers: 2,
 	reporter: 'list',
 	use: {
 		baseURL: 'http://localhost:5180',
