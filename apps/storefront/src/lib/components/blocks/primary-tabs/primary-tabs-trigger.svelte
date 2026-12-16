@@ -7,7 +7,10 @@
 	- the others: like Explore's cards (Joe, 2026-12-16: they didn't stand out), the cards'
 	  darker see-through fill and thin edge (--sidebar-tint, --card-edge), their words dimmer;
 	- pointed at: a light gray fill (the tab showing keeps its amber edge).
-	The heading font, bold, bigger (16px on a phone, 18px wide), keeping its capitals.
+	The heading font, semibold, 15px on a phone and 16px wide, keeping its capitals (Joe,
+	2026-12-16: a little smaller and less bold than the first 16 / 18px bold, which looked
+	cramped in its card). Each tab is as wide as its word plus an equal share of the room left
+	(flex-auto), so a long word ("Purchases") gets the same space around it as a short one.
 	Use inside PrimaryTabsList.
 -->
 <script lang="ts">
@@ -20,7 +23,7 @@
 
 <Tabs.Trigger
 	class={cn(
-		'h-full rounded-xl border-card-edge bg-sidebar-tint font-heading text-base font-bold text-muted-foreground normal-case md:text-lg',
+		'h-full flex-auto rounded-xl border-card-edge bg-sidebar-tint px-2 font-heading text-[15px] font-semibold text-muted-foreground normal-case md:text-base',
 		'hover:bg-muted hover:text-foreground',
 		'data-active:border-primary/60 data-active:bg-[color-mix(in_srgb,var(--primary)_14%,var(--background))] data-active:text-foreground data-active:hover:bg-muted',
 		'group-data-[variant=default]/tabs-list:data-active:shadow-none',
