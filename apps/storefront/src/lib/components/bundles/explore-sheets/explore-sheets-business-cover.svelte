@@ -1,7 +1,7 @@
 <!--
 	The top of a business's page when it has a photo (Joe, 2026-12-16, like Apple Maps): its
-	first photo across the whole sheet as a cover, its logo overlapping the photo's bottom
-	left, then its name big under it. Its other photos are in the Photos tab.
+	first photo across the whole sheet as a cover, its logo on the photo's bottom left corner,
+	then its name big under it. Its other photos are in the Photos tab.
 	- Wide: the cover is the top of the sheet, under the ✕ (SidePanelLayer with `cover`); the
 	  sheet's title row only shows the name once the photo has scrolled up under it (the photo
 	  carries data-layer-cover so the sheet can tell).
@@ -29,9 +29,10 @@
 
 <!--
 	Full width (the sheet's content has 16px sides). On a phone it starts under the handle row:
-	mt-3 takes back the 12px the content reaches up into that row.
+	mt-3 takes back the 12px the content reaches up into that row. 12px to the line under it
+	(mb-3).
 -->
-<div data-slot="explore-sheets-business-cover" class="-mx-4 max-md:mt-3">
+<div data-slot="explore-sheets-business-cover" class="relative -mx-4 mb-3 max-md:mt-3">
 	<img
 		data-layer-cover
 		src={photo}
@@ -39,14 +40,12 @@
 		class="block h-44 w-full object-cover md:h-52"
 		draggable="false"
 	/>
-</div>
-<!--
-	The logo sits half over the photo's bottom edge. Its rings are shadows that take no room
-	(up to 11px around it), so it keeps 12px from the sheet's edge (ml-3) and the line under it
-	(mb-3).
--->
-<div class="-mt-8 mb-3 ml-3 flex">
-	<ExploreSheetsBusinessLogo {kinds} />
+	<!--
+		The logo sits wholly on the photo, in its bottom left corner (Joe, 2026-12-16: smaller
+		and higher up; it was half over the photo's bottom edge). Its rings are shadows that take
+		no room (up to 8px around it), so 20px in keeps them 12px from the photo's edges.
+	-->
+	<ExploreSheetsBusinessLogo {kinds} class="absolute bottom-5 left-5" />
 </div>
 <p
 	aria-hidden="true"
