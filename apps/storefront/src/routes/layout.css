@@ -101,16 +101,19 @@
 	--chart-5: oklch(0.432 0.095 166.913);
 
 	/*
-		Explore's pin colors by kind (bundles/explore-sheets, Joe 2026-12-01), from Tailwind's
-		palette as shadcn shows it: emerald-600 for farms, amber-600 for restaurants, indigo-500
-		for stores and distributors, stone-500 for markets and pickup spots. Each about as light
-		as the others, dark enough for a white icon inside. The same in dark mode: the satellite
-		map doesn't change.
+		Each kind of business's color (Joe, 2026-12-01; one set for the whole app, 2026-12-16):
+		its pin on the map, its logo circle, the dot by its group on a business page, and the
+		icon before its word ("farm", "restaurant"; `text-kind-farm`). From Tailwind's palette as
+		shadcn shows it: emerald-600 for farms, amber-600 for restaurants, indigo-500 for stores;
+		distributors share the stores' indigo. --kind-place is for what isn't a business: markets
+		and pickup spots, stone-500. Each about as light as the others, dark enough for a white
+		icon inside. The same in dark mode: the satellite map doesn't change.
 	*/
-	--pin-farm: oklch(0.596 0.145 163.225);
-	--pin-restaurant: oklch(0.666 0.179 58.318);
-	--pin-store: oklch(0.585 0.233 277.117);
-	--pin-place: oklch(0.553 0.013 58.071);
+	--kind-farm: oklch(0.596 0.145 163.225);
+	--kind-restaurant: oklch(0.666 0.179 58.318);
+	--kind-store: oklch(0.585 0.233 277.117);
+	--kind-distributor: var(--kind-store);
+	--kind-place: oklch(0.553 0.013 58.071);
 }
 
 .dark {
@@ -260,6 +263,11 @@
 	--color-on-site: var(--on-site);
 	--color-on-site-foreground: var(--on-site-foreground);
 	--color-sheet-bar: var(--sheet-bar);
+	--color-kind-farm: var(--kind-farm);
+	--color-kind-restaurant: var(--kind-restaurant);
+	--color-kind-store: var(--kind-store);
+	--color-kind-distributor: var(--kind-distributor);
+	--color-kind-place: var(--kind-place);
 
 	--radius-lg: var(--radius);
 	--radius-md: calc(var(--radius) - 2px);

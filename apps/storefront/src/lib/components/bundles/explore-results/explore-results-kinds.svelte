@@ -35,12 +35,18 @@
 		class?: string;
 	} = $props();
 
-	/** Each kind's word and icon. */
-	const looks: Record<BusinessKind, { label: string; icon: Component<IconComponentProps> }> = {
-		farm: { label: 'Farm', icon: GrainsIcon },
-		restaurant: { label: 'Restaurant', icon: BowlFoodIcon },
-		store: { label: 'Store', icon: StorefrontIcon },
-		distributor: { label: 'Distributor', icon: TruckIcon }
+	/**
+	 * Each kind's word, its icon, and the icon's color: the kind's own, the same as its pin
+	 * (Joe, 2026-12-16; layout.css, --kind-…), so a farm's wheat is emerald here and on the map.
+	 */
+	const looks: Record<
+		BusinessKind,
+		{ label: string; icon: Component<IconComponentProps>; color: string }
+	> = {
+		farm: { label: 'Farm', icon: GrainsIcon, color: 'text-kind-farm' },
+		restaurant: { label: 'Restaurant', icon: BowlFoodIcon, color: 'text-kind-restaurant' },
+		store: { label: 'Store', icon: StorefrontIcon, color: 'text-kind-store' },
+		distributor: { label: 'Distributor', icon: TruckIcon, color: 'text-kind-distributor' }
 	};
 </script>
 
@@ -61,7 +67,7 @@
 				<span class="inline-flex items-center gap-1">
 					<look.icon
 						aria-hidden="true"
-						class={iconsOnly ? 'size-4 shrink-0' : 'size-3.5 shrink-0'}
+						class={[iconsOnly ? 'size-4 shrink-0' : 'size-3.5 shrink-0', look.color]}
 					/>
 					<span class={iconsOnly ? 'sr-only' : undefined}>{look.label}</span>
 				</span>

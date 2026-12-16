@@ -101,7 +101,7 @@
 		/** True (default): close pins group into numbered circles. False: every pin shows. */
 		clusterPins?: boolean;
 		/**
-		 * Named pin colors, as theme CSS variables, e.g. { farm: '--pin-farm' }. A pin's `tone`
+		 * Named pin colors, as theme CSS variables, e.g. { farm: '--kind-farm' }. A pin's `tone`
 		 * and `rings` pick from them; pins without a tone use --primary. The names are read once,
 		 * when the map starts (the colors follow the theme).
 		 */
