@@ -171,6 +171,30 @@ export type DemoSale = {
 export type DemoRating = { stars: number; reviews: number };
 
 /**
+ * A person who bought from a business (`sales`, the person reviews it as a seller) or sold
+ * to one (`purchases`, the person reviews it as a buyer), and their review (Joe, 2026-12-16).
+ * Made up for the demo (people.ts). No place: a person never gets a pin.
+ */
+export type DemoPersonReview = {
+	/** The business they bought from or sold to. */
+	businessSlug: string;
+	/** `sales`: they bought from it; `purchases`: it bought from them. */
+	side: 'sales' | 'purchases';
+	/** First name and last initial, e.g. "Deborah V.". */
+	name: string;
+	/** Their stars, 1 to 5. */
+	stars: number;
+	/** What they wrote. */
+	text: string;
+	/** When they wrote it (timestamptz, UTC). */
+	reviewedAt: string;
+	/** Their photos (links), maybe none. */
+	photos: string[];
+	/** How many orders between them and the business. */
+	orders: number;
+};
+
+/**
  * Numbers that will be counted from data the app doesn't have yet. Made up for the demo, and
  * never stored by the seed script.
  */

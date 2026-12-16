@@ -1,11 +1,13 @@
 <!--
-	CheckboxRow: a row of checkboxes with their labels (shadcn's Checkbox), which wraps on a
-	narrow screen. Clicking a label ticks its box. `checked` holds the ticked options' values,
-	in the options' order; bind it to read and set them.
+	CheckboxRow: a row of checkboxes with their labels (shadcn's Checkbox), each maybe with a
+	count after its word ("order pickup 11"). One line: when it's wider than its place it
+	scrolls sideways (Joe, 2026-12-16). Clicking a label ticks its box. `checked` holds the
+	ticked values; bind it to read and set them. Values in `checked` that have no box here
+	(e.g. a box left out because it would count 0) stay as they are.
 
 	E.g. a business page's tabs (Joe, 2026-12-01/16): "order pickup", "order delivery" and
 	"on-site menu" over its offers (each box in its offers' color, via the option's `class`),
-	"farms", "restaurants", "stores", "distributors" over its sales and purchases.
+	"farms", "restaurants", "stores", "distributors", "people" over its sales and purchases.
 -->
 <script lang="ts" generics="Value extends string">
 	import { Checkbox } from '#lib/components/bits-shadcn/checkbox/index.ts';
@@ -18,35 +20,53 @@
 		class: className
 	}: {
 		/**
-		 * The boxes, in order: each one's value, its label, and optional classes for its
-		 * checkbox (e.g. a color for its edge and its fill when ticked).
+		 * The boxes, in order: each one's value, its label, maybe a count shown after the label,
+		 * and optional classes for its checkbox (e.g. a color for its edge and its fill when
+		 * ticked).
 		 */
-		options: readonly { value: Value; label: string; class?: string }[];
+		options: readonly { value: Value; label: string; count?: number; class?: string }[];
 		/** The ticked boxes' values. */
 		checked?: Value[];
 		/** What the boxes choose, for screen readers (e.g. "Show offers"). */
 		legend: string;
-		/** Extra classes for the row. */
+		/** Extra classes for the scrolling row (e.g. to reach a padded parent's edges). */
 		class?: string;
 	} = $props();
 
-	/** Tick or untick one box, keeping the ticked values in the options' order. */
+	/**
+	 * Tick or untick one box: the boxes here in their order, then any ticked values without a
+	 * box here, kept as they were.
+	 */
 	function setChecked(value: Value, on: boolean) {
-		checked = options
-			.map((option) => option.value)
-			.filter((other) => (other === value ? on : checked.includes(other)));
+		const values = options.map((option) => option.value);
+		checked = [
+			...values.filter((other) => (other === value ? on : checked.includes(other))),
+			...checked.filter((other) => !values.includes(other))
+		];
 	}
 </script>
 
-<fieldset data-slot="checkbox-row" class={cn('flex flex-wrap gap-x-4 gap-y-2', className)}>
+<fieldset data-slot="checkbox-row" class="min-w-0">
 	<legend class="sr-only">{legend}</legend>
-	{#each options as option (option.value)}
-		<label class="flex items-center gap-2">
-			<Checkbox
-				class={option.class}
-				bind:checked={() => checked.includes(option.value), (on) => setChecked(option.value, on)}
-			/>
-			<span>{option.label}</span>
-		</label>
-	{/each}
+	<div
+		class={cn(
+			'flex [scrollbar-width:none] gap-x-4 overflow-x-auto overscroll-x-contain py-0.5',
+			className
+		)}
+	>
+		{#each options as option (option.value)}
+			<label class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+				<Checkbox
+					class={option.class}
+					bind:checked={() => checked.includes(option.value), (on) => setChecked(option.value, on)}
+				/>
+				<span>
+					{option.label}
+					{#if option.count !== undefined}
+						<span class="text-muted-foreground">{option.count}</span>
+					{/if}
+				</span>
+			</label>
+		{/each}
+	</div>
 </fieldset>

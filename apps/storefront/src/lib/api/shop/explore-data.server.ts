@@ -13,6 +13,7 @@ import {
 	demoFulfillmentOptions,
 	demoLocations,
 	demoOrders,
+	demoPeopleReviews,
 	demoGroupRating,
 	demoSales,
 	demoStandIns,
@@ -30,6 +31,7 @@ import type {
 	ExploreListedBusiness,
 	ExploreLocationDetail,
 	ExploreOffer,
+	ExplorePersonReview,
 	ExploreOrder,
 	ExplorePlaceCard,
 	ExplorePlaceRef,
@@ -97,12 +99,51 @@ function kindGroups(slug: string, side: 'sales' | 'purchases'): ExploreKindGroup
 	const counts = ordersByKind(slug, side);
 	const standIns = demoStandIns[slug];
 	const overall = (side === 'sales' ? standIns?.sellerRating : standIns?.buyerRating) ?? null;
-	return groupOrder.flatMap((kind) => {
+	const businesses = groupOrder.flatMap((kind): ExploreKindGroup[] => {
 		const orders = counts[kind] ?? 0;
 		return orders > 0
 			? [{ kind, orders, rating: demoGroupRating(slug, side, kind, overall, orders) }]
 			: [];
 	});
+	// People last (Joe, 2026-12-16): their orders, and the average of their reviews' stars.
+	const people = peopleOf(slug, side);
+	if (people.length === 0) return businesses;
+	const stars = people.reduce((sum, person) => sum + person.stars, 0) / people.length;
+	return [
+		...businesses,
+		{
+			kind: 'person',
+			orders: people.reduce((sum, person) => sum + person.orders, 0),
+			rating: { stars: Math.round(stars * 10) / 10, reviews: people.length }
+		}
+	];
+}
+
+/**
+ * The people who bought from a business (`sales`) or sold to it (`purchases`), with their
+ * reviews, newest first (Joe, 2026-12-16; made up for the demo, people.ts).
+ */
+function peopleOf(slug: string, side: 'sales' | 'purchases'): ExplorePersonReview[] {
+	return demoPeopleReviews
+		.filter((review) => review.businessSlug === slug && review.side === side)
+		.map(({ name, stars, text, reviewedAt, photos, orders }) => ({
+			name,
+			stars,
+			text,
+			reviewedAt,
+			photos,
+			orders
+		}));
+}
+
+/** "33814 Independence Hwy, Philomath, OR 97370": a business's main address, or null. */
+function addressOf(slug: string): string | null {
+	const main = mainLocationBySlug.get(slug);
+	if (!main?.addressLine1) return null;
+	const town = [main.city, [main.region, main.postalCode].filter(Boolean).join(' ')]
+		.filter(Boolean)
+		.join(', ');
+	return [main.addressLine1, town].filter(Boolean).join(', ');
 }
 
 /** The distinct buyers of a seller, most recent sale first. */
@@ -432,6 +473,9 @@ export function businessDetail(seller: {
 		},
 		salesGroups: kindGroups(seller.slug, 'sales'),
 		purchaseGroups: kindGroups(seller.slug, 'purchases'),
+		peopleBuyers: peopleOf(seller.slug, 'sales'),
+		peopleSellers: peopleOf(seller.slug, 'purchases'),
+		address: addressOf(seller.slug),
 		// Each card in these lists shows only the orders between the two businesses (Joe,
 		// 2026-11-30: no Offers, Sales or Purchases rows), so those aren't sent.
 		buyers: listed(buyersOf(seller.slug), resellerKindOrder, here).map((buyer) => ({

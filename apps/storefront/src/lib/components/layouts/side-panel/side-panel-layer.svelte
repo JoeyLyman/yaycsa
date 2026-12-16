@@ -32,10 +32,19 @@
 		titleClass,
 		titleAction = 'Show on the map',
 		covered = false,
+		cover = false,
 		onclose,
 		ontitleclick,
 		children
 	}: {
+		/**
+		 * True when the content starts with a cover photo (marked `data-layer-cover`), like a
+		 * business's page on Apple Maps (Joe, 2026-12-16). Wide: the content starts at the very
+		 * top, the title row lies over it, showing only the ✕ over the photo until the photo has
+		 * scrolled up under it, then the title on the sheet's solid header color. Narrow: no
+		 * change (the handle row with the title stays on top; the cover sits under it).
+		 */
+		cover?: boolean;
 		/** What the layer shows, e.g. the business's name: its heading and accessible name. */
 		title: string;
 		/** Extra classes for the title, e.g. normal-case for a name that keeps its capitals. */
@@ -115,6 +124,29 @@
 	 * page's tabs, Joe 2026-12-16). False at the top, where the row is see-through.
 	 */
 	let scrolled = $state(false);
+
+	/**
+	 * Wide, with a `cover`: true once the cover photo has scrolled up under the title row (its
+	 * bottom at or above the row's 48px), so the row shows the title on its solid color. False
+	 * while the photo shows under the row (only the ✕ shows over it).
+	 */
+	let pastCover = $state(false);
+
+	/** The wide title row's height, which a cover scrolls up under. */
+	const TITLE_ROW_HEIGHT = 48;
+
+	/** The content scrolled: note whether it's off its top, and whether a cover is past the row. */
+	function contentScrolled(content: HTMLElement) {
+		scrolled = content.scrollTop > 0;
+		const photo = cover ? content.querySelector('[data-layer-cover]') : null;
+		pastCover =
+			!!photo &&
+			photo.getBoundingClientRect().bottom <=
+				content.getBoundingClientRect().top + TITLE_ROW_HEIGHT;
+	}
+
+	/** True when the wide title row lies over a cover photo that still shows (see `cover`). */
+	const overCover = $derived(cover && !pastCover);
 
 	/**
 	 * The title row's background while the content is scrolled: the sheet's color made solid
@@ -205,11 +237,26 @@
 			Wide: a title row like the panel's, with the ✕ on the right. Positioned above the
 			content (z-20), which reaches up under the row's bottom (and the ✕'s last 2px), and
 			above anything the content pins to its top (e.g. a business page's tabs, z-10).
-			Frosted while the content is scrolled.
+			Frosted while the content is scrolled. With a `cover`, it lies over the top of the
+			content (absolute): only the ✕ shows over the photo, then the title on the solid color
+			once the photo has scrolled up under it.
 		-->
-		<div class={['relative z-20 max-md:hidden', fades, scrolled && frosted]}>
+		<div
+			class={[
+				'relative z-20 max-md:hidden',
+				fades,
+				cover && 'md:absolute md:inset-x-0 md:top-0',
+				(cover ? pastCover : scrolled) && frosted
+			]}
+		>
 			<PaneHeader>
-				<h2 class={['truncate', titleClass]}>
+				<h2
+					class={[
+						'truncate motion-safe:transition-opacity',
+						titleClass,
+						overCover && 'pointer-events-none opacity-0'
+					]}
+				>
 					{#if ontitleclick}
 						<!--
 							titleClass again here: the app lowercases buttons on their own (layout.css), so
@@ -274,15 +321,17 @@
 			It starts 12px up into the title row's empty bottom (-mt-3), so with the sheets' own
 			4px (pt-1) its first line sits 2px under the title's line, the same as the lines under
 			it (Joe, 2026-12-01). The title and ✕ don't move: the wide row still lines up with the
-			other columns' title rows.
+			other columns' title rows. Wide with a `cover`, it starts at the very top instead
+			(md:mt-0), under the title row lying over it.
 		-->
 		<div
 			data-slot="side-panel-layer-content"
 			inert={isMobile.current && height === 'peek'}
 			{@attach drag.pullDown}
-			onscroll={(event) => (scrolled = event.currentTarget.scrollTop > 0)}
+			onscroll={(event) => contentScrolled(event.currentTarget)}
 			class={[
 				'-mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 text-sm max-md:pb-[calc(var(--bottom-nav-space)+1rem)] max-md:duration-300 max-md:motion-safe:transition-[visibility]',
+				cover && 'md:mt-0',
 				height === 'peek' && drag.distance === null && 'max-md:invisible'
 			]}
 		>

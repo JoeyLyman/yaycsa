@@ -3,8 +3,8 @@
  * each tab its own:
  * - Offers: "order pickup", "order delivery" and "on-site menu" (menu-only offers; was
  *   "on-site options"), worded like the offer cards' buttons (Joe, 2026-12-16);
- * - Sales and Purchases: "farms", "restaurants", "stores", "distributors", by the kind each
- *   business is listed under.
+ * - Sales and Purchases: "farms", "restaurants", "stores", "distributors" (by the kind each
+ *   business is listed under) and "people".
  * The map's pins follow them (Joe, 2026-12-14): what's unticked loses its pins as well as its
  * cards. So the Explore layout keeps one BusinessSheetFilters per business: the sheet ticks
  * it, and the pins (explore-sheets-pins.ts) read it.
@@ -13,7 +13,7 @@ import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
 import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
 import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 import type { Component } from 'svelte';
-import type { BusinessKind } from '#lib/api/shop/explore-types.ts';
+import type { GroupKind } from '#lib/api/shop/explore-types.ts';
 import type { SheetOffer } from './explore-sheets-offers.ts';
 
 /** The Offers tab's boxes: ordering for pickup, ordering for delivery, and on-site only. */
@@ -51,13 +51,15 @@ export const offerBoxes: readonly { value: OfferBox; label: string; class: strin
 
 /**
  * The Sales and Purchases tabs' checkboxes: the kinds of business, in the order a card lists
- * them ("farm · restaurant · store").
+ * them ("farm · restaurant · store"), then people (Joe, 2026-12-16: people who bought from
+ * or sold to it, with their reviews).
  */
-export const businessKindBoxes: readonly { value: BusinessKind; label: string }[] = [
+export const groupBoxes: readonly { value: GroupKind; label: string }[] = [
 	{ value: 'farm', label: 'Farms' },
 	{ value: 'restaurant', label: 'Restaurants' },
 	{ value: 'store', label: 'Stores' },
-	{ value: 'distributor', label: 'Distributors' }
+	{ value: 'distributor', label: 'Distributors' },
+	{ value: 'person', label: 'People' }
 ];
 
 /**
@@ -74,24 +76,24 @@ export class BusinessSheetFilters {
 	/** The Offers tab's ticked boxes: all three to start. */
 	offers = $state<OfferBox[]>(offerBoxes.map((box) => box.value));
 
-	/** The Sales tab's ticked kinds of buyer: all to start. */
-	buyers = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
+	/** The Sales tab's ticked groups of buyer (kinds of business, and people): all to start. */
+	buyers = $state<GroupKind[]>(groupBoxes.map((box) => box.value));
 
-	/** The Purchases tab's ticked kinds of seller: all to start. */
-	sellers = $state<BusinessKind[]>(businessKindBoxes.map((box) => box.value));
+	/** The Purchases tab's ticked groups of seller: all to start. */
+	sellers = $state<GroupKind[]>(groupBoxes.map((box) => box.value));
 
 	/** True when this offer's box is ticked. */
 	showsOffer(offer: SheetOffer): boolean {
 		return this.offers.includes(offerBoxOf(offer));
 	}
 
-	/** True when this buyer's kind (the one it's listed under) is ticked on Sales. */
-	showsBuyer(buyer: { groupKind: BusinessKind }): boolean {
+	/** True when this buyer's group (the kind it's listed under, or people) is ticked on Sales. */
+	showsBuyer(buyer: { groupKind: GroupKind }): boolean {
 		return this.buyers.includes(buyer.groupKind);
 	}
 
-	/** True when this seller's kind (the one it's listed under) is ticked on Purchases. */
-	showsSeller(seller: { groupKind: BusinessKind }): boolean {
+	/** True when this seller's group is ticked on Purchases. */
+	showsSeller(seller: { groupKind: GroupKind }): boolean {
 		return this.sellers.includes(seller.groupKind);
 	}
 }

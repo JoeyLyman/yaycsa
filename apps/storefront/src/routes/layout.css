@@ -72,13 +72,13 @@
 	*/
 	--link: oklch(0.596 0.145 163.225);
 	/*
-		An offer card's "order delivery" button and its checkbox (Joe, 2026-12-01/16): gold,
-		deeper and closer to amber (amber-500, with amber-950 words; was yellow-500), so
-		deliveries stand apart from pickups' primary "order pickup" at a glance. The same in
-		dark mode.
+		An offer card's "order delivery" button and its checkbox (Joe, 2026-12-01/16): a dark
+		gold, between Tailwind's yellow-600 and yellow-700, with the same cream words as the
+		pickup and on-site buttons (was amber-500 with dark words, which stood out from the
+		other two). Darker again in dark mode, beside its darker primary.
 	*/
-	--delivery: oklch(0.769 0.188 70.08);
-	--delivery-foreground: oklch(0.279 0.077 45.635);
+	--delivery: oklch(0.6 0.145 70);
+	--delivery-foreground: oklch(0.987 0.022 95.277);
 	/*
 		An offer card's "on-site menu" button and its checkbox (Joe, 2026-12-16): brown, a little
 		darker than amber-900, with the primary's cream words, so the three offer colors run from
@@ -149,6 +149,7 @@
 	--link: oklch(0.765 0.177 163.223);
 	--sheet-bar: oklch(0.216 0.006 56.043);
 	--on-site: oklch(0.32 0.065 45);
+	--delivery: oklch(0.55 0.13 70);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.596 0.145 163.225);

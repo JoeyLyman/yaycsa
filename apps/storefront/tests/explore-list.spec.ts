@@ -129,16 +129,18 @@ test.describe('Explore list and sheets, wide', () => {
 			.locator('[data-slot="explore-results-line"]');
 		await expect(storeLines).toHaveText([/^Purchases: farms? \d+ · distributors? \d+$/]);
 
-		// The Sales line's orders add up to the Sales tab's count on the business's page.
-		const salesLine = (await farmLines.nth(1).textContent()) ?? '';
-		const salesTotal = [...salesLine.matchAll(/ (\d+)/g)].reduce(
-			(sum, match) => sum + Number(match[1]),
-			0
-		);
+		// The Sales line's orders add up to the business page's Sales checkboxes for businesses
+		// (people are counted on their own, only on the page).
+		const total = (text: string) =>
+			[...text.matchAll(/(\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0);
+		const salesTotal = total((await farmLines.nth(1).textContent()) ?? '');
 		await open(page, '/@gathering-together-farm');
-		await expect(sheets(page).last().getByRole('tab', { name: 'Sales' })).toHaveText(
-			`${salesTotal} Sales`
-		);
+		const sheet = sheets(page).last();
+		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		const boxes = sheet.getByRole('tabpanel').locator('[data-slot="checkbox-row"] label');
+		await expect(boxes.first()).toBeVisible();
+		const boxTexts = await boxes.allTextContents();
+		expect(total(boxTexts.filter((text) => !/People/.test(text)).join(' '))).toBe(salesTotal);
 	});
 
 	test('the Offers row has a mini card per pickup and delivery', async ({ page }) => {
@@ -174,12 +176,13 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
-		// Each tab says how many it holds, capitalized: offers, and sales and purchases (orders).
-		await expect(sheet.getByRole('tab')).toHaveText([
-			/^\d+ Offers$/,
-			/^\d+ Sales$/,
-			/^\d+ Purchases$/
-		]);
+		// The tabs are words, capitalized (their counts are in each tab's checkboxes), with a
+		// More menu beside them.
+		await expect(sheet.getByRole('tab')).toHaveText(['Offers', 'Sales', 'Purchases', 'Photos']);
+		await expect(sheet.getByRole('button', { name: 'More' })).toBeVisible();
+		await expect(
+			sheet.getByRole('tabpanel').locator('[data-slot="checkbox-row"] label').first()
+		).toHaveText(/^\s*Order pickup\s*\d+\s*$/);
 		// It opens on the Offers tab: pickups and deliveries.
 		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
 			'aria-selected',
@@ -251,18 +254,21 @@ test.describe('Explore list and sheets, wide', () => {
 			lines.map((line) => line.firstElementChild?.textContent?.trim() ?? '')
 		);
 		expect(kinds).toEqual(
-			['Farms', 'Restaurants', 'Stores', 'Distributors'].filter((kind) => kinds.includes(kind))
+			['Farms', 'Restaurants', 'Stores', 'Distributors', 'People'].filter((kind) =>
+				kinds.includes(kind)
+			)
 		);
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
 		await expect(sales.getByText('Purchases from Gathering Together Farm:').first()).toBeVisible();
 
-		// A store that only buys opens on its Purchases tab.
+		// A store with no offers opens on its Sales: the people who shop there (Joe, 2026-12-16).
 		await open(page, '/@market-of-choice');
 		const store = sheets(page).last();
-		await expect(store.getByRole('tab', { name: 'Purchases' })).toHaveAttribute(
+		await expect(store.getByRole('tab', { name: 'Sales' })).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
+		await store.getByRole('tab', { name: 'Purchases' }).click();
 		const purchases = store.getByRole('tabpanel');
 		await expect(
 			purchases.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'Farms' })
@@ -385,6 +391,48 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(farm.getByRole('tab', { name: 'Offers' })).toBeInViewport();
 		await farm.getByRole('tab', { name: 'Sales' }).click();
 		await expect(farm.getByRole('tab', { name: 'Sales' })).toHaveAttribute('aria-selected', 'true');
+	});
+
+	test("a business page opens on its cover, with people's reviews, Photos and About", async ({
+		page
+	}) => {
+		await open(page, '/@del-alma');
+		const sheet = sheets(page).last();
+		// Its first photo is the cover, with its logo; the title row shows its name only once
+		// the cover has scrolled up under it.
+		await expect(sheet.locator('[data-layer-cover]')).toBeVisible();
+		await expect(sheet.locator('[data-slot="explore-sheets-business-logo"]')).toBeVisible();
+		const title = sheet.getByRole('heading', { level: 2 });
+		await expect(title).toHaveCSS('opacity', '0');
+		await sheet
+			.locator('[data-slot="side-panel-layer-content"]')
+			.evaluate((content) => (content.scrollTop = 600));
+		await expect(title).toHaveCSS('opacity', '1');
+
+		// A restaurant's Sales are people: review cards under a People line, with a box.
+		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		const panel = sheet.getByRole('tabpanel');
+		await expect(panel.getByRole('checkbox', { name: 'People' })).toBeChecked();
+		await expect(
+			panel.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'People' })
+		).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);
+		const review = panel.locator('[data-slot="explore-sheets-person-card"]').first();
+		await expect(review).toContainText(/^\s*[A-Z][a-z]+ [A-Z]\.\s*[A-Z][a-z]{2} \d{1,2} ’\d{2}/);
+		await expect(review).toContainText(/★+☆*\s*·\s*\d+\s+purchases?/);
+
+		// Photos: its own and people's, in a grid.
+		await sheet.getByRole('tab', { name: 'Photos' }).click();
+		await expect(
+			sheet.locator('[data-slot="explore-sheets-business-photos"] img').first()
+		).toBeVisible();
+
+		// More ▾ → About: what it is, its address and website, with More shown as the tab.
+		await sheet.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'About' }).click();
+		await expect(sheet.locator('[data-slot="explore-sheets-business-about"]')).toContainText(
+			'Corvallis, OR'
+		);
+		await expect(sheet.getByRole('button', { name: 'More' })).toHaveAttribute('data-active');
 	});
 
 	test("a business page's Sales tab can hide kinds of buyer, cards and pins", async ({ page }) => {

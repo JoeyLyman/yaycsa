@@ -788,9 +788,11 @@
 {#snippet sheets()}
 	{#each layers as layer, index (`${index}:${layer.kind}:${layer.id}`)}
 		<!-- The title is a business's or place's name: it keeps its capitals. -->
+		<!-- A business with a photo opens on its cover, like Apple Maps (Joe, 2026-12-16). -->
 		<SidePanelLayer
 			title={titleOf(layer)}
 			titleClass="normal-case"
+			cover={layer.kind === 'business' && (businessDetails[layer.id]?.photos.length ?? 0) > 0}
 			covered={index < layers.length - 1}
 			onclose={closeLayer}
 			ontitleclick={() => centerOnLayer(layer)}

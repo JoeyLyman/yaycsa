@@ -200,14 +200,39 @@ export type ExploreOffer =
 	| ({ kind: 'delivery' } & ExploreDelivery);
 
 /**
- * One kind of business on a business page's Sales or Purchases tab (Joe, 2026-12-16): its
- * line above that group reads "Restaurants · 95 sales · ★ 4.7". How many orders went to (or
- * came from) businesses of that kind, and the rating they gave it (null when none).
+ * The groups on a business page's Sales and Purchases tabs: each kind of business, and people
+ * (Joe, 2026-12-16: people who bought from or sold to it, with reviews like Yelp's).
+ */
+export type GroupKind = BusinessKind | 'person';
+
+/**
+ * One group on a business page's Sales or Purchases tab (Joe, 2026-12-16): its line above
+ * the group reads "Restaurants · 95 sales · ★ 4.7". How many orders went to (or came from)
+ * that kind of business, or people, and the rating they gave it (null when none).
  */
 export type ExploreKindGroup = {
-	kind: BusinessKind;
+	kind: GroupKind;
 	orders: number;
 	rating: ExploreRating | null;
+};
+
+/**
+ * A person who bought from a business, or sold to one, and their review (Joe, 2026-12-16):
+ * shown as a review card in its People group, never as a pin.
+ */
+export type ExplorePersonReview = {
+	/** First name and last initial, e.g. "Deborah V.". */
+	name: string;
+	/** Their stars, 1 to 5. */
+	stars: number;
+	/** What they wrote. */
+	text: string;
+	/** When they wrote it (timestamptz, UTC). */
+	reviewedAt: string;
+	/** Their photos (links), maybe none. */
+	photos: string[];
+	/** How many orders between them and the business. */
+	orders: number;
 };
 
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
@@ -235,7 +260,7 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	orderCounts: { sales: number; purchases: number };
 	/**
 	 * The Sales and Purchases tabs' group lines (Joe, 2026-12-16): each kind of business it
-	 * sold to / bought from, farms first, then restaurants, stores, distributors.
+	 * sold to / bought from, farms first, then restaurants, stores, distributors, then people.
 	 */
 	salesGroups: ExploreKindGroup[];
 	purchaseGroups: ExploreKindGroup[];
@@ -243,6 +268,15 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	buyers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
 	/** The businesses it bought from, each with its latest orders from them. */
 	sellers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
+	/** People who bought from it, with their reviews, newest first (Joe, 2026-12-16). */
+	peopleBuyers: ExplorePersonReview[];
+	/** People who sold to it, with their reviews of it as a buyer, newest first. */
+	peopleSellers: ExplorePersonReview[];
+	/**
+	 * Its main location's address as written ("33814 Independence Hwy, Philomath, OR
+	 * 97370"), for its About (the More menu); null if it has none.
+	 */
+	address: string | null;
 };
 
 /** Everything a market's or pickup spot's sheet shows (simple for now). */
