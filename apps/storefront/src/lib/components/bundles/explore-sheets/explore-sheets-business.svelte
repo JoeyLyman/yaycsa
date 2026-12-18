@@ -25,7 +25,10 @@
 	    line over each group: "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
 	  - Purchases: every business it buys from, and the people it bought from, the same way
 	    ("Sales to Market of Choice:");
-	- Photos: all its photos, then the ones people added (ExploreSheetsBusinessPhotos);
+	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
+	  where they come from, each with its count (Joe, 2026-12-16): "business photos", "from
+	  offers", "from wholesale reviews" (other businesses' reviews of it), "from reviews"
+	  (people's). A photo that comes from several shows once;
 	- About (from More): what it is, its address and website (ExploreSheetsBusinessAbout).
 	Every business can both sell and buy; a tab with nothing yet says so. Ideas for later
 	(calendar) are in design/explore.md, "Business page ideas".
@@ -61,7 +64,9 @@
 	import {
 		groupBoxes,
 		offerBoxes,
-		type BusinessSheetFilters
+		photoBoxes,
+		type BusinessSheetFilters,
+		type PhotoBox
 	} from './explore-sheets-filters.svelte.ts';
 	import ExploreSheetsOfferCard from './explore-sheets-offer-card.svelte';
 	import { offerBoxesOf, offersOf } from './explore-sheets-offers.ts';
@@ -192,19 +197,49 @@
 	const tab = $derived(chosenTab ?? firstTab);
 
 	/**
-	 * Every photo, for the Photos tab: its own first, then the ones people added with their
-	 * reviews, each once.
+	 * Every photo on the page by where it comes from, for the Photos tab (Joe, 2026-12-16):
+	 * its own, the ones on its offers, the ones other businesses added with their reviews of
+	 * it, and the ones people added with theirs. Each once within its source; the same photo
+	 * can come from several. Empty while it loads.
 	 */
-	const allPhotos = $derived(
-		detail
-			? [
-					...new Set([
-						...detail.photos,
-						...[...detail.peopleBuyers, ...detail.peopleSellers].flatMap((person) => person.photos)
-					])
-				]
-			: []
+	const photoSources: Record<PhotoBox, string[]> = $derived.by(() => {
+		const once = (photos: string[]) => [...new Set(photos)];
+		return {
+			business: once(detail?.photos ?? []),
+			offers: once(detail?.offers.flatMap((offer) => offer.photos) ?? []),
+			'wholesale-reviews': once(detail?.wholesaleReviewPhotos ?? []),
+			reviews: once(
+				[...(detail?.peopleBuyers ?? []), ...(detail?.peopleSellers ?? [])].flatMap(
+					(person) => person.photos
+				)
+			)
+		};
+	});
+
+	/**
+	 * The Photos tab's checkboxes, each with how many photos come from there ("from offers
+	 * 4"), leaving out a source with none.
+	 */
+	const photoBoxesHere = $derived(
+		photoBoxes
+			.map((box) => ({ ...box, count: photoSources[box.value].length }))
+			.filter((box) => box.count > 0)
 	);
+
+	/** True when it has a photo from anywhere: the Photos tab has something. */
+	const hasPhotos = $derived(photoBoxesHere.length > 0);
+
+	/**
+	 * The photos from the ticked sources, as the Photos tab shows them: its own first, then
+	 * its offers', then businesses' reviews', then people's, each photo once.
+	 */
+	const shownPhotos = $derived([
+		...new Set(
+			photoBoxes
+				.filter((box) => filters.photos.includes(box.value))
+				.flatMap((box) => photoSources[box.value])
+		)
+	]);
 
 	/**
 	 * Businesses grouped by the kind they're listed under, always farms first, then
@@ -414,6 +449,13 @@
 						class="-mx-4 px-4"
 						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
 					/>
+				{:else if tab === 'photos' && hasPhotos}
+					<CheckboxRow
+						legend="Show photos"
+						options={photoBoxesHere}
+						class="-mx-4 px-4"
+						bind:checked={() => filters.photos, (ticked) => (filters.photos = ticked)}
+					/>
 				{/if}
 			</div>
 
@@ -476,7 +518,13 @@
 			</Tabs.Content>
 
 			<Tabs.Content value="photos">
-				<ExploreSheetsBusinessPhotos photos={allPhotos} />
+				{#if !hasPhotos}
+					{@render nothingYet('No photos on yaycsa yet.')}
+				{:else if shownPhotos.length > 0}
+					<ExploreSheetsBusinessPhotos photos={shownPhotos} />
+				{:else}
+					{@render nothingYet('Nothing to show with these boxes unticked.')}
+				{/if}
 			</Tabs.Content>
 
 			<Tabs.Content value="about">

@@ -314,6 +314,12 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	/** People who sold to it, with their reviews of it as a buyer, newest first. */
 	peopleSellers: ExplorePersonReview[];
 	/**
+	 * Photo links that other businesses added with their reviews of it, as a seller or as a
+	 * buyer (Joe, 2026-12-16: the Photos tab's "from wholesale reviews"); maybe none.
+	 * Businesses' reviews don't exist yet, so these are made up for now.
+	 */
+	wholesaleReviewPhotos: string[];
+	/**
 	 * Its main location's address as written ("33814 Independence Hwy, Philomath, OR
 	 * 97370"), for its About (the More menu); null if it has none.
 	 */

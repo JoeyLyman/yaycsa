@@ -5,9 +5,11 @@
  *   offer, delivery first, Joe 2026-12-16). An offer shows while any kind it can be had by
  *   is ticked;
  * - Sales and Purchases: "farms", "restaurants", "stores", "distributors" (by the kind each
- *   business is listed under) and "people".
- * The map's pins follow them (Joe, 2026-12-14): what's unticked loses its pins as well as its
- * cards. So the Explore layout keeps one BusinessSheetFilters per business: the sheet ticks
+ *   business is listed under) and "people";
+ * - Photos: "business photos", "from offers", "from wholesale reviews", "from reviews" (where
+ *   each photo comes from, Joe 2026-12-16).
+ * The map's pins follow the first three tabs' (Joe, 2026-12-14): what's unticked loses its pins
+ * as well as its cards. So the Explore layout keeps one BusinessSheetFilters per business: the sheet ticks
  * it, and the pins (explore-sheets-pins.ts) read it.
  */
 import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
@@ -63,14 +65,57 @@ export const offerBoxes: readonly { value: OfferBox; label: string; class: strin
 /**
  * The Sales and Purchases tabs' checkboxes: the kinds of business, in the order a card lists
  * them ("farm · restaurant · store"), then people (Joe, 2026-12-16: people who bought from
- * or sold to it, with their reviews).
+ * or sold to it, with their reviews). Each box is in its kind's color (`class`: its edge, and
+ * its fill when ticked), the same as that kind's pins, icons and the dot by its group below
+ * (Joe, 2026-12-16; layout.css, --kind-…): emerald farms, amber restaurants, indigo stores
+ * and distributors. People have no pins, so theirs is the places' stone gray, like their dot.
  */
-export const groupBoxes: readonly { value: GroupKind; label: string }[] = [
-	{ value: 'farm', label: 'Farms' },
-	{ value: 'restaurant', label: 'Restaurants' },
-	{ value: 'store', label: 'Stores' },
-	{ value: 'distributor', label: 'Distributors' },
-	{ value: 'person', label: 'People' }
+export const groupBoxes: readonly { value: GroupKind; label: string; class: string }[] = [
+	{
+		value: 'farm',
+		label: 'Farms',
+		class:
+			'border-kind-farm data-checked:border-kind-farm data-checked:bg-kind-farm dark:data-checked:bg-kind-farm'
+	},
+	{
+		value: 'restaurant',
+		label: 'Restaurants',
+		class:
+			'border-kind-restaurant data-checked:border-kind-restaurant data-checked:bg-kind-restaurant dark:data-checked:bg-kind-restaurant'
+	},
+	{
+		value: 'store',
+		label: 'Stores',
+		class:
+			'border-kind-store data-checked:border-kind-store data-checked:bg-kind-store dark:data-checked:bg-kind-store'
+	},
+	{
+		value: 'distributor',
+		label: 'Distributors',
+		class:
+			'border-kind-distributor data-checked:border-kind-distributor data-checked:bg-kind-distributor dark:data-checked:bg-kind-distributor'
+	},
+	{
+		value: 'person',
+		label: 'People',
+		class:
+			'border-kind-place data-checked:border-kind-place data-checked:bg-kind-place dark:data-checked:bg-kind-place'
+	}
+];
+
+/**
+ * Where a photo on a business page's Photos tab comes from (Joe, 2026-12-16): the business's
+ * own, the ones on its offers, the ones other businesses added with their reviews of it, and
+ * the ones people added with theirs.
+ */
+export type PhotoBox = 'business' | 'offers' | 'wholesale-reviews' | 'reviews';
+
+/** The Photos tab's checkboxes, in order. */
+export const photoBoxes: readonly { value: PhotoBox; label: string }[] = [
+	{ value: 'business', label: 'Business photos' },
+	{ value: 'offers', label: 'From offers' },
+	{ value: 'wholesale-reviews', label: 'From wholesale reviews' },
+	{ value: 'reviews', label: 'From reviews' }
 ];
 
 /** One business page's ticked boxes. */
@@ -83,6 +128,9 @@ export class BusinessSheetFilters {
 
 	/** The Purchases tab's ticked groups of seller: all to start. */
 	sellers = $state<GroupKind[]>(groupBoxes.map((box) => box.value));
+
+	/** The Photos tab's ticked sources of photo: all four to start. */
+	photos = $state<PhotoBox[]>(photoBoxes.map((box) => box.value));
 
 	/** True when the offer can be had by a kind of way that's ticked: its card shows. */
 	showsOffer(offer: Pick<SheetOffer, 'options'>): boolean {

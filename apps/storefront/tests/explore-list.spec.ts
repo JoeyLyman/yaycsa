@@ -495,7 +495,7 @@ test.describe('Explore list and sheets, wide', () => {
 		const logo = (await sheet.locator('[data-slot="explore-sheets-business-logo"]').boundingBox())!;
 		expect(logo.y).toBeGreaterThan(photo.y);
 		expect(logo.y + logo.height).toBeLessThan(photo.y + photo.height);
-		expect(logo.width).toBe(48);
+		expect(logo.width).toBe(40);
 		const title = sheet.getByRole('heading', { level: 2 });
 		await expect(title).toHaveCSS('opacity', '0');
 		await sheet
@@ -507,6 +507,8 @@ test.describe('Explore list and sheets, wide', () => {
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
 		const panel = sheet.getByRole('tabpanel');
 		await expect(sheet.getByRole('checkbox', { name: 'People' })).toBeChecked();
+		// Each kind's box is in its kind's color, like its pins (Joe, 2026-12-16).
+		await expect(sheet.getByRole('checkbox', { name: 'People' })).toHaveClass(/bg-kind-place/);
 		await expect(
 			panel.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'People' })
 		).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);
@@ -514,11 +516,33 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(review).toContainText(/^\s*[A-Z][a-z]+ [A-Z]\.\s*[A-Z][a-z]{2} \d{1,2} ’\d{2}/);
 		await expect(review).toContainText(/★+☆*\s*·\s*\d+\s+purchases?/);
 
-		// Photos: its own and people's, in a grid.
+		// Photos: a grid, under checkboxes for where the photos come from, each with its count
+		// (Joe, 2026-12-16). Unticking them all leaves nothing to show.
 		await sheet.getByRole('tab', { name: 'Photos' }).click();
-		await expect(
-			sheet.locator('[data-slot="explore-sheets-business-photos"] img').first()
-		).toBeVisible();
+		const photos = sheet.locator('[data-slot="explore-sheets-business-photos"] img');
+		await expect(photos.first()).toBeVisible();
+		const photoBoxes = sheet.locator('[data-slot="checkbox-row"] label');
+		await expect(photoBoxes).toHaveText([
+			/^\s*Business photos\s*\d+\s*$/,
+			/^\s*From wholesale reviews\s*\d+\s*$/,
+			/^\s*From reviews\s*\d+\s*$/
+		]);
+		const everyPhoto = await photos.count();
+		await sheet.getByRole('checkbox', { name: 'Business photos' }).click();
+		await sheet.getByRole('checkbox', { name: 'From reviews' }).click();
+		// Only the ones other businesses added are left: as many as their box counts.
+		const wholesaleCount = Number(
+			(await photoBoxes.nth(1).textContent())?.match(/(\d+)\s*$/)?.[1] ?? Number.NaN
+		);
+		await expect(photos).toHaveCount(wholesaleCount);
+		expect(wholesaleCount).toBeLessThan(everyPhoto);
+		await sheet.getByRole('checkbox', { name: 'From wholesale reviews' }).click();
+		await expect(photos).toHaveCount(0);
+		await expect(sheet.getByRole('tabpanel')).toContainText(
+			'Nothing to show with these boxes unticked.'
+		);
+		await sheet.getByRole('checkbox', { name: 'Business photos' }).click();
+		await expect(photos.first()).toBeVisible();
 
 		// More ▾ → About: what it is, its address and website, with More shown as the tab.
 		await sheet.getByRole('button', { name: 'More' }).click();

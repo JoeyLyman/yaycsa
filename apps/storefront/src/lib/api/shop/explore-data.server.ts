@@ -140,6 +140,22 @@ function peopleOf(slug: string, side: 'sales' | 'purchases'): ExplorePersonRevie
 		}));
 }
 
+/** How many made-up photos a business gets from other businesses' reviews. */
+const WHOLESALE_REVIEW_PHOTOS = 4;
+
+/**
+ * The photos other businesses added with their reviews of a business (Joe, 2026-12-16: the
+ * Photos tab's "from wholesale reviews"). Businesses' reviews don't exist yet, so these are
+ * made up: the first photo of each of the latest few businesses it sold to, then bought from
+ * (what a restaurant made with a farm's food, say), each once.
+ */
+function wholesaleReviewPhotos(slug: string): string[] {
+	const photos = [...buyersOf(slug), ...sellersOf(slug)].flatMap(
+		(other) => businessBySlug.get(other)?.photos.slice(0, 1) ?? []
+	);
+	return [...new Set(photos)].slice(0, WHOLESALE_REVIEW_PHOTOS);
+}
+
 /** "33814 Independence Hwy, Philomath, OR 97370": a business's main address, or null. */
 function addressOf(slug: string): string | null {
 	const main = mainLocationBySlug.get(slug);
@@ -513,6 +529,7 @@ export function businessDetail(seller: {
 		purchaseGroups: kindGroups(seller.slug, 'purchases'),
 		peopleBuyers: peopleOf(seller.slug, 'sales'),
 		peopleSellers: peopleOf(seller.slug, 'purchases'),
+		wholesaleReviewPhotos: wholesaleReviewPhotos(seller.slug),
 		address: addressOf(seller.slug),
 		// Each card in these lists shows only the orders between the two businesses (Joe,
 		// 2026-11-30: no Offers, Sales or Purchases rows), so those aren't sent.
