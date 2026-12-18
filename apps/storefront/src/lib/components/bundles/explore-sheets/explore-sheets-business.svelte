@@ -1,18 +1,18 @@
 <!--
 	A business's sheet on Explore (/@slug), a rough draft (Joe, 2026-11-26/27/28, 2026-12-16),
 	top to bottom (its name is the sheet's title):
-	- its cover (its first photo) with its logo over the bottom left and, wide, its name big
-	  under it, like Apple Maps (ExploreSheetsBusinessCover; the sheet's title row then only
+	- its cover (its first photo) with its logo on its bottom left corner and, wide, its name
+	  big under it, like Apple Maps (ExploreSheetsBusinessCover; the sheet's title row then only
 	  shows once the cover scrolls up under it). No photo: no cover;
 	- its kinds and town ("Farm · Restaurant · Store · Philomath, OR"), then its website;
 	- its tabs, the page's navigation (Joe, 2026-12-16): Offers, Sales, Purchases, Photos, and
 	  a "…" menu (About, Directions, Website, Share). Capitalized, each its own card, the one
 	  showing in amber (blocks/primary-tabs). It opens on the first with something in it;
-	- under Offers, Sales and Purchases, a row of checkboxes, each with its count ("order
-	  pickup 2", Joe 2026-12-16: the counts moved here from the tabs), a box that would count
-	  0 left out, then a divider. The tabs, the checkboxes and the divider stick to the top
-	  together while the sheet scrolls. All ticked to start, each tab its own (`filters`), and
-	  the map's pins follow them:
+	- under the tabs, the showing tab's row of checkboxes, each with its count ("order pickup
+	  2", Joe 2026-12-16: the counts moved here from the tabs), a box that would count 0 left
+	  out, then a divider. The tabs, the checkboxes and the divider stick to the top together
+	  while the sheet scrolls. All ticked to start, each tab its own (`filters`), and the
+	  map's pins follow the Offers, Sales and Purchases ones:
 	  - Offers: "order delivery", "order pickup", "on-site menu" (counting the offers that
 	    can be had that way; one that can be had several ways counts under each), over its
 	    offers as cards (ExploreSheetsOfferCard), one per offer however many ways it can be

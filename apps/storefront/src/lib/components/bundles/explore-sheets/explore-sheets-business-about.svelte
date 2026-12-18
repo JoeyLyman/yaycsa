@@ -1,5 +1,5 @@
 <!--
-	A business's About, picked from its page's "More ▾" menu (Joe, 2026-12-16), shown in place
+	A business's About, picked from its page's "…" (More) menu (Joe, 2026-12-16), shown in place
 	of a tab: what it says about itself (none yet: businesses can't write one yet), then small
 	titled parts: what it is (its kinds and town), its address and its website. Names, towns
 	and addresses keep their capitals.
