@@ -6,16 +6,18 @@
 	  shows once the cover scrolls up under it). No photo: no cover;
 	- its kinds and town ("Farm · Restaurant · Store · Philomath, OR"), then its website;
 	- its tabs, the page's navigation (Joe, 2026-12-16): Offers, Sales, Purchases, Photos, and
-	  a "More ▾" menu (About, Directions, Website, Share). Big, bold and capitalized, each its
-	  own card, the one showing in amber (blocks/primary-tabs). They stick to the top while the
-	  sheet scrolls. It opens on the first with something in it;
+	  a "…" menu (About, Directions, Website, Share). Capitalized, each its own card, the one
+	  showing in amber (blocks/primary-tabs). It opens on the first with something in it;
 	- under Offers, Sales and Purchases, a row of checkboxes, each with its count ("order
-	  pickup 11", Joe 2026-12-16: the counts moved here from the tabs), a box that would count
-	  0 left out. All ticked to start, each tab its own (`filters`), and the map's pins follow
-	  them:
-	  - Offers: "order pickup", "order delivery", "on-site menu" (counting offers), over its
-	    pickups, then its deliveries, as offer cards (ExploreSheetsOfferCard), each with its
-	    button, in its kind's color like its box;
+	  pickup 2", Joe 2026-12-16: the counts moved here from the tabs), a box that would count
+	  0 left out, then a divider. The tabs, the checkboxes and the divider stick to the top
+	  together while the sheet scrolls. All ticked to start, each tab its own (`filters`), and
+	  the map's pins follow them:
+	  - Offers: "order delivery", "order pickup", "on-site menu" (counting the offers that
+	    can be had that way; one that can be had several ways counts under each), over its
+	    offers as cards (ExploreSheetsOfferCard), one per offer however many ways it can be
+	    had, each with one button in its first kind's color. A card shows while any of its
+	    kinds is ticked;
 	  - Sales: "farms", "restaurants", "stores", "distributors", "people" (counting orders),
 	    over every business that buys from it, by kind, as its full card (each opens its
 	    sheet) with "Purchases from Gathering Together Farm:" and those orders inside it, then
@@ -59,17 +61,15 @@
 	import {
 		groupBoxes,
 		offerBoxes,
-		offerBoxOf,
 		type BusinessSheetFilters
 	} from './explore-sheets-filters.svelte.ts';
 	import ExploreSheetsOfferCard from './explore-sheets-offer-card.svelte';
-	import { offersOf } from './explore-sheets-offers.ts';
+	import { offerBoxesOf, offersOf } from './explore-sheets-offers.ts';
 	import ExploreSheetsPersonCard from './explore-sheets-person-card.svelte';
 	import {
 		businessPinKey,
 		explorePinTones,
 		kindPinTone,
-		locationPinKey,
 		type ExplorePinTone
 	} from './explore-sheets-pins.ts';
 
@@ -78,9 +78,7 @@
 		filters,
 		highlightedKey = null,
 		hrefFor,
-		here = null,
 		onopenbusiness,
-		onopenplace,
 		onopenoffer,
 		onhover
 	}: {
@@ -95,12 +93,8 @@
 		highlightedKey?: string | null;
 		/** A business's page (resolved), for its card's link (and for sharing this one). */
 		hrefFor: (slug: string) => string;
-		/** The map's center: its pickups say how far they are from it. null before the map loads. */
-		here?: [number, number] | null;
 		/** A buyer or seller was clicked: open its sheet on top. */
 		onopenbusiness: (slug: string) => void;
-		/** A pickup's "N sellers offer pickup here" was clicked: open the place's sheet on top. */
-		onopenplace: (key: string) => void;
 		/** An offer card or its button was clicked: open the offer's sheet on top (its key). */
 		onopenoffer: (key: string) => void;
 		/** The mouse moved onto a card (its pin's key) or off it (null). */
@@ -116,10 +110,10 @@
 	/** Its cover photo (its first photo), or undefined when it has none (no cover then). */
 	const cover = $derived(detail?.photos[0]);
 
-	/** Its pickups, then its deliveries, as the Offers tab's cards; empty while it loads. */
+	/** Its offers, in the seller's order, as the Offers tab's cards; empty while it loads. */
 	const offers = $derived(detail ? offersOf(detail) : []);
 
-	/** True when it has a pickup or a delivery to show on the Offers tab. */
+	/** True when it has an offer to show on the Offers tab. */
 	const hasOffers = $derived(offers.length > 0);
 
 	/** True when businesses or people bought from it: the Sales tab has something. */
@@ -131,8 +125,8 @@
 	);
 
 	/**
-	 * The offers whose box is ticked ("order pickup", "order delivery", "on-site menu"), as
-	 * the Offers tab lists them.
+	 * The offers that can be had by a kind of way that's ticked ("order delivery", "order
+	 * pickup", "on-site menu"), as the Offers tab lists them.
 	 */
 	const shownOffers = $derived(offers.filter((offer) => filters.showsOffer(offer)));
 
@@ -157,14 +151,15 @@
 	);
 
 	/**
-	 * The Offers tab's checkboxes, each with how many offers it holds ("order pickup 11"),
-	 * leaving out a box that would count 0 (Joe, 2026-12-16).
+	 * The Offers tab's checkboxes, each with how many offers can be had that way ("order
+	 * pickup 2"; an offer that can be had several ways counts under each), leaving out a box
+	 * that would count 0 (Joe, 2026-12-16).
 	 */
 	const offerBoxesHere = $derived(
 		offerBoxes
 			.map((box) => ({
 				...box,
-				count: offers.filter((offer) => offerBoxOf(offer) === box.value).length
+				count: offers.filter((offer) => offerBoxesOf(offer).includes(box.value)).length
 			}))
 			.filter((box) => box.count > 0)
 	);
@@ -426,20 +421,12 @@
 			<Tabs.Content value="offers" class="flex flex-col gap-4">
 				{#if hasOffers}
 					{#each shownOffers as offer (offer.key)}
-						<ExploreSheetsOfferCard
-							{offer}
-							from={here}
-							highlighted={offer.kind === 'pickup' &&
-								highlightedKey === locationPinKey(offer.pickup.key)}
-							onopen={onopenoffer}
-							{onopenplace}
-							{onhover}
-						/>
+						<ExploreSheetsOfferCard {offer} {highlightedKey} onopen={onopenoffer} {onhover} />
 					{:else}
 						{@render nothingYet('Nothing to show with these boxes unticked.')}
 					{/each}
 				{:else}
-					{@render nothingYet('No pickups or deliveries on yaycsa yet.')}
+					{@render nothingYet('No offers on yaycsa yet.')}
 				{/if}
 			</Tabs.Content>
 

@@ -8,6 +8,7 @@ export { default as ExploreResultsPhotos } from './explore-results-photos.svelte
 export { listAreaFor, listAreaStillFits, type ListArea } from './explore-results-area.ts';
 export { exploreCardClass, exploreCardStaticClass } from './explore-results-card-style.ts';
 export {
+	daysText,
 	deliveryMoneyText,
 	deliveryWhenText,
 	orderByText,

@@ -4,7 +4,11 @@
  * Jun 13 – Nov 21 ’26", "order by Mon 5pm", "$150 minimum · free delivery". Orders are written by
  * explore-results-orders.ts.
  */
-import type { ExploreDelivery, PickupSchedule } from '#lib/api/shop/explore-types.ts';
+import type {
+	ExploreDelivery,
+	OrderDeadline,
+	PickupSchedule
+} from '#lib/api/shop/explore-types.ts';
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const everyDayNames = [
@@ -32,10 +36,10 @@ const monthNames = [
 ];
 
 /**
- * The days: "Saturdays", "Fridays & Saturdays", "Tue – Sat" (three or more in a row),
- * "Mon, Wed, Fri", "every day".
+ * The days: "Saturdays", "Fridays & Saturdays", "Tue – Sat" (three or more in a row, also
+ * around the weekend: "Fri – Mon", "Tue – Sun"), "Mon, Wed, Fri", "every day".
  */
-function daysText(days: number[]): string {
+export function daysText(days: number[]): string {
 	const sorted = [...new Set(days)].toSorted((a, b) => a - b);
 	const [first, second] = sorted;
 	if (first === undefined) return '';
@@ -45,11 +49,19 @@ function daysText(days: number[]): string {
 	if (sorted.length === 2 && second !== undefined) {
 		return `${everyDayNames[first]} & ${everyDayNames[second]}`;
 	}
-	const inARow = sorted.every((day, index) => index === 0 || day === (sorted[index - 1] ?? 0) + 1);
-	const last = sorted.at(-1) ?? first;
-	return inARow
-		? `${dayNames[first]} – ${dayNames[last]}`
-		: sorted.map((day) => dayNames[day]).join(', ');
+	// Going around the week, the places where the next day isn't the day after: one such
+	// break means the days are one run, which starts right after it (maybe across the weekend).
+	const breaks = sorted.flatMap((day, index) => {
+		const next = sorted[(index + 1) % sorted.length] ?? day;
+		return (next - day + 7) % 7 === 1 ? [] : [index];
+	});
+	const [onlyBreak] = breaks;
+	if (breaks.length === 1 && onlyBreak !== undefined) {
+		const from = sorted[(onlyBreak + 1) % sorted.length] ?? first;
+		const to = sorted[onlyBreak] ?? first;
+		return `${dayNames[from]} – ${dayNames[to]}`;
+	}
+	return sorted.map((day) => dayNames[day]).join(', ');
 }
 
 /** "09:00" → "9am", "08:30" → "8:30am", "13:30" → "1:30pm", "12:00" → "12pm". */
@@ -95,16 +107,15 @@ export function deliveryWhenText(delivery: ExploreDelivery): string {
 }
 
 /**
- * The order deadline, lowercase except day names: "order by Mon 5pm" (one delivery day),
- * "order by 12pm the day before", "order by 5pm, 2 days before", "order by 7am the same day".
- * '' when it hasn't said.
+ * The order deadline of a pickup or a delivery that runs on `days` (0 Sunday … 6 Saturday),
+ * lowercase except day names: "order by Mon 5pm" (one day a week), "order by 12pm the day
+ * before", "order by 5pm, 2 days before", "order by 7am the same day". '' when it has none.
  */
-export function orderByText(delivery: ExploreDelivery): string {
-	const deadline = delivery.orderBy;
+export function orderByText(days: number[], deadline: OrderDeadline | null): string {
 	if (!deadline) return '';
 	const time = timeText(deadline.time);
-	const [onlyDay] = delivery.days;
-	if (delivery.days.length === 1 && onlyDay !== undefined) {
+	const [onlyDay] = days;
+	if (days.length === 1 && onlyDay !== undefined) {
 		const day = dayNames[(((onlyDay - deadline.daysBefore) % 7) + 7) % 7];
 		return deadline.daysBefore === 0 ? `order by ${time} the same day` : `order by ${day} ${time}`;
 	}

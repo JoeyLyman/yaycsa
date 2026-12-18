@@ -1,8 +1,9 @@
 /**
  * The checkboxes under a business page's tabs (Joe, 2026-12-01/14), all ticked to start,
  * each tab its own:
- * - Offers: "order pickup", "order delivery" and "on-site menu" (menu-only offers; was
- *   "on-site options"), worded like the offer cards' buttons (Joe, 2026-12-16);
+ * - Offers: "order delivery", "order pickup" and "on-site menu" (the kinds of way to get an
+ *   offer, delivery first, Joe 2026-12-16). An offer shows while any kind it can be had by
+ *   is ticked;
  * - Sales and Purchases: "farms", "restaurants", "stores", "distributors" (by the kind each
  *   business is listed under) and "people".
  * The map's pins follow them (Joe, 2026-12-14): what's unticked loses its pins as well as its
@@ -13,28 +14,30 @@ import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
 import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
 import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 import type { Component } from 'svelte';
-import type { GroupKind } from '#lib/api/shop/explore-types.ts';
-import type { SheetOffer } from './explore-sheets-offers.ts';
-
-/** The Offers tab's boxes: ordering for pickup, ordering for delivery, and on-site only. */
-export type OfferBox = 'order-pickup' | 'order-delivery' | 'on-site';
+import type { ExploreOfferOption, GroupKind } from '#lib/api/shop/explore-types.ts';
+import {
+	offerBoxesOf,
+	offerBoxOrder,
+	optionBoxOf,
+	type OfferBox,
+	type SheetOffer
+} from './explore-sheets-offers.ts';
 
 /**
- * Each kind of offer's color and icon (Joe, 2026-12-16), so its offer cards and its
- * checkbox match:
- * - `icon`: a pin for pickup, a truck for delivery, a basket for on-site (come by and buy),
- *   on the card's second line and at the start of its button;
- * - `button`: the button's color, the primary amber for pickup, gold for delivery
- *   (--delivery), brown for on-site (--on-site), running brown, amber, gold;
- * - `box`: the checkbox's edge, and its fill when ticked, in the same color.
+ * Each kind of way to get an offer: its color and icon (Joe, 2026-12-16), so an offer's
+ * card, its sheet and the checkboxes match:
+ * - `icon`: a truck for delivery, a pin for pickup, a basket for on-site (come by and buy);
+ * - `button`: an offer button's color: gold for delivery (--delivery), the primary amber for
+ *   pickup, brown for on-site (--on-site);
+ * - `box`: a checkbox's or radio button's edge, and its fill when ticked, in the same color.
  */
 export const offerBoxLooks: Record<OfferBox, { icon: Component; button: string; box: string }> = {
-	'order-pickup': { icon: MapPinIcon, button: '', box: 'border-primary/70' },
 	'order-delivery': {
 		icon: TruckIcon,
 		button: 'bg-delivery text-delivery-foreground hover:bg-delivery/80',
 		box: 'border-delivery data-checked:border-delivery data-checked:bg-delivery data-checked:text-delivery-foreground dark:data-checked:bg-delivery'
 	},
+	'order-pickup': { icon: MapPinIcon, button: '', box: 'border-primary/70' },
 	'on-site': {
 		icon: BasketIcon,
 		button: 'bg-on-site text-on-site-foreground hover:bg-on-site/80',
@@ -42,12 +45,20 @@ export const offerBoxLooks: Record<OfferBox, { icon: Component; button: string; 
 	}
 };
 
-/** The Offers tab's checkboxes, in order, each in its offers' color. */
-export const offerBoxes: readonly { value: OfferBox; label: string; class: string }[] = [
-	{ value: 'order-pickup', label: 'Order pickup', class: offerBoxLooks['order-pickup'].box },
-	{ value: 'order-delivery', label: 'Order delivery', class: offerBoxLooks['order-delivery'].box },
-	{ value: 'on-site', label: 'On-site menu', class: offerBoxLooks['on-site'].box }
-];
+/** Each Offers checkbox's words. */
+const offerBoxLabels: Record<OfferBox, string> = {
+	'order-delivery': 'Order delivery',
+	'order-pickup': 'Order pickup',
+	'on-site': 'On-site menu'
+};
+
+/** The Offers tab's checkboxes, in order (delivery, pickup, on-site), each in its color. */
+export const offerBoxes: readonly { value: OfferBox; label: string; class: string }[] =
+	offerBoxOrder.map((box) => ({
+		value: box,
+		label: offerBoxLabels[box],
+		class: offerBoxLooks[box].box
+	}));
 
 /**
  * The Sales and Purchases tabs' checkboxes: the kinds of business, in the order a card lists
@@ -62,19 +73,10 @@ export const groupBoxes: readonly { value: GroupKind; label: string }[] = [
 	{ value: 'person', label: 'People' }
 ];
 
-/**
- * Which Offers box an offer falls under: a menu-only offer is on-site only (you come by and
- * buy in person); the rest can be ordered, for pickup or for delivery.
- */
-export function offerBoxOf(offer: SheetOffer): OfferBox {
-	if (!offer.ordersOnline) return 'on-site';
-	return offer.kind === 'pickup' ? 'order-pickup' : 'order-delivery';
-}
-
 /** One business page's ticked boxes. */
 export class BusinessSheetFilters {
 	/** The Offers tab's ticked boxes: all three to start. */
-	offers = $state<OfferBox[]>(offerBoxes.map((box) => box.value));
+	offers = $state<OfferBox[]>([...offerBoxOrder]);
 
 	/** The Sales tab's ticked groups of buyer (kinds of business, and people): all to start. */
 	buyers = $state<GroupKind[]>(groupBoxes.map((box) => box.value));
@@ -82,9 +84,14 @@ export class BusinessSheetFilters {
 	/** The Purchases tab's ticked groups of seller: all to start. */
 	sellers = $state<GroupKind[]>(groupBoxes.map((box) => box.value));
 
-	/** True when this offer's box is ticked. */
-	showsOffer(offer: SheetOffer): boolean {
-		return this.offers.includes(offerBoxOf(offer));
+	/** True when the offer can be had by a kind of way that's ticked: its card shows. */
+	showsOffer(offer: Pick<SheetOffer, 'options'>): boolean {
+		return offerBoxesOf(offer).some((box) => this.offers.includes(box));
+	}
+
+	/** True when this way's own kind is ticked: a pickup's or an on-site place's pin shows. */
+	showsOption(option: ExploreOfferOption): boolean {
+		return this.offers.includes(optionBoxOf(option));
 	}
 
 	/** True when this buyer's group (the kind it's listed under, or people) is ticked on Sales. */

@@ -6,7 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
  *   it again; its counted lines start with Offers, Sales, Purchases;
  * - a card opens the business's sheet (/@slug) on top of the list; a buyer inside it opens
  *   its own sheet on top; ✕ closes them one at a time, back to the list;
- * - a business's sheet shows when each pickup is open and its latest orders with each buyer;
+ * - a business's sheet shows its offers, one card each however many ways it can be had, and
+ *   its latest orders with each buyer; an offer's own sheet lists the ways, to pick one;
  * - a market's sheet opens on top without changing the address, and Back closes it;
  * - searching a product filters the list; business suggestions are full cards; picking a
  *   business on the phone's search screen opens it, and ✕ goes back to the list.
@@ -95,6 +96,13 @@ test.describe('Explore list and sheets, wide', () => {
 		// A short name with one kind: the word too, then the town and distance.
 		await expect(kindsOf('midway-farms')).not.toHaveAttribute('data-icons-only');
 		await expect(kindsOf('midway-farms')).toHaveText(/^\s*Farm\s*·\s*Albany, OR\s*·\s*[\d.]+ mi$/);
+		// Each kind's icon is in its kind's color, the same as its pin (Joe, 2026-12-16).
+		await expect(kindsOf('midway-farms').locator('svg')).toHaveClass(/text-kind-farm/);
+		await expect(kindsOf('gathering-together-farm').locator('svg')).toHaveClass([
+			/text-kind-farm/,
+			/text-kind-restaurant/,
+			/text-kind-store/
+		]);
 		// No rating line under the name: the seller rating is on the Sales row's title, and
 		// "% avg to YAYCSA" is hidden until payments exist.
 		const midway = page.locator('[data-slot="explore-results-card"][data-slug="midway-farms"]');
@@ -118,9 +126,10 @@ test.describe('Explore list and sheets, wide', () => {
 			.locator('[data-slot="explore-results-line"]');
 		// GTF sells and also buys (meat from neighboring farms, fruit from a distributor). Sales
 		// and Purchases count orders by kind. Every count follows its word, without parentheses
-		// (Joe, 2026-12-01). On-site (menu-only) offers count on their own (Joe, 2026-12-16).
+		// (Joe, 2026-12-01). Offers are counted by how they can be had, delivery first, then
+		// pickup, then on-site (menu-only), like its page's checkboxes (Joe, 2026-12-16).
 		await expect(farmLines).toHaveText([
-			/^Offers: pickup \d+ · delivery \d+ · on-site menu \d+$/,
+			/^Offers: delivery \d+ · pickup \d+ · on-site menu \d+$/,
 			/^Sales: restaurants \d+ · stores \d+ · distributors \d+$/,
 			/^Purchases: farms? \d+ · distributors? \d+$/
 		]);
@@ -144,20 +153,23 @@ test.describe('Explore list and sheets, wide', () => {
 		expect(total(boxTexts.filter((text) => !/People/.test(text)).join(' '))).toBe(salesTotal);
 	});
 
-	test('the Offers row has a mini card per pickup and delivery', async ({ page }) => {
+	test('the Offers row has a mini card per offer, saying how it can be had', async ({ page }) => {
 		await open(page);
 		const offers = page
 			.locator('[data-slot="explore-results-card"][data-slug="gathering-together-farm"]')
 			.getByRole('list', { name: 'Offers: Gathering Together Farm' });
-		await expect(offers.getByRole('listitem').first()).toContainText('Farm pickup');
+		// One mini card per offer, not per way to get it (Joe, 2026-12-16).
+		await expect(offers.getByRole('listitem')).toHaveCount(3);
 		await expect(
-			offers.getByRole('listitem').filter({ hasText: 'Portland delivery (Wed)' })
-		).toContainText('order by Mon 5pm');
-		// The farm stand and restaurant are on-site only: "On-site menu", not "Pickup".
-		await expect(offers.getByRole('listitem').first()).toContainText(/^\s*On-site menu/);
+			offers.getByRole('listitem').filter({ hasText: 'Wholesale fresh sheet' })
+		).toHaveText(/^\s*Wholesale fresh sheet\s*Delivery\s*3\s*Pickup\s*3\s*$/);
+		await expect(offers.getByRole('listitem').filter({ hasText: 'CSA share' })).toHaveText(
+			/^\s*CSA share\s*Pickup\s*8\s*$/
+		);
+		// The farm stand and market booths are on-site only: "On-site menu", not "Pickup".
 		await expect(
-			offers.getByRole('listitem').filter({ hasText: 'PSU market pickup' })
-		).toContainText(/^\s*Pickup/);
+			offers.getByRole('listitem').filter({ hasText: 'Farm stand and market booths' })
+		).toHaveText(/^\s*Farm stand and market booths\s*On-site menu\s*3\s*$/);
 	});
 
 	test('small map moves leave the list alone; bigger ones load it again', async ({ page }) => {
@@ -172,30 +184,37 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect.poll(() => listOrder(page), { timeout: 10_000 }).not.toBe(before);
 	});
 
-	test("a business's sheet shows when each pickup is open, and its latest orders", async ({
+	test("a business's sheet shows its offers and its latest orders with each buyer", async ({
 		page
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
 		// The tabs are words, capitalized (their counts are in each tab's checkboxes), with a
-		// More menu beside them.
+		// More menu beside them: three dots, the word only for screen readers.
 		await expect(sheet.getByRole('tab')).toHaveText(['Offers', 'Sales', 'Purchases', 'Photos']);
-		await expect(sheet.getByRole('button', { name: 'More' })).toBeVisible();
-		await expect(sheet.locator('[data-slot="checkbox-row"] label').first()).toHaveText(
-			/^\s*Order pickup\s*\d+\s*$/
-		);
-		// It opens on the Offers tab: pickups and deliveries.
+		const more = sheet.getByRole('button', { name: 'More' });
+		await expect(more).toBeVisible();
+		await expect(more.locator('svg')).toBeVisible();
+		await expect(more.getByText('More')).toHaveClass(/sr-only/);
+		// The checkboxes: delivery first, then pickup, then on-site, each counting its offers,
+		// its count one more space after its word.
+		const boxes = sheet.locator('[data-slot="checkbox-row"] label');
+		await expect(boxes).toHaveText([
+			/^\s*Order delivery\s*1\s*$/,
+			/^\s*Order pickup\s*2\s*$/,
+			/^\s*On-site menu\s*1\s*$/
+		]);
+		await expect(boxes.first().locator('span span')).toHaveClass(/ms-1/);
+		// It opens on the Offers tab: one card per offer.
 		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
-		await expect(sheet.locator('[data-pin-key="location:beaverton-farmers-market"]')).toContainText(
-			'Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26'
-		);
-		// Deliveries are cards that say when to order by.
-		await expect(
-			sheet.locator('[data-slot="explore-sheets-offer-card"][data-kind="delivery"]').first()
-		).toContainText('order by Mon 5pm');
+		await expect(sheet.locator('[data-slot="explore-sheets-offer-card"] h3')).toHaveText([
+			'Wholesale fresh sheet',
+			'CSA share',
+			'Farm stand and market booths'
+		]);
 		// Each buyer has a row of its latest orders: a day, then what was in it.
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
 		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
@@ -319,58 +338,103 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		await expect(sheets(page)).toHaveCount(1);
-		// A pickup's "N sellers offer pickup here" opens the market, with the other sellers.
-		await page
-			.locator('[data-pin-key="location:psu-farmers-market"]')
-			.locator('visible=true')
-			.getByRole('button', { name: /^\d+ sellers offer pickup here$/ })
+		// An offer's pickup names its place: the name opens the market, with the other sellers.
+		await sheets(page)
+			.last()
+			.locator('[data-slot="explore-sheets-offer-card"]')
+			.filter({ hasText: 'Wholesale fresh sheet' })
+			.getByRole('button')
 			.click();
 		await expect(sheets(page)).toHaveCount(2);
+		await sheets(page)
+			.last()
+			.locator('[data-pin-key="location:psu-farmers-market"]')
+			.getByRole('button', { name: 'PSU Farmers Market' })
+			.click();
+		await expect(sheets(page)).toHaveCount(3);
 		await expect(sheets(page).last()).toContainText('Sellers here');
 		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
 
 		await page.goBack();
-		await expect(sheets(page)).toHaveCount(1);
+		await expect(sheets(page)).toHaveCount(2);
 		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
 	});
 
-	test('offer cards say pickup or delivery and end in a button for ordering or the menu', async ({
+	test('an offer is one card however many ways it can be had, with one button', async ({
 		page
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
 		const offerCards = sheet.locator('[data-slot="explore-sheets-offer-card"]');
-		await expect(offerCards.first()).toBeVisible();
-		// No "Pickup" / "Delivery" group labels: each card's second line says which it is.
-		const beaverton = offerCards.filter({ hasText: 'Beaverton market pickup' });
-		await expect(beaverton).toContainText(/pickup\s*Saturdays 9am – 3pm/i);
-		await expect(
-			offerCards.filter({ hasText: 'Portland delivery (Wed)' }).getByRole('button')
-		).toHaveText('Order delivery');
-		await expect(beaverton.getByRole('button', { name: 'Order pickup' })).toBeVisible();
-		// The farm stand and restaurant can't be ordered online: it's on-site, with a menu, and
-		// its line says when it's open.
-		const farmPickup = offerCards.filter({ hasText: 'Farm pickup' });
-		await expect(farmPickup.getByRole('button', { name: 'On-site menu' })).toBeVisible();
-		await expect(farmPickup).toContainText(/open\s*Tue – Sat 10am – 5pm/i);
+		await expect(offerCards).toHaveCount(3);
+		// A line for each kind of way, delivery first; several ways are counted, with their
+		// days and towns.
+		const wholesale = offerCards.filter({ hasText: 'Wholesale fresh sheet' });
+		await expect(wholesale.locator('[data-way]')).toHaveText([
+			/^\s*3 deliveries ·\s*Tue – Thu · Portland, Corvallis and Albany\s*$/,
+			/^\s*3 pickups ·\s*Saturdays · Portland, Corvallis, Beaverton\s*$/
+		]);
+		const csa = offerCards.filter({ hasText: 'CSA share' });
+		await expect(csa.locator('[data-way]')).toHaveText([/^\s*8 pickups ·\s*Tue – Thu · /]);
+		const stand = offerCards.filter({ hasText: 'Farm stand and market booths' });
+		await expect(stand.locator('[data-way]')).toHaveText([
+			/^\s*On-site at 3 places ·\s*Tue – Sun · Philomath, Newport, Portland\s*$/
+		]);
+		// One button says how the offer can be had, in its first kind's color: gold when it
+		// can be delivered, else the primary amber for pickup, else brown (on-site only).
+		const buttonColor = (card: typeof wholesale) =>
+			card.getByRole('button').evaluate((button) => getComputedStyle(button).backgroundColor);
+		const themeColor = (variable: string) =>
+			page.evaluate((name) => {
+				const probe = document.createElement('span');
+				probe.style.backgroundColor = `var(${name})`;
+				document.body.append(probe);
+				const color = getComputedStyle(probe).backgroundColor;
+				probe.remove();
+				return color;
+			}, variable);
+		await expect(wholesale.getByRole('button')).toHaveText('Order for delivery or pickup');
+		expect(await buttonColor(wholesale)).toBe(await themeColor('--delivery'));
+		await expect(csa.getByRole('button')).toHaveText('Order for pickup');
+		expect(await buttonColor(csa)).toBe(await themeColor('--primary'));
+		await expect(stand.getByRole('button')).toHaveText('See on-site menu');
+		expect(await buttonColor(stand)).toBe(await themeColor('--on-site'));
 
-		// The tab's checkboxes: unticking "order delivery" leaves only the pickups.
-		const deliveries = sheet.locator(
-			'[data-slot="explore-sheets-offer-card"][data-kind="delivery"]'
-		);
-		await expect(deliveries).not.toHaveCount(0);
+		// The tab's checkboxes: an offer shows while any way it can be had is ticked. Without
+		// "order delivery" the fresh sheet stays (it can be picked up); without "order pickup"
+		// too, it goes, and so does the CSA share.
 		await sheet.getByRole('checkbox', { name: 'Order delivery' }).click();
-		await expect(deliveries).toHaveCount(0);
-		await expect(beaverton).toBeVisible();
+		await expect(wholesale).toBeVisible();
+		await sheet.getByRole('checkbox', { name: 'Order pickup' }).click();
+		await expect(wholesale).toHaveCount(0);
+		await expect(csa).toHaveCount(0);
+		await expect(stand).toBeVisible();
 		await sheet.getByRole('checkbox', { name: 'Order delivery' }).click();
-		await expect(deliveries).not.toHaveCount(0);
-		// Unticking "on-site menu" hides the menu-only offers, not the ones to order.
+		await expect(wholesale).toBeVisible();
+		// The pins follow each way's own kind: the fresh sheet's card is back, but its pickups'
+		// markets stay off the map until "order pickup" is ticked again.
+		const withoutPickups = await pinCount(page);
+		await sheet.getByRole('checkbox', { name: 'Order pickup' }).click();
+		await expect(csa).toBeVisible();
+		await expect.poll(() => pinCount(page)).toBeGreaterThan(withoutPickups);
+		// Unticking "on-site menu" hides the on-site offer, not the ones to order.
 		await sheet.getByRole('checkbox', { name: 'On-site menu' }).click();
-		await expect(farmPickup).toHaveCount(0);
-		await expect(beaverton).toBeVisible();
+		await expect(stand).toHaveCount(0);
+		await expect(wholesale).toBeVisible();
+
+		// An offer that can be had all three ways says so; one way of a kind says when, its
+		// order deadline and where.
+		await open(page, '/@kiyokawa-family-orchards');
+		const orchard = sheets(page).last().locator('[data-slot="explore-sheets-offer-card"]');
+		await expect(orchard.getByRole('button')).toHaveText(
+			'Order for delivery, pickup, or see on-site menu'
+		);
+		await expect(orchard.locator('[data-way="order-pickup"]')).toHaveText(
+			/^\s*Pickup\s*Saturdays 8:30am – 2pm · order by Thu 5pm · Portland, OR\s*$/
+		);
 	});
 
-	test("a business page's name keeps its capitals and its tabs stick while it scrolls", async ({
+	test("a business page's name keeps its capitals; its tabs and checkboxes stick while it scrolls", async ({
 		page
 	}) => {
 		await open(page, '/@del-alma');
@@ -383,15 +447,38 @@ test.describe('Explore list and sheets, wide', () => {
 
 		await open(page, '/@gathering-together-farm');
 		const farm = sheets(page).last();
+		await farm.getByRole('tab', { name: 'Sales' }).click();
+		// The header (tabs, the tab's checkboxes) ends in a divider, stuck or not.
 		const bar = farm.locator('[data-slot="explore-sheets-business-tabs"]');
 		await expect(bar).not.toHaveAttribute('data-stuck');
+		await expect(bar).toHaveCSS('border-bottom-width', '1px');
 		await farm
 			.locator('[data-slot="side-panel-layer-content"]')
 			.evaluate((content) => (content.scrollTop = 1500));
 		await expect(bar).toHaveAttribute('data-stuck');
 		await expect(farm.getByRole('tab', { name: 'Offers' })).toBeInViewport();
-		await farm.getByRole('tab', { name: 'Sales' }).click();
-		await expect(farm.getByRole('tab', { name: 'Sales' })).toHaveAttribute('aria-selected', 'true');
+		await expect(farm.getByRole('checkbox', { name: 'Restaurants' })).toBeInViewport();
+		// Stuck, the tabs touch the title row, whose own room under the name is the room over
+		// them; the room under them (to the checkboxes, and on to the divider) is about the same.
+		const gaps = await farm.evaluate((layer) => {
+			const box = (selector: string) => layer.querySelector(selector)!.getBoundingClientRect();
+			const title = box('[data-slot="pane-header"]');
+			const tabs = box('[data-slot="tabs-list"]');
+			const boxes = box('[data-slot="checkbox-row"]');
+			const header = box('[data-slot="explore-sheets-business-tabs"]');
+			return {
+				overTabs: tabs.top - title.bottom,
+				underTabs: boxes.top - tabs.bottom,
+				underBoxes: header.bottom - boxes.bottom
+			};
+		});
+		expect(gaps.overTabs).toBe(0);
+		expect(Math.abs(gaps.underTabs - gaps.underBoxes)).toBeLessThanOrEqual(1);
+		await farm.getByRole('tab', { name: 'Purchases' }).click();
+		await expect(farm.getByRole('tab', { name: 'Purchases' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 	});
 
 	test("a business page opens on its cover, with people's reviews, Photos and About", async ({
@@ -403,6 +490,12 @@ test.describe('Explore list and sheets, wide', () => {
 		// the cover has scrolled up under it.
 		await expect(sheet.locator('[data-layer-cover]')).toBeVisible();
 		await expect(sheet.locator('[data-slot="explore-sheets-business-logo"]')).toBeVisible();
+		// The logo sits wholly on the photo, in its bottom left corner (Joe, 2026-12-16).
+		const photo = (await sheet.locator('[data-layer-cover]').boundingBox())!;
+		const logo = (await sheet.locator('[data-slot="explore-sheets-business-logo"]').boundingBox())!;
+		expect(logo.y).toBeGreaterThan(photo.y);
+		expect(logo.y + logo.height).toBeLessThan(photo.y + photo.height);
+		expect(logo.width).toBe(48);
 		const title = sheet.getByRole('heading', { level: 2 });
 		await expect(title).toHaveCSS('opacity', '0');
 		await sheet
@@ -429,6 +522,10 @@ test.describe('Explore list and sheets, wide', () => {
 
 		// More ▾ → About: what it is, its address and website, with More shown as the tab.
 		await sheet.getByRole('button', { name: 'More' }).click();
+		// Each choice has its icon on its left.
+		const choices = page.getByRole('menuitem');
+		await expect(choices.first()).toBeVisible();
+		await expect(choices.locator('svg')).toHaveCount(await choices.count());
 		await page.getByRole('menuitem', { name: 'About' }).click();
 		await expect(sheet.locator('[data-slot="explore-sheets-business-about"]')).toContainText(
 			'Corvallis, OR'
@@ -453,35 +550,78 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect.poll(() => pinCount(page)).toBe(allPins);
 	});
 
-	test("an offer's card opens its sheet on top and moves the map to the pickup", async ({
-		page
-	}) => {
+	test("an offer's card opens its sheet, where one way to get it is picked", async ({ page }) => {
 		await open(page, '/@gathering-together-farm');
-		const beaverton = sheets(page)
-			.last()
-			.locator('[data-slot="explore-sheets-offer-card"]')
-			.filter({ hasText: 'Beaverton market pickup' });
-		// A click on the card (not its button) opens the offer, not the market.
-		await beaverton.locator('h3').click();
+		const offerCards = sheets(page).last().locator('[data-slot="explore-sheets-offer-card"]');
+		// A click on the card (not its button) opens the offer.
+		await offerCards.filter({ hasText: 'Wholesale fresh sheet' }).locator('h3').click();
 		await expect(sheets(page)).toHaveCount(2);
-		await expect(sheets(page).last()).toHaveAttribute('aria-label', 'Beaverton market pickup');
-		await expect(sheets(page).last()).toContainText('The order sheet goes here');
+		const offer = sheets(page).last();
+		await expect(offer).toHaveAttribute('aria-label', 'Wholesale fresh sheet');
 		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
-		// Only the pickup's place and the farm are on the map.
-		await expect.poll(() => pinCount(page)).toBe(2);
+		// Every way to get it is a row to pick, deliveries first, then pickups, each with its
+		// own days, order deadline and place.
+		const ways = offer.locator('[data-slot="explore-sheets-offer-way"]');
+		await expect(ways).toHaveCount(6);
+		await expect(offer.getByRole('radiogroup', { name: 'How to get it' })).toBeVisible();
+		await expect(ways.first()).toHaveAttribute('data-way', 'order-delivery');
+		await expect(ways.first()).toContainText('Portland delivery (Wed)');
+		await expect(ways.first()).toContainText('Wednesdays 8am – 12pm');
+		await expect(ways.first()).toContainText('order by Mon 5pm');
+		await expect(ways.first()).toContainText('to Portland · $150 minimum · free delivery');
+		const beaverton = ways.filter({ hasText: 'Beaverton market pickup' });
+		await expect(beaverton).toHaveAttribute('data-way', 'order-pickup');
+		await expect(beaverton).toContainText('Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26');
+		await expect(beaverton).toContainText('order by Thu 5pm');
+		await expect(beaverton).toContainText(/At\s*Beaverton Farmers Market\s*· Beaverton, OR/);
+		// Nothing is picked yet: the order sheet asks for a way first.
+		await expect(offer.getByRole('radio', { checked: true })).toHaveCount(0);
+		await expect(offer).toContainText('The order sheet goes here');
+		await expect(offer).toContainText('Pick how to get it above');
+		// Only the places it can be picked up at, and the farm, are on the map.
+		await expect.poll(() => pinCount(page)).toBe(4);
 
-		await closeButton(page, 'Beaverton market pickup').click();
+		// Picking a way: its row, and the order sheet is for it.
+		await offer.getByRole('radio', { name: /Beaverton market pickup/ }).click();
+		await expect(beaverton).toHaveAttribute('data-picked');
+		await expect(offer.getByRole('radio', { checked: true })).toHaveCount(1);
+		await expect(offer).toContainText('For Beaverton market pickup');
+		// A click anywhere on another row picks that one instead.
+		await ways.first().getByText('Wednesdays 8am – 12pm').click();
+		await expect(ways.first()).toHaveAttribute('data-picked');
+		await expect(beaverton).not.toHaveAttribute('data-picked');
+		await expect(offer).toContainText('For Portland delivery (Wed)');
+
+		await closeButton(page, 'Wholesale fresh sheet').click();
+		await expect(sheets(page)).toHaveCount(1);
+		// Reopening it keeps the way picked.
+		await offerCards.filter({ hasText: 'Wholesale fresh sheet' }).getByRole('button').click();
+		await expect(sheets(page)).toHaveCount(2);
+		await expect(sheets(page).last()).toContainText('For Portland delivery (Wed)');
+		await closeButton(page, 'Wholesale fresh sheet').click();
 		await expect(sheets(page)).toHaveCount(1);
 
-		// A menu-only (on-site only) offer's button opens its menu.
+		// An on-site (menu-only) offer's button opens its menu; its places say when they're open.
+		await offerCards
+			.filter({ hasText: 'Farm stand and market booths' })
+			.getByRole('button', { name: 'See on-site menu' })
+			.click();
+		await expect(sheets(page)).toHaveCount(2);
+		const stand = sheets(page).last();
+		await expect(stand).toContainText('The menu goes here');
+		await expect(
+			stand.locator('[data-slot="explore-sheets-offer-way"]').filter({ hasText: 'Farm pickup' })
+		).toContainText(/Open\s*Tue – Sat 10am – 5pm/);
+
+		// An offer with one way to get it has it picked already.
+		await open(page, '/@helvetia-creamery');
 		await sheets(page)
 			.last()
 			.locator('[data-slot="explore-sheets-offer-card"]')
-			.filter({ hasText: 'Farm pickup' })
-			.getByRole('button', { name: 'On-site menu' })
+			.getByRole('button')
 			.click();
-		await expect(sheets(page)).toHaveCount(2);
-		await expect(sheets(page).last()).toContainText('The menu goes here');
+		await expect(sheets(page).last().getByRole('radio')).toHaveCount(1);
+		await expect(sheets(page).last().getByRole('radio', { checked: true })).toHaveCount(1);
 	});
 
 	test('a business page opened from a link closes to the list', async ({ page }) => {

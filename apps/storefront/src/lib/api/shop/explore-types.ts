@@ -4,7 +4,12 @@
  *
  * Coordinates are GeoJSON's [longitude, latitude] everywhere.
  */
-import type { BusinessKind, DemoSchedule, LocationKind } from '../demo-data/types.ts';
+import type {
+	BusinessKind,
+	DemoOrderDeadline,
+	DemoSchedule,
+	LocationKind
+} from '../demo-data/types.ts';
 
 export type { BusinessKind, LocationKind };
 
@@ -13,6 +18,12 @@ export type { BusinessKind, LocationKind };
  * year). Wall-clock times at the pickup, e.g. Saturdays 09:00–15:00, 2026-06-13 to 2026-11-21.
  */
 export type PickupSchedule = DemoSchedule;
+
+/**
+ * When orders close for a pickup or a delivery: how many days before its day, at what time
+ * ("HH:MM", wall-clock at the seller). Each fulfillment option has its own (Joe, 2026-12-16).
+ */
+export type OrderDeadline = DemoOrderDeadline;
 
 /** One recent order between two businesses: when, and what was in it. */
 export type ExploreOrder = {
@@ -67,14 +78,14 @@ export type ExploreBusiness = {
 	 * doesn't sell, so the card leaves the line out.
 	 */
 	sells: {
-		/** Its pickup options that can be ordered on yaycsa (markets, CSA spots). */
-		pickup: number;
-		/** Its delivery options that can be ordered on yaycsa. */
-		delivery: number;
 		/**
-		 * Its on-site options: menu-only, bought in person (a farm stand, a restaurant), counted
-		 * on their own as "on-site menu" (Joe, 2026-12-16).
+		 * How many of its offers can be ordered on yaycsa for delivery, for pickup (markets, CSA
+		 * spots), and how many can be had on-site (menu-only, bought in person: a farm stand, a
+		 * restaurant). An offer with several ways counts under each (Joe, 2026-12-16), like the
+		 * checkboxes on its page's Offers tab.
 		 */
+		delivery: number;
+		pickup: number;
 		onSite: number;
 		/**
 		 * The orders it has sold, by the kind of buyer (the kind it passes the food on as).
@@ -87,7 +98,7 @@ export type ExploreBusiness = {
 	 * Orders, not businesses (Joe, 2026-11-28).
 	 */
 	buys: KindCounts | null;
-	/** Its pickup and delivery options, for its card's Offers row (Joe, 2026-11-28). */
+	/** Its offers, for its card's Offers row (Joe, 2026-11-28; one mini card per offer, 2026-12-16). */
 	offers: ExploreOffer[];
 	/** Its latest sales to any business, newest first, each naming the buyer (`partner`). */
 	recentSales: ExploreOrder[];
@@ -173,7 +184,7 @@ export type ExploreDelivery = {
 	/** The delivery window, "HH:MM", or null if not given. */
 	window: { from: string; to: string } | null;
 	/** The order deadline: how many days before the delivery day, at what time ("HH:MM"). */
-	orderBy: { daysBefore: number; time: string } | null;
+	orderBy: OrderDeadline | null;
 	/** Where it delivers, as the seller says it, e.g. "Portland". */
 	area: string | null;
 	/** The smallest order it delivers, in cents; null for none. */
@@ -185,19 +196,55 @@ export type ExploreDelivery = {
 };
 
 /**
- * One way to get a business's food, as a mini card in its Offers row: a pickup (its name,
- * the place, when it's open) or a delivery (its details).
+ * One of a business's offers as a mini card in its card's Offers row (Joe, 2026-12-16): its
+ * name ("Wholesale fresh sheet") and how many ways there are to get it, by kind. An offer is
+ * one list of items with its prices and amounts; its ways (fulfillment options) each have
+ * their own days and order deadline, and the buyer picks one when ordering.
  */
-export type ExploreOffer =
+export type ExploreOffer = {
+	/** As the seller names it. Unique per seller. */
+	name: string;
+	/** Its deliveries, its pickups that can be ordered, and its on-site (menu-only) places. */
+	delivery: number;
+	pickup: number;
+	onSite: number;
+};
+
+/**
+ * One way to get an offer (a fulfillment option, Joe 2026-12-16): a pickup at a place, or a
+ * delivery, each with its own days and order deadline.
+ */
+export type ExploreOfferOption =
 	| {
 			kind: 'pickup';
+			/** As the seller names it, e.g. "PSU market pickup". Unique per seller. */
 			name: string;
-			placeName: string;
+			/** The place it's at (a market, a pickup spot, the business's own place). */
+			place: ExplorePlaceCard;
+			/** When it's open; null if the seller hasn't said. */
 			schedule: PickupSchedule | null;
-			/** False for an on-site (menu-only) pickup: its mini card says "on-site menu". */
+			/** When orders close; null for an on-site one, or if the seller hasn't said. */
+			orderBy: OrderDeadline | null;
+			/**
+			 * True when it can be ordered on yaycsa; false for an on-site (menu-only) one: buyers
+			 * see what it usually has, come by and buy in person.
+			 */
 			ordersOnline: boolean;
 	  }
 	| ({ kind: 'delivery' } & ExploreDelivery);
+
+/**
+ * One of a business's offers on its page (Joe, 2026-12-16): its name, its photos, and every
+ * way to get it, in the seller's order. Its card and its own sheet show these.
+ */
+export type ExploreOfferDetail = {
+	/** As the seller names it, e.g. "Wholesale fresh sheet". Unique per seller. */
+	name: string;
+	/** Photo links the seller put on the offer, best first; maybe none. */
+	photos: string[];
+	/** The ways to get it: at least one. */
+	options: ExploreOfferOption[];
+};
 
 /**
  * The groups on a business page's Sales and Purchases tabs: each kind of business, and people
@@ -236,23 +283,17 @@ export type ExplorePersonReview = {
 };
 
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
-export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point'> & {
+export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point' | 'offers'> & {
 	/** Its main location, or null if it has none. */
 	point: [number, number] | null;
 	/** Its own website, if it has one. */
 	website: string | null;
 	/**
-	 * Its pickup options, each at a place: the option's name (e.g. "PSU market pickup"), when
-	 * it's open (null if the seller hasn't said) and whether it can be ordered on yaycsa (false
-	 * for a menu-only offer).
+	 * Its offers in full (Joe, 2026-12-16), in the seller's order: each with every way to get
+	 * it (pickups at their places, deliveries), for the Offers tab's cards and the offers' own
+	 * sheets.
 	 */
-	pickups: (ExplorePlaceCard & {
-		optionName: string;
-		schedule: PickupSchedule | null;
-		ordersOnline: boolean;
-	})[];
-	/** Its delivery options. */
-	deliveries: ExploreDelivery[];
+	offers: ExploreOfferDetail[];
 	/**
 	 * How many orders it has sold and bought, counted when asked (no stored counts), for the
 	 * Sales and Purchases tabs' numbers (Joe, 2026-11-28).

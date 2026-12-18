@@ -1,73 +1,69 @@
 <!--
-	One of a business's offers as a card on its Offers tab (Joe, 2026-12-01), top to bottom:
-	- its name as the seller wrote it on the left ("PSU market pickup", "Portland delivery
-	  (Wed)"); on the right a pickup's town and how far away it is ("Portland, OR · 68 mi"), or
-	  the area a delivery covers ("Portland");
-	- its lines (ExploreSheetsOfferLines): "pickup Saturdays 9am – 3pm …" with a pin, or
-	  "delivery …" with a truck, then a delivery's deadline and money;
-	- a pickup's "11 sellers offer pickup here" when it's more than one: it opens the place's
-	  sheet, with the other sellers there;
-	- the place's photos, when it has some;
-	- its button on the right, sized to its words, in its kind's color like its checkbox and
-	  with its kind's icon first (Joe, 2026-12-16): "order pickup" in the primary amber with a
-	  pin, "order delivery" in gold with a truck, "on-site menu" (menu-only) in brown with a
-	  basket.
-	A click anywhere else on the card does what its button does: open the offer's sheet (for a
-	pickup the map moves to the place). The button is how the keyboard gets there, so the card
-	itself takes no focus. With a mouse, pointing at a pickup's card calls `onhover` with its
-	place's pin; `highlighted` (that pin is pointed at) grows it a little.
+	One of a business's offers as a card on its Offers tab (Joe, 2026-12-01; one card per offer
+	however many ways it can be had, 2026-12-16), top to bottom:
+	- its name as the seller wrote it ("Wholesale fresh sheet", "CSA share");
+	- a line for each kind of way to get it, delivery first, then pickup, then on-site, each
+	  after its icon (a truck, a pin, a basket). One way of a kind says when, its order
+	  deadline and where: "delivery Wednesdays 8am – 12pm · order by Mon 5pm · Portland".
+	  Several are counted, with their days and towns: "8 pickups · Tue – Thu · Corvallis,
+	  Newport, Portland" (waySummary). Each way's own days and deadline are on the offer's
+	  sheet;
+	- its button on the right, sized to its words, saying how it can be had: "order for
+	  delivery or pickup", "order for delivery, pickup, or see on-site menu", "see on-site
+	  menu". Its color and icon are its first kind's: gold with a truck when it can be
+	  delivered, else the primary amber with a pin when it can be ordered for pickup, else
+	  brown with a basket (on-site only).
+	A click anywhere on the card does what its button does: open the offer's sheet, where the
+	buyer picks the way. The button is how the keyboard gets there, so the card itself takes no
+	focus. It grows a little while one of its places' pins is pointed at on the map
+	(`highlightedKey`); with a mouse, pointing at a card with just one place calls `onhover`
+	with that place's pin.
 -->
 <script lang="ts">
-	import { metersBetween } from '#lib/api/shop/explore-geo.ts';
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
+	import { exploreCardClass } from '#lib/components/bundles/explore-results/index.ts';
+	import { offerBoxLooks } from './explore-sheets-filters.svelte.ts';
 	import {
-		distanceText,
-		exploreCardClass,
-		ExploreResultsPhotos
-	} from '#lib/components/bundles/explore-results/index.ts';
-	import { offerBoxLooks, offerBoxOf } from './explore-sheets-filters.svelte.ts';
-	import ExploreSheetsOfferLines from './explore-sheets-offer-lines.svelte';
-	import { offerActionText, type SheetOffer } from './explore-sheets-offers.ts';
+		offerActionText,
+		offerBoxesOf,
+		optionsIn,
+		waySummary,
+		type SheetOffer
+	} from './explore-sheets-offers.ts';
 	import { locationPinKey } from './explore-sheets-pins.ts';
 
 	let {
 		offer,
-		from = null,
-		highlighted = false,
+		highlightedKey = null,
 		onopen,
-		onopenplace,
 		onhover
 	}: {
 		offer: SheetOffer;
-		/** Where a pickup's distance is measured from (the map's center); null for none. */
-		from?: [number, number] | null;
-		/** True while its pickup's pin is pointed at on the map. */
-		highlighted?: boolean;
+		/** The pin pointed at on the map (e.g. "location:psu-farmers-market"), or null. */
+		highlightedKey?: string | null;
 		/** Open the offer's sheet (its key). */
 		onopen: (key: string) => void;
-		/** "N sellers offer pickup here" was clicked: open the place's sheet (its key). */
-		onopenplace: (key: string) => void;
-		/** The mouse moved onto a pickup's card (its place's pin key) or off it (null). */
+		/** The mouse moved onto a card with one place (that place's pin key) or off it (null). */
 		onhover?: (key: string | null) => void;
 	} = $props();
 
-	/** A pickup's place pin key, which lights up with the card; null for a delivery (no pin). */
-	const pinKey = $derived(offer.kind === 'pickup' ? locationPinKey(offer.pickup.key) : null);
+	/** The kinds of way it can be had, delivery first: one line each, and the button's words. */
+	const boxes = $derived(offerBoxesOf(offer));
 
-	/**
-	 * Top right: a pickup's town and distance ("Portland, OR · 68 mi"), or the area a delivery
-	 * covers ("Portland"). '' when neither is known.
-	 */
-	const corner = $derived.by(() => {
-		if (offer.kind === 'delivery') return offer.delivery.area ?? '';
-		const { pickup } = offer;
-		const town = [pickup.city, pickup.region].filter(Boolean).join(', ');
-		const meters = pickup.distanceMeters ?? (from ? metersBetween(from, pickup.point) : null);
-		return [town, meters === null ? '' : distanceText(meters)].filter(Boolean).join(' · ');
-	});
+	/** Its first kind's color and icon, for its button; undefined only if it has no way at all. */
+	const look = $derived(boxes[0] ? offerBoxLooks[boxes[0]] : undefined);
 
-	/** Its kind's color and icon (on-site, pickup or delivery), for its button. */
-	const look = $derived(offerBoxLooks[offerBoxOf(offer)]);
+	/** The pins of the places it can be picked up or bought on-site at, each once. */
+	const pinKeys = $derived([
+		...new Set(
+			offer.options.flatMap((option) =>
+				option.kind === 'pickup' ? [locationPinKey(option.place.key)] : []
+			)
+		)
+	]);
+
+	/** True while one of its places' pins is pointed at on the map: the card grows a little. */
+	const highlighted = $derived(highlightedKey !== null && pinKeys.includes(highlightedKey));
 
 	/** A click on the card outside its buttons (they do their own thing) opens the offer. */
 	function cardClick(event: MouseEvent) {
@@ -75,10 +71,14 @@
 		onopen(offer.key);
 	}
 
-	/** The mouse moved onto the card (`on`) or off it: a pickup's pin lights up with it. */
+	/**
+	 * The mouse moved onto the card (`on`) or off it: with just one place, its pin lights up
+	 * with it (several places can't all light up: the map points at one pin at a time).
+	 */
 	function pointed(event: PointerEvent, on: boolean) {
-		if (event.pointerType !== 'mouse' || !pinKey) return;
-		onhover?.(on ? pinKey : null);
+		const [onlyPin] = pinKeys;
+		if (event.pointerType !== 'mouse' || pinKeys.length !== 1 || !onlyPin) return;
+		onhover?.(on ? onlyPin : null);
 	}
 </script>
 
@@ -86,46 +86,44 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
 	data-slot="explore-sheets-offer-card"
-	data-kind={offer.kind}
-	data-pin-key={pinKey ?? undefined}
+	data-ways={boxes.join(' ')}
 	data-highlighted={highlighted || undefined}
 	onclick={cardClick}
 	onpointerenter={(event) => pointed(event, true)}
 	onpointerleave={(event) => pointed(event, false)}
 	class={exploreCardClass}
 >
-	<div class="flex items-start justify-between gap-3">
-		<h3
-			class="min-w-0 font-heading text-base leading-snug font-bold text-sidebar-foreground normal-case"
-		>
-			{offer.name}
-		</h3>
-		<!-- Towns and areas keep their capitals. -->
-		{#if corner}<p class="shrink-0 pt-0.5 normal-case">{corner}</p>{/if}
-	</div>
-	<ExploreSheetsOfferLines {offer} />
-	{#if offer.kind === 'pickup' && offer.pickup.sellerCount > 1}
-		{@const placeKey = offer.pickup.key}
-		<button
-			type="button"
-			class="w-fit text-start text-link underline-offset-4 hover:underline"
-			onclick={() => onopenplace(placeKey)}
-		>
-			{offer.pickup.sellerCount} sellers offer pickup here
-		</button>
-	{/if}
-	{#if offer.kind === 'pickup' && offer.pickup.photos.length > 0}
-		<div class="mt-2">
-			<ExploreResultsPhotos photos={offer.pickup.photos} />
-		</div>
-	{/if}
+	<h3 class="font-heading text-base leading-snug font-bold text-sidebar-foreground normal-case">
+		{offer.name}
+	</h3>
+	{#each boxes as box (box)}
+		{@const Icon = offerBoxLooks[box].icon}
+		{@const summary = waySummary(box, optionsIn(offer, box))}
+		<!-- Days, months, towns and areas keep their capitals; the first words don't. -->
+		<p data-way={box} class="flex items-start gap-1 text-sidebar-foreground/85">
+			<Icon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<span>
+				{summary.lead}
+				{#if summary.details}<span class="normal-case">{summary.details}</span>{/if}
+			</span>
+		</p>
+	{/each}
 	<!--
-		Each kind of offer in its color (Joe, 2026-12-01/16), the same as its checkbox: an
-		on-site menu brown, a pickup the primary amber, a delivery gold, so they tell apart at a
-		glance; sized to its words, on the right, its kind's icon first (offerBoxLooks).
+		One button for the whole offer, in its first kind's color (Joe, 2026-12-16: delivery,
+		then pickup, then on-site), sized to its words, on the right, that kind's icon first.
+		Its words can be long ("order for delivery, pickup, or see on-site menu"), so on a
+		narrow card they wrap onto a second line instead of running off the card.
 	-->
-	<Button class={['mt-2 self-end', look.button]} onclick={() => onopen(offer.key)}>
-		<look.icon data-icon="inline-start" aria-hidden="true" />
-		{offerActionText(offer)}
-	</Button>
+	{#if look}
+		<Button
+			class={[
+				'mt-2 h-auto min-h-8 max-w-full self-end py-1.5 text-start whitespace-normal',
+				look.button
+			]}
+			onclick={() => onopen(offer.key)}
+		>
+			<look.icon data-icon="inline-start" aria-hidden="true" />
+			{offerActionText(offer)}
+		</Button>
+	{/if}
 </div>

@@ -1,14 +1,12 @@
 <!--
 	A business's Offers on its card (Joe, 2026-11-28), like its Sales and Purchases rows: the
-	counted line as the title ("Offers: pickup 11 · delivery 3 · on-site menu 3"), then a row of
-	mini cards that scrolls sideways, one per way to get its food:
-	- a pickup: "Pickup" with a pin, its name ("PSU market pickup"), its days and hours
-	  ("Saturdays 8:30am – 2pm"), and its season if it has one ("Jun 13 – Nov 21 ’26");
-	- an on-site one (menu-only, bought in person): the same, but "On-site menu" with a basket
-	  (Joe, 2026-12-16);
-	- a delivery: "Delivery" with a truck, its name, its days and window, and its order deadline
-	  ("order by Mon 5pm").
-	Names, days and months keep their capitals. Nothing when it offers nothing.
+	counted line as the title ("Offers: delivery 1 · pickup 2 · on-site menu 1"), then a row of
+	mini cards that scrolls sideways, one per offer (Joe, 2026-12-16: an offer is one list of
+	items, and it can be had several ways): its name ("Wholesale fresh sheet"), then a line for
+	each kind of way to get it, with how many: "delivery 3" (a truck), "pickup 3" (a pin),
+	"on-site menu 1" (a basket; menu-only, bought in person). Delivery first, then pickup, then
+	on-site, like a business page's checkboxes. Names keep their capitals. Nothing when it
+	offers nothing.
 -->
 <script lang="ts">
 	import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
@@ -18,14 +16,13 @@
 	import { exploreMiniCardClass, exploreRowClass } from './explore-results-card-style.ts';
 	import ExploreResultsLabeledLine from './explore-results-labeled-line.svelte';
 	import type { LabeledLine } from './explore-results-lines.ts';
-	import { deliveryWhenText, orderByText, scheduleParts } from './explore-results-schedules.ts';
 
 	let {
 		offers,
 		line,
 		label
 	}: {
-		/** Its pickups and deliveries. */
+		/** Its offers, each with how many ways there are to get it. */
 		offers: ExploreOffer[];
 		/** The title: its Offers line (null when it has none). */
 		line: LabeledLine;
@@ -33,18 +30,16 @@
 		label: string;
 	} = $props();
 
-	/** What an offer is, over its name: "Pickup", "Delivery", or "On-site menu" (menu-only). */
-	function kindOf(offer: ExploreOffer): string {
-		if (!offer.ordersOnline) return 'On-site menu';
-		return offer.kind === 'pickup' ? 'Pickup' : 'Delivery';
-	}
-
-	/** An offer's lines under its name: when, then its season or order deadline. */
-	function detailsOf(offer: ExploreOffer): string[] {
-		if (offer.kind === 'delivery') return [deliveryWhenText(offer), orderByText(offer)];
-		if (!offer.schedule) return [offer.placeName];
-		const { when, season } = scheduleParts(offer.schedule);
-		return [when, season];
+	/**
+	 * An offer's lines under its name: each kind of way to get it that it has, with its icon
+	 * and how many, delivery first.
+	 */
+	function waysOf(offer: ExploreOffer) {
+		return [
+			{ word: 'Delivery', count: offer.delivery, icon: TruckIcon },
+			{ word: 'Pickup', count: offer.pickup, icon: MapPinIcon },
+			{ word: 'On-site menu', count: offer.onSite, icon: BasketIcon }
+		].filter((way) => way.count > 0);
 	}
 </script>
 
@@ -53,23 +48,17 @@
 		{#if line}<ExploreResultsLabeledLine {line} />{/if}
 		{#if offers.length > 0}
 			<ul aria-label={label} class={exploreRowClass}>
-				{#each offers as offer (`${offer.kind}:${offer.name}`)}
-					<!-- A basket for on-site, like a business page's offer cards (Joe, 2026-12-16). -->
-					{@const Icon = !offer.ordersOnline
-						? BasketIcon
-						: offer.kind === 'pickup'
-							? MapPinIcon
-							: TruckIcon}
+				{#each offers as offer (offer.name)}
 					<li class={exploreMiniCardClass}>
-						<p class="flex items-center gap-1 text-muted-foreground">
-							<Icon class="size-3 shrink-0" aria-hidden="true" />
-							{kindOf(offer)}
-						</p>
 						<p class="font-semibold whitespace-nowrap text-sidebar-foreground normal-case">
 							{offer.name}
 						</p>
-						{#each detailsOf(offer).filter(Boolean) as detail (detail)}
-							<p class="whitespace-nowrap text-sidebar-foreground/85 normal-case">{detail}</p>
+						{#each waysOf(offer) as way (way.word)}
+							<p class="flex items-center gap-1 whitespace-nowrap text-sidebar-foreground/85">
+								<way.icon class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+								{way.word}
+								{way.count}
+							</p>
 						{/each}
 					</li>
 				{/each}

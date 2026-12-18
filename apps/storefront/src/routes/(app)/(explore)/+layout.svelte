@@ -15,9 +15,10 @@
 	Opening a business (a card, a pin, a search suggestion) goes to /@slug and slides its
 	sheet over the list (SidePanelLayer): over the panel on a wide screen, a new bottom sheet
 	on a narrow one. Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
-	and so does each of its offers (Joe, 2026-12-01: its card or its "order for …" / "see menu"
-	button; for a pickup the map moves to the place), so sheets stack; ✕ or Back closes them one
-	at a time. The stack lives in the history (page.state.exploreLayers), so Back works; a
+	and so does each of its offers (Joe, 2026-12-01: its card or its "order for …" button; the
+	map moves to the places it can be picked up at, and picking one of its ways there centers
+	the map on that place, Joe 2026-12-16), so sheets stack; ✕ or Back closes them one at a
+	time. The stack lives in the history (page.state.exploreLayers), so Back works; a
 	market's or an offer's sheet doesn't change the address yet.
 	While a sheet is open, the map shows only its pins (the business bigger with a ring, its
 	activity by kind, markets and pickup spots in stone gray), with its own pin in the middle,
@@ -89,6 +90,7 @@
 		businessPinKey,
 		businessPins,
 		BusinessSheetFilters,
+		chosenOption,
 		ExploreSheetsBusiness,
 		ExploreSheetsOffer,
 		ExploreSheetsPlace,
@@ -96,8 +98,10 @@
 		explorePinTones,
 		findOffer,
 		listPins,
+		locationPinKey,
 		offerPins,
 		offerSheetId,
+		optionKey,
 		placePins,
 		readOfferSheetId
 	} from '#lib/components/bundles/explore-sheets/index.ts';
@@ -323,6 +327,36 @@
 	}
 
 	/**
+	 * The way picked on each offer's sheet (Joe, 2026-12-16: an offer can be had several ways,
+	 * and the buyer picks one), by the sheet's id: the way's key (optionKey). Kept while the
+	 * page is open, like the checkboxes, so reopening an offer keeps its pick. An offer that
+	 * isn't here has nothing picked yet (or just one way, which counts as picked).
+	 */
+	let offerPicks = $state<Record<string, string>>({});
+
+	/**
+	 * The way picked on an offer's sheet: the person's pick, or the offer's only way. null
+	 * while it has several and none is picked, or while the offer is loading.
+	 */
+	function pickedOptionOf(layer: Layer) {
+		const { offer } = offerOf(layer);
+		return offer ? chosenOption(offer, offerPicks[layer.id]) : null;
+	}
+
+	/**
+	 * A way was picked on an offer's sheet (its row, or its pin on the map): remember it, and
+	 * for a pickup or an on-site place, center the part of the map you can see on the place,
+	 * keeping the zoom. Its pin grows with a ring (offerPins). A delivery leaves the map alone.
+	 */
+	function pickOption(layer: Layer, key: string) {
+		offerPicks = { ...offerPicks, [layer.id]: key };
+		const picked = pickedOptionOf(layer);
+		if (picked?.kind === 'pickup') {
+			mapView?.centerOn(picked.place.point, { coverBottom: sheetCover() });
+		}
+	}
+
+	/**
 	 * Each business page's checkboxes (Joe, 2026-12-01/14), by slug, made the first time
 	 * they're asked for: its sheet ticks them, and its pins (and its offers' pins) follow them.
 	 * Kept while the page is open, so reopening a business keeps what was ticked. A plain Map:
@@ -362,7 +396,9 @@
 		}
 		if (topLayer.kind === 'offer') {
 			const { detail, offer } = offerOf(topLayer);
-			return detail && offer ? offerPins(detail, offer, filtersFor(detail.slug)) : null;
+			if (!detail || !offer) return null;
+			const picked = pickedOptionOf(topLayer);
+			return offerPins(detail, offer, filtersFor(detail.slug), picked ? optionKey(picked) : null);
 		}
 		const detail = placeDetails[topLayer.id];
 		return detail ? placePins(detail) : null;
@@ -399,16 +435,16 @@
 
 	/**
 	 * A sheet's title was clicked: center the part of the map you can see on its business or
-	 * place (an offer's pickup place, or a delivery's business), keeping the zoom (Joe,
-	 * 2026-11-28). Nothing while it's loading or has no place.
+	 * place (for an offer, the place of the way picked on its sheet, or else its business),
+	 * keeping the zoom (Joe, 2026-11-28). Nothing while it's loading or has no place.
 	 */
 	function centerOnLayer(layer: Layer) {
 		let point: [number, number] | null | undefined;
 		if (layer.kind === 'business') point = businessDetails[layer.id]?.point;
 		else if (layer.kind === 'location') point = placeDetails[layer.id]?.point;
 		else {
-			const { detail, offer } = offerOf(layer);
-			point = offer?.kind === 'pickup' ? offer.pickup.point : detail?.point;
+			const picked = pickedOptionOf(layer);
+			point = picked?.kind === 'pickup' ? picked.place.point : offerOf(layer).detail?.point;
 		}
 		if (point) mapView?.centerOn(point, { coverBottom: sheetCover() });
 	}
@@ -550,8 +586,9 @@
 
 	/**
 	 * Open one of a business's offers on top (Joe, 2026-12-01: its card, or its "order for …"
-	 * / "see menu" button). Like a place, a step in the history on the same address. For a
-	 * pickup the map moves to the place (offerPins); for a delivery it stays put.
+	 * button). Like a place, a step in the history on the same address. The map moves to fit
+	 * the places it can be picked up or bought on-site at (offerPins); for an offer that's only
+	 * delivered it stays put.
 	 */
 	function openOffer(slug: string, key: string) {
 		const next: Layer[] = [
@@ -576,10 +613,23 @@
 	}
 
 	/**
-	 * A pin was clicked: the open sheet's own pin (the bigger one with a ring) closes that
-	 * sheet, like its ✕ (Joe, 2026-12-01); any other opens its business or place on top.
+	 * A pin was clicked:
+	 * - on an offer's sheet, one of the places it can be picked up or bought on-site at picks
+	 *   that way, like its row (Joe, 2026-12-16);
+	 * - the open sheet's own pin (the bigger one with a ring) closes that sheet, like its ✕
+	 *   (Joe, 2026-12-01);
+	 * - any other opens its business or place on top.
 	 */
 	function pinClicked(key: string) {
+		if (topLayer?.kind === 'offer') {
+			const way = offerOf(topLayer).offer?.options.find(
+				(option) => option.kind === 'pickup' && locationPinKey(option.place.key) === key
+			);
+			if (way) {
+				pickOption(topLayer, optionKey(way));
+				return;
+			}
+		}
 		const clicked = pins.features.find((pin) => pin.properties.key === key);
 		if (topLayer && clicked?.properties.emphasis) {
 			closeLayer();
@@ -803,9 +853,7 @@
 					filters={filtersFor(layer.id)}
 					{highlightedKey}
 					hrefFor={businessHref}
-					here={mapArea?.center ?? null}
 					onopenbusiness={(slug) => openBusiness(slug)}
-					onopenplace={(key) => openPlace(key)}
 					onopenoffer={(key) => openOffer(layer.id, key)}
 					onhover={(key) => (highlightedKey = key)}
 				/>
@@ -813,7 +861,11 @@
 				<ExploreSheetsOffer
 					detail={offerOf(layer).detail}
 					offerKey={readOfferSheetId(layer.id).key}
+					pickedKey={offerPicks[layer.id] ?? null}
+					{highlightedKey}
+					onpick={(key) => pickOption(layer, key)}
 					onopenplace={(key) => openPlace(key)}
+					onhover={(key) => (highlightedKey = key)}
 				/>
 			{:else}
 				<ExploreSheetsPlace

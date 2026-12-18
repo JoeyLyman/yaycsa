@@ -1,13 +1,29 @@
-import type { DemoDeliveryDetails, DemoFulfillmentOption, DemoSchedule } from './types.ts';
+import type {
+	DemoDeliveryDetails,
+	DemoFulfillmentOption,
+	DemoOrderDeadline,
+	DemoSchedule
+} from './types.ts';
 
-/** Shorthand for a pickup option at a place (a DemoLocation key), open on a schedule. */
+/**
+ * When orders for a pickup close, unless the seller says otherwise: 5pm, two days before the
+ * pickup day (Thursday 5pm for a Saturday market). Made up for the demo (Joe, 2026-12-16:
+ * every fulfillment option has its own dates and cutoff).
+ */
+const twoDaysAhead: DemoOrderDeadline = { daysBefore: 2, time: '17:00' };
+
+/**
+ * Shorthand for a pickup option at a place (a DemoLocation key), open on a schedule, with
+ * orders closing at `orderBy` (two days ahead at 5pm when left out).
+ */
 function pickup(
 	sellerSlug: string,
 	name: string,
 	locationKey: string,
-	schedule?: DemoSchedule
+	schedule?: DemoSchedule,
+	orderBy: DemoOrderDeadline = twoDaysAhead
 ): DemoFulfillmentOption {
-	return { sellerSlug, kind: 'pickup', name, locationKey, schedule };
+	return { sellerSlug, kind: 'pickup', name, locationKey, schedule, orderBy };
 }
 
 /** Shorthand for a delivery option and its details. */
@@ -26,7 +42,8 @@ function delivery(
  * Deliveries can all be ordered (Joe, 2026-12-14: "on-site" doesn't fit a delivery).
  */
 function menuOnly(option: DemoFulfillmentOption): DemoFulfillmentOption {
-	return { ...option, menuOnly: true };
+	// Nothing is ordered ahead, so there's no order deadline.
+	return { ...option, orderBy: undefined, menuOnly: true };
 }
 
 /**

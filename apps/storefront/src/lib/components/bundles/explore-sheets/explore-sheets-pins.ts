@@ -23,7 +23,7 @@ import type {
 } from '#lib/api/shop/explore-types.ts';
 import type { MapViewPinProperties, MapViewPins } from '#lib/components/bits/map-view/index.ts';
 import type { BusinessSheetFilters } from './explore-sheets-filters.svelte.ts';
-import { offersOf, type SheetOffer } from './explore-sheets-offers.ts';
+import { optionKey, type SheetOffer } from './explore-sheets-offers.ts';
 
 /**
  * Explore's pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`
@@ -164,10 +164,12 @@ function collector() {
 }
 
 /**
- * A business's pins: itself, its pickup spots, the businesses that buy from it and the ones
- * it buys from. Fitting all of them shows its whole activity (Joe, 2026-11-26). With its
- * page's checkboxes (`filters`), only what's ticked (Joe, 2026-12-14): an unticked kind of
- * offer drops its pickup spots, an unticked kind of buyer or seller drops those businesses.
+ * A business's pins: itself, its offers' pickup spots and on-site places, the businesses that
+ * buy from it and the ones it buys from. Fitting all of them shows its whole activity (Joe,
+ * 2026-11-26). With its page's checkboxes (`filters`), only what's ticked (Joe, 2026-12-14):
+ * unticking "order pickup" or "on-site menu" drops those places (each by its own kind, even
+ * when its offer's card stays for another kind), an unticked kind of buyer or seller drops
+ * those businesses.
  */
 export function businessPins(
 	detail: ExploreBusinessDetail,
@@ -180,16 +182,12 @@ export function businessPins(
 		emphasis: true,
 		...businessPinLook(detail.businessKinds)
 	});
-	const pickups = filters
-		? offersOf(detail).flatMap((offer) =>
-				offer.kind === 'pickup' && filters.showsOffer(offer) ? [offer.pickup] : []
-			)
-		: detail.pickups;
-	for (const pickup of pickups) {
-		pins.add(pickup.point, {
-			key: locationPinKey(pickup.key),
-			label: pickup.name,
-			...placePinLook(pickup.locationKind)
+	for (const option of detail.offers.flatMap((offer) => offer.options)) {
+		if (option.kind !== 'pickup' || (filters && !filters.showsOption(option))) continue;
+		pins.add(option.place.point, {
+			key: locationPinKey(option.place.key),
+			label: option.place.name,
+			...placePinLook(option.place.locationKind)
 		});
 	}
 	const traders = [
@@ -207,33 +205,39 @@ export function businessPins(
 }
 
 /**
- * An offer's pins (Joe, 2026-12-01): a pickup's place, bigger with a ring, and the business,
- * with the map moving to the place. A delivery has no place of its own, so the business's
+ * An offer's pins (Joe, 2026-12-01; several ways per offer, 2026-12-16): every place it can
+ * be picked up or bought on-site at, and the business. The map moves to fit those places.
+ * The way picked on its sheet (`chosenKey`, see optionKey), when it's at a place, is bigger
+ * with a ring. An offer that's only delivered has no place of its own, so the business's
  * pins stay (as its page's checkboxes leave them) and the map stays where it is (no points
  * to fit).
  */
 export function offerPins(
 	detail: ExploreBusinessDetail,
 	offer: SheetOffer,
-	filters?: BusinessSheetFilters
+	filters?: BusinessSheetFilters,
+	chosenKey?: string | null
 ): SheetPins {
-	if (offer.kind === 'delivery') {
+	const pickups = offer.options.filter((option) => option.kind === 'pickup');
+	if (pickups.length === 0) {
 		return { pins: businessPins(detail, filters).pins, points: [] };
 	}
-	const { pickup } = offer;
 	const pins = collector();
-	pins.add(pickup.point, {
-		key: locationPinKey(pickup.key),
-		label: pickup.name,
-		emphasis: true,
-		...placePinLook(pickup.locationKind)
-	});
+	for (const pickup of pickups) {
+		pins.add(pickup.place.point, {
+			key: locationPinKey(pickup.place.key),
+			label: pickup.place.name,
+			...(optionKey(pickup) === chosenKey ? { emphasis: true } : {}),
+			...placePinLook(pickup.place.locationKind)
+		});
+	}
+	const places = pins.done().points;
 	pins.add(detail.point, {
 		key: businessPinKey(detail.slug),
 		label: detail.name,
 		...businessPinLook(detail.businessKinds)
 	});
-	return { pins: pins.done().pins, points: [pickup.point] };
+	return { pins: pins.done().pins, points: places };
 }
 
 /** A place's pins: itself, and the businesses with a pickup there. */

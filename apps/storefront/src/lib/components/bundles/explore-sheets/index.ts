@@ -4,8 +4,10 @@ export { default as ExploreSheetsPlace } from './explore-sheets-place.svelte';
 export { default as ExploreSheetsPlaceCardBody } from './explore-sheets-place-card-body.svelte';
 export { BusinessSheetFilters } from './explore-sheets-filters.svelte.ts';
 export {
+	chosenOption,
 	findOffer,
 	offerSheetId,
+	optionKey,
 	readOfferSheetId,
 	type SheetOffer
 } from './explore-sheets-offers.ts';

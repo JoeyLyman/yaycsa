@@ -84,6 +84,12 @@ export type DemoFulfillmentOption = {
 	locationKey?: string;
 	/** When a pickup is open. */
 	schedule?: DemoSchedule;
+	/**
+	 * When orders for a pickup close: this many days before the pickup day, at this time
+	 * ("HH:MM"), like a delivery's (which keeps its own in `delivery`). Left out for an on-site
+	 * (menu-only) pickup: nothing is ordered ahead.
+	 */
+	orderBy?: DemoOrderDeadline;
 	/** When and where a delivery runs, and what it costs. */
 	delivery?: DemoDeliveryDetails;
 	/**
@@ -92,6 +98,37 @@ export type DemoFulfillmentOption = {
 	 * Left out: it can be ordered online.
 	 */
 	menuOnly?: boolean;
+};
+
+/**
+ * When orders close for a pickup or a delivery: how many days before its day, at what time
+ * (24-hour "HH:MM", wall-clock at the seller). Every fulfillment option has its own (Joe,
+ * 2026-12-16); the offer plugin stores it as a weekday and minutes from midnight.
+ */
+export type DemoOrderDeadline = { daysBefore: number; time: string };
+
+/**
+ * An offer: one list of what a seller has, with its prices and amounts, and the ways to get
+ * it (Joe, 2026-12-16). The stand-in for the offer plugin's Offer, which points at several of
+ * the seller's fulfillment options (`Offer.fulfillmentOptions`): options that share the same
+ * items, amounts and prices belong to one offer, and the buyer picks one of them when
+ * ordering. The items themselves aren't in the demo yet.
+ */
+export type DemoOffer = {
+	/** The seller offering it. */
+	sellerSlug: string;
+	/** As the seller names it: "Wholesale fresh sheet", "CSA share". Unique per seller. */
+	name: string;
+	/**
+	 * The ways to get it: the seller's fulfillment options, by name (DemoFulfillmentOption.name),
+	 * in the seller's order.
+	 */
+	optionNames: string[];
+	/**
+	 * Photo links the seller put on the offer, best first. Made up for the demo: a few of the
+	 * business's own photos.
+	 */
+	photos: string[];
 };
 
 /**
@@ -105,7 +142,7 @@ export type DemoDeliveryDetails = {
 	/** The delivery window, 24-hour "HH:MM". */
 	window: { from: string; to: string };
 	/** Orders close this many days before the delivery day, at this time ("HH:MM"). */
-	orderBy: { daysBefore: number; time: string };
+	orderBy: DemoOrderDeadline;
 	/** Where it delivers, as the seller says it, e.g. "Portland". */
 	area: string;
 	/** The smallest order it delivers, in cents. */

@@ -1,7 +1,7 @@
 /**
  * Explore's facts that aren't in the database yet, from the demo data file
- * (src/lib/api/demo-data): photos, the made-up numbers, fulfillment options (and when each
- * pickup is open), and who ordered what from whom. explore.remote.ts joins them to the
+ * (src/lib/api/demo-data): photos, the made-up numbers, offers and their fulfillment options
+ * (and when each pickup is open), and who ordered what from whom. explore.remote.ts joins them to the
  * database's businesses by slug.
  *
  * Everything here is counted or looked up from those facts when asked, never stored
@@ -12,6 +12,7 @@ import {
 	demoBusinesses,
 	demoFulfillmentOptions,
 	demoLocations,
+	demoOffers,
 	demoOrders,
 	demoPeopleReviews,
 	demoGroupRating,
@@ -20,7 +21,8 @@ import {
 	type BusinessKind,
 	type DemoBusiness,
 	type DemoFulfillmentOption,
-	type DemoLocation
+	type DemoLocation,
+	type DemoOffer
 } from '../demo-data/index.ts';
 import type {
 	ExploreBusiness,
@@ -31,6 +33,8 @@ import type {
 	ExploreListedBusiness,
 	ExploreLocationDetail,
 	ExploreOffer,
+	ExploreOfferDetail,
+	ExploreOfferOption,
 	ExplorePersonReview,
 	ExploreOrder,
 	ExplorePlaceCard,
@@ -175,6 +179,37 @@ function optionsOf(slug: string) {
 	return demoFulfillmentOptions.filter((option) => option.sellerSlug === slug);
 }
 
+/** A seller's offers, in the seller's order. */
+function offersOf(slug: string) {
+	return demoOffers.filter((offer) => offer.sellerSlug === slug);
+}
+
+/**
+ * The ways to get an offer: the seller's fulfillment options it names, in its order,
+ * skipping a name the seller has no option for.
+ */
+function optionsOfOffer(offer: DemoOffer): DemoFulfillmentOption[] {
+	const options = optionsOf(offer.sellerSlug);
+	return offer.optionNames.flatMap((name) => {
+		const option = options.find((candidate) => candidate.name === name);
+		return option ? [option] : [];
+	});
+}
+
+/**
+ * An offer for a business card's Offers row: its name and how many ways there are to get it,
+ * by kind. An on-site (menu-only) option counts on its own, not as a pickup.
+ */
+function offerSummary(offer: DemoOffer): ExploreOffer {
+	const options = optionsOfOffer(offer);
+	return {
+		name: offer.name,
+		delivery: options.filter((option) => option.kind === 'delivery' && !option.menuOnly).length,
+		pickup: options.filter((option) => option.kind === 'pickup' && !option.menuOnly).length,
+		onSite: options.filter((option) => option.menuOnly).length
+	};
+}
+
 /** How many of a pair's orders a sheet shows. */
 const RECENT_ORDERS = 6;
 
@@ -233,17 +268,17 @@ export function cardExtras(
 	| 'recentPurchases'
 > {
 	const standIns = demoStandIns[slug];
-	const options = optionsOf(slug);
+	const offers = offersOf(slug).map(offerSummary);
 	const buyers = buyersOf(slug);
 	const sellers = sellersOf(slug);
 	const sells =
-		options.length > 0 || buyers.length > 0
+		offers.length > 0 || buyers.length > 0
 			? {
-					// On-site (menu-only) options count on their own (Joe, 2026-12-16).
-					pickup: options.filter((option) => option.kind === 'pickup' && !option.menuOnly).length,
-					delivery: options.filter((option) => option.kind === 'delivery' && !option.menuOnly)
-						.length,
-					onSite: options.filter((option) => option.menuOnly).length,
+					// Offers, not ways to get them: an offer with several kinds counts under each
+					// (Joe, 2026-12-16), like the checkboxes on its page.
+					delivery: offers.filter((offer) => offer.delivery > 0).length,
+					pickup: offers.filter((offer) => offer.pickup > 0).length,
+					onSite: offers.filter((offer) => offer.onSite > 0).length,
 					through: ordersByKind(slug, 'sales')
 				}
 			: null;
@@ -255,21 +290,7 @@ export function cardExtras(
 		photos: businessBySlug.get(slug)?.photos ?? [],
 		sells,
 		buys: sellers.length > 0 ? ordersByKind(slug, 'purchases') : null,
-		offers: options.flatMap((option): ExploreOffer[] => {
-			if (option.kind === 'delivery') return [{ kind: 'delivery', ...deliveryCard(option) }];
-			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
-			return place
-				? [
-						{
-							kind: 'pickup',
-							name: option.name,
-							placeName: placeName(place),
-							schedule: option.schedule ?? null,
-							ordersOnline: !option.menuOnly
-						}
-					]
-				: [];
-		}),
+		offers,
 		recentSales: recentActivity(slug, 'sales'),
 		recentPurchases: recentActivity(slug, 'purchases')
 	};
@@ -432,6 +453,33 @@ function deliveryCard(option: DemoFulfillmentOption): ExploreDelivery {
 }
 
 /**
+ * An offer in full, for a business's page: its photos and every way to get it, in the
+ * seller's order. A pickup whose place isn't in the file is skipped.
+ */
+function offerDetail(offer: DemoOffer): ExploreOfferDetail {
+	return {
+		name: offer.name,
+		photos: offer.photos,
+		options: optionsOfOffer(offer).flatMap((option): ExploreOfferOption[] => {
+			if (option.kind === 'delivery') return [{ kind: 'delivery', ...deliveryCard(option) }];
+			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
+			return place
+				? [
+						{
+							kind: 'pickup',
+							name: option.name,
+							place: placeCard(place),
+							schedule: option.schedule ?? null,
+							orderBy: option.orderBy ?? null,
+							ordersOnline: !option.menuOnly
+						}
+					]
+				: [];
+		})
+	};
+}
+
+/**
  * A business's sheet, from what the database says about it (name, kinds, main location)
  * plus the file's facts.
  */
@@ -441,7 +489,6 @@ export function businessDetail(seller: {
 	businessKinds: BusinessKind[];
 	main: { city: string | null; region: string | null; point: [number, number] } | null;
 }): ExploreBusinessDetail {
-	const options = optionsOf(seller.slug);
 	/** Where the buyers' and sellers' distances are measured from: this business. */
 	const here = seller.main?.point ?? null;
 	return {
@@ -453,20 +500,11 @@ export function businessDetail(seller: {
 		point: seller.main?.point ?? null,
 		website: businessBySlug.get(seller.slug)?.website ?? null,
 		...cardExtras(seller.slug),
-		pickups: options.flatMap((option) => {
-			const place = option.locationKey ? locationByKey.get(option.locationKey) : undefined;
-			return option.kind === 'pickup' && place
-				? [
-						{
-							...placeCard(place),
-							optionName: option.name,
-							schedule: option.schedule ?? null,
-							ordersOnline: !option.menuOnly
-						}
-					]
-				: [];
-		}),
-		deliveries: options.filter((option) => option.kind === 'delivery').map(deliveryCard),
+		// In full here (the card's summaries, from cardExtras, are replaced): an offer with
+		// no way to get it left (its places missing from the file) is left out.
+		offers: offersOf(seller.slug)
+			.map(offerDetail)
+			.filter((offer) => offer.options.length > 0),
 		orderCounts: {
 			sales: demoOrders.filter((order) => order.sellerSlug === seller.slug).length,
 			purchases: demoOrders.filter((order) => order.buyerSlug === seller.slug).length
