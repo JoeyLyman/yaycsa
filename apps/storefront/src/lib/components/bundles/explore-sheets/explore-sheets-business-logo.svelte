@@ -3,7 +3,7 @@
 	its map pin made big, so the page matches its pin. Its first kind's color with that kind's
 	icon in white (wheat for a farm, a bowl for a restaurant, a storefront for a store), a
 	ring right around it for each other kind it is, and a white edge outside (businessPinLook).
-	48px across (was 64px: Joe, 2026-12-16, smaller), with thinner rings to match.
+	40px across (was 64px: Joe, 2026-12-16, smaller, twice), with thinner rings to match.
 -->
 <script lang="ts">
 	import type { BusinessKind } from '#lib/api/shop/explore-types.ts';
@@ -36,11 +36,11 @@
 <div
 	aria-hidden="true"
 	data-slot="explore-sheets-business-logo"
-	class={cn('flex size-12 shrink-0 items-center justify-center rounded-full text-white', className)}
+	class={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-white', className)}
 	style:background-color={look.tone
 		? `var(${explorePinTones[look.tone as keyof typeof explorePinTones]})`
 		: 'var(--primary)'}
 	style:box-shadow={rings}
 >
-	{#if Icon}<Icon class="size-6" />{/if}
+	{#if Icon}<Icon class="size-5" />{/if}
 </div>
