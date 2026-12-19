@@ -1,7 +1,8 @@
 <!--
 	CheckboxRow: a row of checkboxes with their labels (shadcn's Checkbox), each maybe with a
 	count after its word ("order pickup 11"). One line: when it's wider than its place it
-	scrolls sideways (Joe, 2026-12-16). Clicking a label ticks its box. `checked` holds the
+	scrolls sideways (Joe, 2026-12-16), and only sideways (2026-12-19: its content ran 3px
+	taller than the row, so it scrolled up and down a little too). Clicking a label ticks its box. `checked` holds the
 	ticked values; bind it to read and set them. Values in `checked` that have no box here, or
 	whose box is disabled, stay as they are.
 
@@ -59,7 +60,7 @@
 	<legend class="sr-only">{legend}</legend>
 	<div
 		class={cn(
-			'flex [scrollbar-width:none] gap-x-4 overflow-x-auto overscroll-x-contain py-0.5',
+			'flex [scrollbar-width:none] gap-x-4 overflow-x-auto overflow-y-hidden overscroll-x-contain py-0.5',
 			className
 		)}
 	>
