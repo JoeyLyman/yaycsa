@@ -27,14 +27,15 @@ import { optionKey, type SheetOffer } from './explore-sheets-offers.ts';
 
 /**
  * Explore's pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`
- * (Joe, 2026-12-01): emerald for farms, amber for restaurants, indigo for stores and
- * distributors, stone gray for markets and pickup spots. They're the kinds' colors
- * (--kind-…), the same ones the icon before each kind's word uses (Joe, 2026-12-16).
+ * (Joe, 2026-12-01): emerald for farms, amber for restaurants, indigo for stores, sky for
+ * distributors (Joe, 2026-12-18), stone gray for markets and pickup spots. They're the kinds'
+ * colors (--kind-…), the same ones the icon before each kind's word uses (Joe, 2026-12-16).
  */
 export const explorePinTones = {
 	farm: '--kind-farm',
 	restaurant: '--kind-restaurant',
 	store: '--kind-store',
+	distributor: '--kind-distributor',
 	place: '--kind-place'
 } as const;
 
@@ -56,12 +57,12 @@ export const explorePinIcons = {
 
 type ExplorePinIcon = keyof typeof explorePinIcons;
 
-/** Each kind of business's pin color and icon. Distributors share the stores' indigo. */
+/** Each kind of business's pin color and icon, each kind its own color. */
 const kindLooks: Record<BusinessKind, { tone: ExplorePinTone; icon: ExplorePinIcon }> = {
 	farm: { tone: 'farm', icon: 'farm' },
 	restaurant: { tone: 'restaurant', icon: 'restaurant' },
 	store: { tone: 'store', icon: 'store' },
-	distributor: { tone: 'store', icon: 'distributor' }
+	distributor: { tone: 'distributor', icon: 'distributor' }
 };
 
 /** Which kind picks a business's pin color and icon when it's several: farm, then restaurant, then store. */
