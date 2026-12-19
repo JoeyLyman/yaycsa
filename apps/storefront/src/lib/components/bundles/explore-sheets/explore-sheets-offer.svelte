@@ -9,8 +9,8 @@
 	  (ExploreSheetsOfferOption). The one picked has an amber edge, and its radio button its
 	  kind's color. An offer with one way has it picked already. Picking a pickup or an
 	  on-site place centers the map on it, and a click on one of the offer's pins picks that
-	  way (the Explore layout does both); with a mouse, pointing at a row lights up its pin,
-	  and pointing at a pin its row;
+	  way (the Explore layout does both); with a mouse, a row grows when pointed at (a
+	  delivery's too), pointing at a row lights up its pin, and pointing at a pin its row;
 	- where the order sheet (design/flows.md, 3b) or, for an on-site place, the menu will go.
 -->
 <script lang="ts">
@@ -113,6 +113,8 @@
 					<!--
 						A row like Explore's cards; picked, it has the amber edge and fill of the tab
 						showing. A click anywhere on it picks it (it's the radio button's label).
+						Like the cards, it grows a little when pointed at, a delivery too (no pin; Joe,
+						2026-12-18), or when its pin is (data-highlighted).
 					-->
 					<label
 						data-slot="explore-sheets-offer-way"
@@ -124,7 +126,7 @@
 						onpointerleave={(event) => pointed(event, option, false)}
 						class={[
 							'flex cursor-pointer items-start gap-3 rounded-2xl bg-sidebar-tint p-3 text-muted-foreground ring-1 ring-card-edge ring-inset',
-							'motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:data-highlighted:scale-102',
+							'motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:scale-102 motion-safe:data-highlighted:scale-102',
 							'data-picked:bg-[color-mix(in_srgb,var(--primary)_14%,var(--background))] data-picked:ring-primary/60 dark:data-picked:bg-primary/15'
 						]}
 					>

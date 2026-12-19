@@ -625,6 +625,10 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(ways.first()).toContainText('Wednesdays 8am – 12pm');
 		await expect(ways.first()).toContainText('order by Mon 5pm');
 		await expect(ways.first()).toContainText('to Portland · $150 minimum · free delivery');
+		// Pointed at, a row grows a little like the cards, a delivery's too, though it has no
+		// pin to light up (Joe, 2026-12-18).
+		await ways.first().hover();
+		await expect(ways.first()).toHaveCSS('scale', /^1\.02/);
 		const beaverton = ways.filter({ hasText: 'Beaverton market pickup' });
 		await expect(beaverton).toHaveAttribute('data-way', 'order-pickup');
 		await expect(beaverton).toContainText('Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26');
