@@ -251,12 +251,14 @@ When suggesting, say something like: _"This task could benefit from agent teams 
 
 ## Model Selection
 
-Suggest switching models when it would meaningfully help the user. Use `/model` to switch.
+Joe switches between two models with `/model` (updated 2026-12-18). Fable costs about twice what Opus does, so the default is Opus.
 
-- **Opus 4.6** — best for: complex architecture decisions, multi-file refactors, tricky debugging, planning, tasks requiring deep reasoning
-- **Sonnet 4.6** — best for: straightforward edits, boilerplate generation, well-defined single-file changes, rapid iteration, simple bug fixes
+- **Opus 5.5, effort high** — the default: UI tweak rounds, styling, well-defined edits, tests, docs, most bug fixes.
+- **Fable 5.2, effort high** — design-heavy or cross-cutting work: changing a data model across many files, plugin architecture, planning a phase, bugs that resist a first attempt.
 
-When you notice the current model isn't ideal for the task, suggest switching. For example: _"This is mostly boilerplate — want to switch to Sonnet for speed?"_ or _"This is a complex refactor — might be worth switching to Opus if you're not already on it."_
+Don't go above high effort on either unless Joe asks.
+
+At the start of a task, if the model in use is clearly the wrong one for it, say so in one line before starting, e.g. _"This is a list of small styling changes — Opus 5.5 would do it for half the cost."_ or _"This reworks the offer model across the app — worth switching to Fable 5.2."_ Then carry on with whatever Joe picks.
 
 ## External Review Tools
 
