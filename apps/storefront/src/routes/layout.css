@@ -111,8 +111,8 @@
 		its pin on the map, its logo circle, the dot by its group on a business page, and the
 		icon before its word ("farm", "restaurant"; `text-kind-farm`). From Tailwind's palette as
 		shadcn shows it: emerald-600 for farms, amber-600 for restaurants, indigo-500 for stores,
-		rose-600 for distributors (Joe, 2026-12-18: their own color, not the stores'; rose, not
-		sky, 2026-12-19). --kind-place
+		pink-600 for distributors (Joe, 2026-12-18: their own color, not the stores'; 2026-12-19:
+		pink, after sky and then rose, which was too loud for them). --kind-place
 		is for what isn't a business: markets and pickup spots, stone-500. Each about as light as
 		the others, dark enough for a white icon inside. The same in dark mode: the satellite map
 		doesn't change.
@@ -120,7 +120,7 @@
 	--kind-farm: oklch(0.596 0.145 163.225);
 	--kind-restaurant: oklch(0.666 0.179 58.318);
 	--kind-store: oklch(0.585 0.233 277.117);
-	--kind-distributor: oklch(0.586 0.253 17.585);
+	--kind-distributor: oklch(0.592 0.249 0.584);
 	--kind-place: oklch(0.553 0.013 58.071);
 }
 
