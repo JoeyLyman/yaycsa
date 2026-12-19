@@ -676,6 +676,32 @@ test.describe('Explore list and sheets, wide', () => {
 		expect(offers + sales + purchases - 2).toBeGreaterThanOrEqual(allPins);
 	});
 
+	test('a business with one photo opens, its reviews showing that photo once', async ({ page }) => {
+		// Lady Lane Farm has one photo, and a review that picked two of them had it twice,
+		// which crashed the page (Joe, 2026-12-19).
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(String(error)));
+		await open(page, '/@lady-lane-farm');
+		const sheet = sheets(page).last();
+		for (const name of ['Sales', 'Purchases', 'Photos', 'Offers']) {
+			const tab = sheet.getByRole('tab', { name });
+			await tab.click();
+			await expect(tab).toHaveAttribute('aria-selected', 'true');
+		}
+		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		await expect(sheet.locator('[data-slot="explore-sheets-person-card"]').first()).toBeVisible();
+		const rows = sheet.locator(
+			'[data-slot="explore-sheets-person-card"] [data-slot="explore-results-photos"]'
+		);
+		for (const row of await rows.all()) {
+			const photos = await row
+				.locator('img')
+				.evaluateAll((all) => all.map((img) => (img as HTMLImageElement).getAttribute('src')));
+			expect(new Set(photos).size).toBe(photos.length);
+		}
+		expect(errors).toEqual([]);
+	});
+
 	test("an offer's card opens its sheet, where one way to get it is picked", async ({ page }) => {
 		await open(page, '/@gathering-together-farm');
 		const offerCards = sheets(page).last().locator('[data-slot="explore-sheets-offer-card"]');

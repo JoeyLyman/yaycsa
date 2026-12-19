@@ -117,10 +117,15 @@ function review(
 		stars: [5, 5, 4, 5, 4, 3, 5][pick(6, 7)] ?? 5,
 		text: words[pick(7, words.length)] ?? '',
 		reviewedAt,
-		photos: Array.from(
-			{ length: photoCount },
-			(_, index) => business.photos[(firstPhoto + index) % business.photos.length] ?? ''
-		).filter(Boolean),
+		// Each photo once: a business with fewer photos than the count would repeat one.
+		photos: [
+			...new Set(
+				Array.from(
+					{ length: photoCount },
+					(_, index) => business.photos[(firstPhoto + index) % business.photos.length] ?? ''
+				).filter(Boolean)
+			)
+		],
 		orders: 1 + pick(8, 12)
 	};
 }

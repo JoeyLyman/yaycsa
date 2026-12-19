@@ -22,8 +22,11 @@
 		size?: 'card' | 'large';
 	} = $props();
 
-	/** The photos shown: the first `max`. */
-	const shown = $derived(photos.slice(0, max));
+	/**
+	 * The photos shown: the first `max`, each once. A photo listed twice shows once (the list
+	 * is keyed by the photo, and a repeated key crashed the page: Lady Lane Farm, 2026-12-19).
+	 */
+	const shown = $derived([...new Set(photos)].slice(0, max));
 </script>
 
 {#if shown.length > 0}
