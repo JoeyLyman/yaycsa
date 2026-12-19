@@ -34,6 +34,9 @@
 	            Explore's list): SidePanelLayer components. Wide: each covers the panel, the
 	            same size. Narrow: each is its own bottom sheet over this one. Pass `covered`
 	            while any are open, so the panel under them hides once they've slid in.
+	            Opening one while the panel is closed: the page calls panelState.showLayer(),
+	            so the panel opens with only the layer showing, and layersClosed() when the
+	            last one closes, so the panel closes again (Joe, 2026-12-18).
 	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
 	            With a background, it comes after the background, so keep it out of the
 	            flow (e.g. a screen-reader-only heading) or position it over the background.
@@ -209,6 +212,11 @@
 
 			Covered by a layer: hidden, but only once the layer has slid over it (visibility
 			waits out the 300ms transition), and shown again at once when the layer goes.
+
+			Wide, also hidden while the panel is closed (once it has slid shut) and while it's
+			open only for its layers (panelState.layersOnly, Joe 2026-12-18): a business opened
+			from a pin while the panel is closed slides in alone, without the list sliding out
+			under it first, and the list doesn't flash as the panel closes with the last layer.
 		-->
 		<aside
 			aria-label={title}
@@ -219,7 +227,8 @@
 					? 'max-md:motion-safe:transition-[translate,visibility] max-md:motion-safe:duration-300'
 					: 'motion-safe:transition-[visibility] motion-safe:duration-300',
 				'md:motion-safe:transition-[visibility] md:motion-safe:duration-300',
-				covered && 'invisible'
+				covered && 'invisible',
+				(!panelState.open || panelState.layersOnly) && 'md:invisible'
 			]}
 		>
 			<!--

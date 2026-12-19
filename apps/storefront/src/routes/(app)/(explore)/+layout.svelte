@@ -14,7 +14,9 @@
 
 	Opening a business (a card, a pin, a search suggestion) goes to /@slug and slides its
 	sheet over the list (SidePanelLayer): over the panel on a wide screen, a new bottom sheet
-	on a narrow one. Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
+	on a narrow one. On a wide screen with the panel closed, the sheet slides in alone and the
+	list stays hidden under it; closing the last sheet closes the panel again (Joe,
+	2026-12-18). Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
 	and so does each of its offers (Joe, 2026-12-01: its card or its "order for …" button; the
 	map moves to the places it can be picked up at, and picking one of its ways there centers
 	the map on that place, Joe 2026-12-16), so sheets stack; ✕ or Back closes them one at a
@@ -485,12 +487,16 @@
 
 	/**
 	 * When sheets close, put the map back where it was before the lowest one opened, unless
-	 * the person moved the map while it was open.
+	 * the person moved the map while it was open. When the last one closes, a wide panel
+	 * that only opened for the sheets (a business opened from a pin while it was closed, Joe
+	 * 2026-12-18) closes again. A sheet that comes back with Forward opens the panel for it,
+	 * as opening it did.
 	 */
 	$effect(() => {
 		const current = layers;
 		const before = previousLayers;
 		previousLayers = current;
+		if (current.length > before.length) untrack(() => panelState.showLayer());
 		if (current.length >= before.length) return;
 		const closed = before[current.length];
 		const nowOnTop = current.at(-1);
@@ -500,6 +506,7 @@
 		// Back to a sheet that was already fitted: keep the view it had, don't fit again.
 		fittedFor = nowOnTop ? untrack(() => fitKey(nowOnTop, current.length)) : '';
 		untrack(() => {
+			if (current.length === 0) panelState.layersClosed();
 			if (pendingPlace) {
 				flyToPlace(pendingPlace);
 				pendingPlace = null;
@@ -574,7 +581,7 @@
 			...layers,
 			{ kind: 'business', id: slug, viewBefore: mapView?.currentCamera() }
 		];
-		panelState.show();
+		panelState.showLayer();
 		// businessHref() is resolve()d (plus the query); the lint rule only sees resolve() inline.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(businessHref(slug), {
@@ -593,7 +600,7 @@
 			...layers,
 			{ kind: 'location', id: key, viewBefore: mapView?.currentCamera() }
 		];
-		panelState.show();
+		panelState.showLayer();
 		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });
@@ -610,7 +617,7 @@
 			...layers,
 			{ kind: 'offer', id: offerSheetId(slug, key), viewBefore: mapView?.currentCamera() }
 		];
-		panelState.show();
+		panelState.showLayer();
 		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });

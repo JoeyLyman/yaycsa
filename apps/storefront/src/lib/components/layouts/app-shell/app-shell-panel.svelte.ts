@@ -21,24 +21,52 @@ export class PanelState {
 	open = $state(true);
 
 	/**
+	 * Wide screens: true while the side panel is open only for the sheets stacked on top of
+	 * its list (SidePanel's `layers`), e.g. a business opened from a map pin while the panel
+	 * was closed (Joe, 2026-12-18). The list under them stays hidden, and closing the last
+	 * sheet closes the panel again (`layersClosed`). Opening or closing the panel from the nav
+	 * ends it. Always false while the panel is closed.
+	 */
+	layersOnly = $state(false);
+
+	/**
 	 * Narrow screens: true while the bottom sheet is pulled up to full height, false while
 	 * it only peeks above the nav. Starts peeking, so the page (Explore's map) shows first.
 	 */
 	sheetExpanded = $state(false);
 
-	/** Open the side panel (no-op if it's already open). */
+	/** Open the side panel with its list showing (no-op if it's already open that way). */
 	show() {
 		this.open = true;
+		this.layersOnly = false;
 	}
 
 	/** Close the side panel. */
 	close() {
 		this.open = false;
+		this.layersOnly = false;
 	}
 
 	/** Close the side panel if it's open, open it if closed: clicking the current tab or its chevron. */
 	toggle() {
 		this.open = !this.open;
+		this.layersOnly = false;
+	}
+
+	/**
+	 * A sheet opens on top of the list (e.g. a business from a map pin): the panel opens for
+	 * it, but if it was closed, only for the sheets (`layersOnly`): the list stays hidden. An
+	 * open panel stays as it is.
+	 */
+	showLayer() {
+		if (this.open) return;
+		this.open = true;
+		this.layersOnly = true;
+	}
+
+	/** The last sheet on top of the list closed: a panel that only opened for the sheets closes. */
+	layersClosed() {
+		if (this.layersOnly) this.close();
 	}
 
 	/** Pull the bottom sheet up to full height. */
