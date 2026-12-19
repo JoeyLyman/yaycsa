@@ -26,8 +26,10 @@
 	activity by kind, markets and pickup spots in stone gray), with its own pin in the middle,
 	zoomed out to show the rest. A business's activity is its page's tab's (Joe, 2026-12-18:
 	Offers its pickup places, Sales its buyers, Purchases its sellers), fitted again each time
-	the tab changes. Closing it (its ✕, Back, or a click on its own pin) puts the
-	map back, unless the person moved the map themselves while it was open.
+	the tab changes. Its close pins group into numbered circles like the list's (Joe,
+	2026-12-19), all but its own, which always shows. Closing it (its ✕, Back, or a click on
+	its own pin) puts the map back, unless the person moved the map themselves while it was
+	open.
 
 	Search (?q=…, in the address so it can be shared, reloaded and undone with Back):
 	- wide: a search box under the panel's title; while typing, suggestions take the list's
@@ -978,7 +980,6 @@
 			zoom={mapStartZoom}
 			styles={mapStyles}
 			{pins}
-			clusterPins={!topLayer}
 			pinTones={explorePinTones}
 			pinIcons={explorePinIcons}
 			highlightedPin={highlightedKey}

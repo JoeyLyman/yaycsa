@@ -102,7 +102,7 @@ export function viewArea(map: MapLibreMap, byUser = false): MapViewArea {
 /**
  * The pins as MapView hands them to the map: the ones that group into numbered circles, split
  * by tone ('' for pins in the primary color) so each tone groups on its own; the ones that
- * never group (a business's activity, where every place should show); and a copy of the
+ * never group (the emphasized one, or all of them when grouping is off); and a copy of the
  * pointed-at one, drawn on top.
  */
 export type MapViewPinSets = {

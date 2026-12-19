@@ -20,8 +20,9 @@
 	  rings around it (`rings`, tone names), e.g. for a business that's several kinds;
 	- close ones of the same tone group into a numbered circle in their color, slightly bigger
 	  than a pin, which zooms in when clicked, unless `clusterPins` is false (then every pin
-	  shows, e.g. a business's activity);
-	- an `emphasis` pin is bigger, with a ring (the business a page is about);
+	  shows);
+	- an `emphasis` pin is bigger, with a ring (the business a page is about), and never
+	  groups: it always shows, over the groups;
 	- `highlightedPin` (a pin's `key`) draws that pin bigger with a dark outline, above
 	  everything, its label always showing (e.g. the card the mouse is over);
 	- `onpinclick` / `onpinhover` report a pin's `key` when it's clicked / pointed at.
@@ -98,7 +99,10 @@
 		styles?: MapViewStyles;
 		/** Points to mark, e.g. businesses. None when left out. */
 		pins?: MapViewPins;
-		/** True (default): close pins group into numbered circles. False: every pin shows. */
+		/**
+		 * True (default): close pins group into numbered circles (an `emphasis` pin never does).
+		 * False: every pin shows.
+		 */
 		clusterPins?: boolean;
 		/**
 		 * Named pin colors, as theme CSS variables, e.g. { farm: '--kind-farm' }. A pin's `tone`
@@ -293,15 +297,23 @@
 
 	/**
 	 * The pins, split the way they're drawn: the ones that group into numbered circles (split
-	 * by tone, so each tone groups on its own), the ones that never group (all of them go to
-	 * one or the other, by `clusterPins`), and a copy of the highlighted one, drawn on top.
+	 * by tone, so each tone groups on its own), the ones that never group, and a copy of the
+	 * highlighted one, drawn on top. With `clusterPins`, every pin groups except an `emphasis`
+	 * one (the place a page is about), which always shows on its own, over the groups;
+	 * without, none groups.
 	 */
 	const pinSets: MapViewPinSets = $derived.by(() => {
 		const all = pins ?? noPins;
 		const tones = Object.keys(pinTones);
+		const grouping: MapViewPins = clusterPins
+			? { ...all, features: all.features.filter((pin) => !pin.properties.emphasis) }
+			: noPins;
+		const alone: MapViewPins = clusterPins
+			? { ...all, features: all.features.filter((pin) => pin.properties.emphasis) }
+			: all;
 		return {
-			clustered: pinsByTone(clusterPins ? all : noPins, tones),
-			plain: clusterPins ? noPins : all,
+			clustered: pinsByTone(grouping, tones),
+			plain: alone,
 			highlight: highlightedPins(all, highlightedPin)
 		};
 	});
