@@ -285,13 +285,15 @@
 	"People"), on the right how many sales (or purchases) and the rating that group gave this
 	business ("95 sales · ★ 4.7"). The reviews are split by group, so there's no single rating
 	at the top of the tab. Big, as the heading over its cards (Joe, 2026-12-19): its name
-	bigger than the cards' names, the numbers as big as them.
+	bigger than the cards' names, the numbers as big as them. Each but the first has 32px over
+	it (the list's 16px plus mt-4, Joe 2026-12-19), twice what's between cards, so it reads as
+	the start of a new group; 12px under it (-mb-1).
 -->
 {#snippet groupLine(kind: GroupKind, numbers: string)}
 	{@const Icon = groupIcon(kind)}
 	<p
 		data-slot="explore-sheets-group-line"
-		class="-mb-1 flex items-center justify-between gap-3 text-base font-semibold text-muted-foreground"
+		class="-mb-1 flex items-center justify-between gap-3 text-base font-semibold text-muted-foreground not-first:mt-4"
 	>
 		<span class="flex items-center gap-2.5 font-heading text-lg font-bold text-foreground">
 			<span
