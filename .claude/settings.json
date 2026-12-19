@@ -73,7 +73,9 @@
       "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs branch -vv)",
       "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs branch -a -vv)",
       "Bash(git -C /Users/joeylyman/Programs/yaycsa/apps/docs remote -v)",
-      "Bash(OUT=/private/tmp/claude-501/-Users-joeylyman-Programs-yaycsa/cee349ae-3496-4d58-be92-004e162ddcaf/scratchpad node /private/tmp/claude-501/-Users-joeylyman-Programs-yaycsa/cee349ae-3496-4d58-be92-004e162ddcaf/scratchpad/scan-names.mjs src/lib/api/demo-data/businesses.ts)"
+      "Bash(OUT=/private/tmp/claude-501/-Users-joeylyman-Programs-yaycsa/cee349ae-3496-4d58-be92-004e162ddcaf/scratchpad node /private/tmp/claude-501/-Users-joeylyman-Programs-yaycsa/cee349ae-3496-4d58-be92-004e162ddcaf/scratchpad/scan-names.mjs src/lib/api/demo-data/businesses.ts)",
+      "Skill(claude-api)",
+      "Skill(claude-api:*)"
     ]
   }
 }
