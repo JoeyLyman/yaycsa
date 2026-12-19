@@ -2,8 +2,11 @@
 	CheckboxRow: a row of checkboxes with their labels (shadcn's Checkbox), each maybe with a
 	count after its word ("order pickup 11"). One line: when it's wider than its place it
 	scrolls sideways (Joe, 2026-12-16). Clicking a label ticks its box. `checked` holds the
-	ticked values; bind it to read and set them. Values in `checked` that have no box here
-	(e.g. a box left out because it would count 0) stay as they are.
+	ticked values; bind it to read and set them. Values in `checked` that have no box here, or
+	whose box is disabled, stay as they are.
+
+	A disabled box (e.g. one that counts 0, Joe 2026-12-18) still shows, dimmed and unticked,
+	so the row keeps the same boxes whatever there is to show.
 
 	E.g. a business page's tabs (Joe, 2026-12-01/16): "order pickup", "order delivery" and
 	"on-site menu" over its offers (each box in its offers' color, via the option's `class`),
@@ -21,10 +24,16 @@
 	}: {
 		/**
 		 * The boxes, in order: each one's value, its label, maybe a count shown after the label,
-		 * and optional classes for its checkbox (e.g. a color for its edge and its fill when
-		 * ticked).
+		 * optional classes for its checkbox (e.g. a color for its edge and its fill when
+		 * ticked), and whether it's disabled (shown dimmed and unticked, and can't be ticked).
 		 */
-		options: readonly { value: Value; label: string; count?: number; class?: string }[];
+		options: readonly {
+			value: Value;
+			label: string;
+			count?: number;
+			class?: string;
+			disabled?: boolean;
+		}[];
 		/** The ticked boxes' values. */
 		checked?: Value[];
 		/** What the boxes choose, for screen readers (e.g. "Show offers"). */
@@ -55,13 +64,26 @@
 		)}
 	>
 		{#each options as option (option.value)}
-			<label class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+			<label
+				class={[
+					'flex shrink-0 items-center gap-2 whitespace-nowrap',
+					option.disabled && 'cursor-not-allowed'
+				]}
+			>
+				<!-- Disabled, it shows unticked, whatever `checked` holds for it. -->
 				<Checkbox
 					class={option.class}
-					bind:checked={() => checked.includes(option.value), (on) => setChecked(option.value, on)}
+					disabled={option.disabled}
+					bind:checked={
+						() => !option.disabled && checked.includes(option.value),
+						(on) => setChecked(option.value, on)
+					}
 				/>
-				<!-- The count sits two spaces after its word (ms-1 adds one, Joe 2026-12-16). -->
-				<span>
+				<!--
+					The count sits two spaces after its word (ms-1 adds one, Joe 2026-12-16). Dimmed
+					with its box when it's disabled (the box is the `peer`).
+				-->
+				<span class="peer-disabled:opacity-50">
 					{option.label}
 					{#if option.count !== undefined}
 						<span class="ms-1 text-muted-foreground">{option.count}</span>

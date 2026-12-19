@@ -9,8 +9,9 @@
 	  a "…" menu (About, Directions, Website, Share). Capitalized, each its own card, the one
 	  showing in amber (blocks/primary-tabs). It opens on the first with something in it;
 	- under the tabs, the showing tab's row of checkboxes, each with its count ("order pickup
-	  2", Joe 2026-12-16: the counts moved here from the tabs), a box that would count 0 left
-	  out, then a divider. The tabs, the checkboxes and the divider stick to the top together
+	  2", Joe 2026-12-16: the counts moved here from the tabs), every box always there, one
+	  that counts 0 unticked and disabled (Joe, 2026-12-18), then a divider. The tabs, the
+	  checkboxes and the divider stick to the top together
 	  while the sheet scrolls. All ticked to start, each tab its own (`filters`), and the
 	  map's pins follow the Offers, Sales and Purchases ones:
 	  - Offers: "order delivery", "order pickup", "on-site menu" (counting the offers that
@@ -26,9 +27,9 @@
 	  - Purchases: every business it buys from, and the people it bought from, the same way
 	    ("Sales to Market of Choice:");
 	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
-	  where they come from, each with its count (Joe, 2026-12-16): "business photos", "from
-	  offers", "from wholesale reviews" (other businesses' reviews of it), "from reviews"
-	  (people's). A photo that comes from several shows once;
+	  where they come from, each with its count (Joe, 2026-12-16; short names 2026-12-18):
+	  "business", "offers", "reviews" (people's), "wholesale reviews" (other businesses'
+	  reviews of it). A photo that comes from several shows once;
 	- About (from More): what it is, its address and website (ExploreSheetsBusinessAbout).
 	Every business can both sell and buy; a tab with nothing yet says so. Ideas for later
 	(calendar) are in design/explore.md, "Business page ideas".
@@ -156,30 +157,37 @@
 	);
 
 	/**
-	 * The Offers tab's checkboxes, each with how many offers can be had that way ("order
-	 * pickup 2"; an offer that can be had several ways counts under each), leaving out a box
-	 * that would count 0 (Joe, 2026-12-16).
+	 * A tab's checkboxes, each with its count from `countOf`. Every box shows, even one that
+	 * counts 0, which is then disabled (Joe, 2026-12-18: "restaurants 0" for a business that
+	 * never sold to one), so each tab always has the same boxes.
 	 */
-	const offerBoxesHere = $derived(
-		offerBoxes
-			.map((box) => ({
-				...box,
-				count: offers.filter((offer) => offerBoxesOf(offer).includes(box.value)).length
-			}))
-			.filter((box) => box.count > 0)
-	);
+	function counted<Box extends { value: string }>(
+		boxes: readonly Box[],
+		countOf: (box: Box) => number
+	) {
+		return boxes.map((box) => {
+			const count = countOf(box);
+			return { ...box, count, disabled: count === 0 };
+		});
+	}
 
 	/**
-	 * A Sales or Purchases tab's checkboxes, each with its group's orders ("restaurants 95"),
-	 * leaving out a group with none.
+	 * The Offers tab's checkboxes, each with how many offers can be had that way ("order
+	 * pickup 2"; an offer that can be had several ways counts under each, Joe 2026-12-16).
 	 */
+	const offerBoxesHere = $derived(
+		counted(
+			offerBoxes,
+			(box) => offers.filter((offer) => offerBoxesOf(offer).includes(box.value)).length
+		)
+	);
+
+	/** A Sales or Purchases tab's checkboxes, each with its group's orders ("restaurants 95"). */
 	function groupBoxesFor(groups: ExploreKindGroup[]) {
-		return groupBoxes
-			.map((box) => ({
-				...box,
-				count: groups.find((group) => group.kind === box.value)?.orders ?? 0
-			}))
-			.filter((box) => box.count > 0);
+		return counted(
+			groupBoxes,
+			(box) => groups.find((group) => group.kind === box.value)?.orders ?? 0
+		);
 	}
 
 	/**
@@ -216,18 +224,11 @@
 		};
 	});
 
-	/**
-	 * The Photos tab's checkboxes, each with how many photos come from there ("from offers
-	 * 4"), leaving out a source with none.
-	 */
-	const photoBoxesHere = $derived(
-		photoBoxes
-			.map((box) => ({ ...box, count: photoSources[box.value].length }))
-			.filter((box) => box.count > 0)
-	);
+	/** The Photos tab's checkboxes, each with how many photos come from there ("offers 4"). */
+	const photoBoxesHere = $derived(counted(photoBoxes, (box) => photoSources[box.value].length));
 
 	/** True when it has a photo from anywhere: the Photos tab has something. */
-	const hasPhotos = $derived(photoBoxesHere.length > 0);
+	const hasPhotos = $derived(photoBoxesHere.some((box) => box.count > 0));
 
 	/**
 	 * The photos from the ticked sources, as the Photos tab shows them: its own first, then
@@ -427,29 +428,32 @@
 						onabout={() => (chosenTab = 'about')}
 					/>
 				</div>
-				<!-- The checkboxes of the tab showing, when it has something to show. -->
-				{#if tab === 'offers' && hasOffers}
+				<!--
+					The checkboxes of the tab showing, all of them even when the tab has nothing yet
+					(each then 0 and disabled), so they don't come and go (Joe, 2026-12-18).
+				-->
+				{#if tab === 'offers'}
 					<CheckboxRow
 						legend="Show offers"
 						options={offerBoxesHere}
 						class="-mx-4 px-4"
 						bind:checked={() => filters.offers, (ticked) => (filters.offers = ticked)}
 					/>
-				{:else if tab === 'sales' && hasSales}
+				{:else if tab === 'sales'}
 					<CheckboxRow
 						legend="Show sales to"
 						options={groupBoxesFor(detail.salesGroups)}
 						class="-mx-4 px-4"
 						bind:checked={() => filters.buyers, (ticked) => (filters.buyers = ticked)}
 					/>
-				{:else if tab === 'purchases' && hasPurchases}
+				{:else if tab === 'purchases'}
 					<CheckboxRow
 						legend="Show purchases from"
 						options={groupBoxesFor(detail.purchaseGroups)}
 						class="-mx-4 px-4"
 						bind:checked={() => filters.sellers, (ticked) => (filters.sellers = ticked)}
 					/>
-				{:else if tab === 'photos' && hasPhotos}
+				{:else if tab === 'photos'}
 					<CheckboxRow
 						legend="Show photos"
 						options={photoBoxesHere}

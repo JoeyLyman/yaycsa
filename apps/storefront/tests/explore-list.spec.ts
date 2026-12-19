@@ -509,6 +509,17 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(sheet.getByRole('checkbox', { name: 'People' })).toBeChecked();
 		// Each kind's box is in its kind's color, like its pins (Joe, 2026-12-16).
 		await expect(sheet.getByRole('checkbox', { name: 'People' })).toHaveClass(/bg-kind-place/);
+		// A kind it never sold to still has its box: 0, unticked and disabled (Joe, 2026-12-18).
+		const restaurants = sheet.getByRole('checkbox', { name: 'Restaurants' });
+		await expect(restaurants).toBeDisabled();
+		await expect(restaurants).not.toBeChecked();
+		await expect(sheet.locator('[data-slot="checkbox-row"] label')).toHaveText([
+			/^\s*Farms\s*0\s*$/,
+			/^\s*Restaurants\s*0\s*$/,
+			/^\s*Stores\s*0\s*$/,
+			/^\s*Distributors\s*0\s*$/,
+			/^\s*People\s*\d+\s*$/
+		]);
 		await expect(
 			panel.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'People' })
 		).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);
@@ -517,31 +528,37 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(review).toContainText(/★+☆*\s*·\s*\d+\s+purchases?/);
 
 		// Photos: a grid, under checkboxes for where the photos come from, each with its count
-		// (Joe, 2026-12-16). Unticking them all leaves nothing to show.
+		// (Joe, 2026-12-16; short names, 2026-12-18). It has no offers, so that box is 0,
+		// unticked and disabled. Unticking them all leaves nothing to show.
 		await sheet.getByRole('tab', { name: 'Photos' }).click();
 		const photos = sheet.locator('[data-slot="explore-sheets-business-photos"] img');
 		await expect(photos.first()).toBeVisible();
 		const photoBoxes = sheet.locator('[data-slot="checkbox-row"] label');
 		await expect(photoBoxes).toHaveText([
-			/^\s*Business photos\s*\d+\s*$/,
-			/^\s*From wholesale reviews\s*\d+\s*$/,
-			/^\s*From reviews\s*\d+\s*$/
+			/^\s*Business\s*\d+\s*$/,
+			/^\s*Offers\s*0\s*$/,
+			/^\s*Reviews\s*\d+\s*$/,
+			/^\s*Wholesale reviews\s*\d+\s*$/
 		]);
+		// "reviews" is also in "wholesale reviews", so each box is found by how its name starts.
+		const photoBox = (name: RegExp) => sheet.getByRole('checkbox', { name });
+		await expect(photoBox(/^offers/i)).toBeDisabled();
+		await expect(photoBox(/^offers/i)).not.toBeChecked();
 		const everyPhoto = await photos.count();
-		await sheet.getByRole('checkbox', { name: 'Business photos' }).click();
-		await sheet.getByRole('checkbox', { name: 'From reviews' }).click();
+		await photoBox(/^business/i).click();
+		await photoBox(/^reviews/i).click();
 		// Only the ones other businesses added are left: as many as their box counts.
 		const wholesaleCount = Number(
-			(await photoBoxes.nth(1).textContent())?.match(/(\d+)\s*$/)?.[1] ?? Number.NaN
+			(await photoBoxes.nth(3).textContent())?.match(/(\d+)\s*$/)?.[1] ?? Number.NaN
 		);
 		await expect(photos).toHaveCount(wholesaleCount);
 		expect(wholesaleCount).toBeLessThan(everyPhoto);
-		await sheet.getByRole('checkbox', { name: 'From wholesale reviews' }).click();
+		await photoBox(/^wholesale reviews/i).click();
 		await expect(photos).toHaveCount(0);
 		await expect(sheet.getByRole('tabpanel')).toContainText(
 			'Nothing to show with these boxes unticked.'
 		);
-		await sheet.getByRole('checkbox', { name: 'Business photos' }).click();
+		await photoBox(/^business/i).click();
 		await expect(photos.first()).toBeVisible();
 
 		// More ▾ → About: what it is, its address and website, with More shown as the tab.

@@ -6,8 +6,10 @@
  *   is ticked;
  * - Sales and Purchases: "farms", "restaurants", "stores", "distributors" (by the kind each
  *   business is listed under) and "people";
- * - Photos: "business photos", "from offers", "from wholesale reviews", "from reviews" (where
- *   each photo comes from, Joe 2026-12-16).
+ * - Photos: "business", "offers", "reviews", "wholesale reviews" (where each photo comes
+ *   from, Joe 2026-12-16; short names, 2026-12-18).
+ * Every tab shows all its boxes, even one that would count 0: that one shows 0, unticked and
+ * disabled (Joe, 2026-12-18).
  * The map's pins follow the first three tabs' (Joe, 2026-12-14): what's unticked loses its pins
  * as well as its cards. So the Explore layout keeps one BusinessSheetFilters per business: the sheet ticks
  * it, and the pins (explore-sheets-pins.ts) read it.
@@ -111,12 +113,15 @@ export const groupBoxes: readonly { value: GroupKind; label: string; class: stri
  */
 export type PhotoBox = 'business' | 'offers' | 'wholesale-reviews' | 'reviews';
 
-/** The Photos tab's checkboxes, in order. */
+/**
+ * The Photos tab's checkboxes, in order, with short names (Joe, 2026-12-18): "business",
+ * "offers", "reviews" (people's), "wholesale reviews" (other businesses').
+ */
 export const photoBoxes: readonly { value: PhotoBox; label: string }[] = [
-	{ value: 'business', label: 'Business photos' },
-	{ value: 'offers', label: 'From offers' },
-	{ value: 'wholesale-reviews', label: 'From wholesale reviews' },
-	{ value: 'reviews', label: 'From reviews' }
+	{ value: 'business', label: 'Business' },
+	{ value: 'offers', label: 'Offers' },
+	{ value: 'reviews', label: 'Reviews' },
+	{ value: 'wholesale-reviews', label: 'Wholesale reviews' }
 ];
 
 /** One business page's ticked boxes. */
