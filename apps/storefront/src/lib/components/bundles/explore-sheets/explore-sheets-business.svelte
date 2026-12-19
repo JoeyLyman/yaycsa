@@ -40,6 +40,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import UserIcon from 'phosphor-svelte/lib/UserIcon';
 	import type {
 		ExploreBusinessDetail,
 		ExploreKindGroup,
@@ -78,6 +79,7 @@
 	import ExploreSheetsPersonCard from './explore-sheets-person-card.svelte';
 	import {
 		businessPinKey,
+		explorePinIcons,
 		explorePinTones,
 		kindPinTone,
 		type ExplorePinTone
@@ -257,9 +259,14 @@
 			.join(' · ');
 	}
 
-	/** A group's dot color: its pins' (people have no pins, so the places' stone gray). */
+	/** A group's circle color: its pins' (people have no pins, so the places' stone gray). */
 	function groupTone(kind: GroupKind): ExplorePinTone {
 		return kind === 'person' ? 'place' : kindPinTone(kind);
+	}
+
+	/** A group's icon in its circle: its pins' (wheat for farms…), a person for people. */
+	function groupIcon(kind: GroupKind) {
+		return kind === 'person' ? UserIcon : explorePinIcons[kind];
 	}
 
 	/** Its website's address without "https://www." (e.g. "gatheringtogetherfarm.com"). */
@@ -274,21 +281,26 @@
 
 <!--
 	The line over each group on Sales and Purchases (Joe, 2026-12-16), one line: on the left
-	the group with a dot in its pins' color ("Restaurants", "People"), on the right how many
-	sales (or purchases) and the rating that group gave this business ("95 sales · ★ 4.7"). The
-	reviews are split by group, so there's no single rating at the top of the tab.
+	the group in a circle of its pins' color with its icon inside, like its pins ("Restaurants",
+	"People"), on the right how many sales (or purchases) and the rating that group gave this
+	business ("95 sales · ★ 4.7"). The reviews are split by group, so there's no single rating
+	at the top of the tab. Big, as the heading over its cards (Joe, 2026-12-19): its name
+	bigger than the cards' names, the numbers as big as them.
 -->
 {#snippet groupLine(kind: GroupKind, numbers: string)}
+	{@const Icon = groupIcon(kind)}
 	<p
 		data-slot="explore-sheets-group-line"
-		class="-mb-1 flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground"
+		class="-mb-1 flex items-center justify-between gap-3 text-base font-semibold text-muted-foreground"
 	>
-		<span class="flex items-center gap-2">
+		<span class="flex items-center gap-2.5 font-heading text-lg font-bold text-foreground">
 			<span
 				aria-hidden="true"
-				class="size-2 shrink-0 rounded-full ring-2 ring-white"
+				class="grid size-7 shrink-0 place-items-center rounded-full text-white ring-2 ring-white"
 				style:background-color="var({explorePinTones[groupTone(kind)]})"
-			></span>
+			>
+				<Icon class="size-4" weight="bold" />
+			</span>
 			{kind === 'person' ? 'People' : kindHeading(kind)}
 		</span>
 		{#if numbers}<span>{numbers}</span>{/if}

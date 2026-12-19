@@ -580,9 +580,19 @@ test.describe('Explore list and sheets, wide', () => {
 			/^\s*Distributors\s*0\s*$/,
 			/^\s*People\s*\d+\s*$/
 		]);
-		await expect(
-			panel.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'People' })
-		).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);
+		// The boxes are one line, wider than the panel: it scrolls sideways only (Joe, 2026-12-19).
+		const boxRow = sheet.locator('[data-slot="checkbox-row"] > div');
+		await expect(boxRow).toHaveCSS('overflow-x', 'auto');
+		await expect(boxRow).toHaveCSS('overflow-y', 'hidden');
+		// Over each group, its name and numbers, big, with its icon in a circle of its color
+		// (Joe, 2026-12-19).
+		const peopleLine = panel
+			.locator('[data-slot="explore-sheets-group-line"]')
+			.filter({ hasText: 'People' });
+		await expect(peopleLine).toHaveText(/^\s*People\s*\d+ sales · ★ \d\.\d\s*$/);
+		await expect(peopleLine).toHaveCSS('font-size', '16px');
+		await expect(peopleLine.locator('> span').first()).toHaveCSS('font-size', '18px');
+		await expect(peopleLine.locator('svg')).toBeVisible();
 		const review = panel.locator('[data-slot="explore-sheets-person-card"]').first();
 		await expect(review).toContainText(/^\s*[A-Z][a-z]+ [A-Z]\.\s*[A-Z][a-z]{2} \d{1,2} ’\d{2}/);
 		await expect(review).toContainText(/★+☆*\s*·\s*\d+\s+purchases?/);
