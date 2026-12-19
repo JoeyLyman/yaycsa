@@ -282,6 +282,13 @@ export type ExplorePersonReview = {
 	orders: number;
 };
 
+/**
+ * A business on another one's Sales or Purchases tab: its card, its latest orders with that
+ * business (newest first, a few), and how many orders there are between the two in all
+ * (Joe, 2026-12-18: "34 purchases from Gathering Together Farm").
+ */
+export type ExploreTrader = ExploreListedBusiness & { orders: ExploreOrder[]; orderCount: number };
+
 /** Everything a business's sheet shows (design/explore.md, "Opening a business"). */
 export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'point' | 'offers'> & {
 	/** Its main location, or null if it has none. */
@@ -306,9 +313,9 @@ export type ExploreBusinessDetail = Omit<ExploreBusiness, 'distanceMeters' | 'po
 	salesGroups: ExploreKindGroup[];
 	purchaseGroups: ExploreKindGroup[];
 	/** The businesses that bought from it (where to find its food), each with its latest orders. */
-	buyers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
+	buyers: ExploreTrader[];
 	/** The businesses it bought from, each with its latest orders from them. */
-	sellers: (ExploreListedBusiness & { orders: ExploreOrder[] })[];
+	sellers: ExploreTrader[];
 	/** People who bought from it, with their reviews, newest first (Joe, 2026-12-16). */
 	peopleBuyers: ExplorePersonReview[];
 	/** People who sold to it, with their reviews of it as a buyer, newest first. */

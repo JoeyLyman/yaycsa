@@ -21,11 +21,12 @@
 	    kinds is ticked;
 	  - Sales: "farms", "restaurants", "stores", "distributors", "people" (counting orders),
 	    over every business that buys from it, by kind, as its full card (each opens its
-	    sheet) with "Purchases from Gathering Together Farm:" and those orders inside it, then
+	    sheet) with "34 purchases from Gathering Together Farm:" (how many in all, Joe
+	    2026-12-18) and its latest of those orders inside it, then
 	    the people who bought from it, as review cards (ExploreSheetsPersonCard, no pins). A
 	    line over each group: "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
 	  - Purchases: every business it buys from, and the people it bought from, the same way
-	    ("Sales to Market of Choice:");
+	    ("12 sales to Market of Choice:");
 	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
 	  where they come from, each with its count (Joe, 2026-12-16; short names 2026-12-18):
 	  "business", "offers", "reviews" (people's), "wholesale reviews" (other businesses'
@@ -39,9 +40,8 @@
 	import type {
 		ExploreBusinessDetail,
 		ExploreKindGroup,
-		ExploreListedBusiness,
-		ExploreOrder,
 		ExplorePersonReview,
+		ExploreTrader,
 		GroupKind
 	} from '#lib/api/shop/explore-types.ts';
 	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
@@ -106,9 +106,6 @@
 		/** The mouse moved onto a card (its pin's key) or off it (null). */
 		onhover?: (key: string | null) => void;
 	} = $props();
-
-	/** A business in one of the sheet's lists, with its latest orders. */
-	type Trader = ExploreListedBusiness & { orders: ExploreOrder[] };
 
 	/** The sheet's tabs, and its About (picked from the More menu, shown like a tab). */
 	type SheetTab = 'offers' | 'sales' | 'purchases' | 'photos' | 'about';
@@ -247,7 +244,7 @@
 	 * restaurants, stores, distributors (Joe, 2026-12-16: the checkboxes' order), each with
 	 * its line's numbers from `groups` (undefined if it has none).
 	 */
-	function grouped(businesses: Trader[], groups: ExploreKindGroup[]) {
+	function grouped(businesses: ExploreTrader[], groups: ExploreKindGroup[]) {
 		return groupBoxes
 			.filter((box) => box.value !== 'person')
 			.map((box) => ({
@@ -307,29 +304,32 @@
 <!--
 	A Sales or Purchases list: each business's card, by kind (farms, restaurants, stores,
 	distributors), under its group's line, with, inside it in place of its own Sales and
-	Purchases rows, the orders between the two, titled e.g. "Purchases from Gathering Together
-	Farm:" (Joe, 2026-11-28; `ordersTitle` writes it). No Offers or ratings on these cards
-	(Joe, 2026-11-30): only the orders between the two. Then the people, as review cards under
-	their own line (Joe, 2026-12-16). `one` / `many` name the orders in the group lines ("sale"
-	/ "sales"); `personOne` / `personMany` name a person's on their card ("purchase").
+	Purchases rows, the orders between the two, titled with how many there are in all, e.g.
+	"34 purchases from Gathering Together Farm:" (Joe, 2026-11-28; the count 2026-12-18;
+	`ordersTitle` writes it, given the count). No Offers or ratings on these cards (Joe,
+	2026-11-30): only the orders between the two. Then the people, as review cards under their
+	own line (Joe, 2026-12-16). `one` / `many` name the orders in the group lines ("sale" /
+	"sales"); `personOne` / `personMany` name a person's on their card ("purchase").
 -->
 {#snippet traderList(
-	businesses: Trader[],
+	businesses: ExploreTrader[],
 	people: ExplorePersonReview[],
 	groups: ExploreKindGroup[],
 	words: { one: string; many: string; personOne: string; personMany: string },
 	ordersLabel: string,
-	ordersTitle: Snippet
+	ordersTitle: Snippet<[number]>
 )}
 	{#each grouped(businesses, groups) as group (group.kind)}
 		{@render groupLine(group.kind, groupNumbers(group.line, words.one, words.many))}
 		{#each group.businesses as business (business.slug)}
+			<!-- This card's title, with its own count. -->
+			{#snippet title()}{@render ordersTitle(business.orderCount)}{/snippet}
 			<ExploreResultsCard
 				{business}
 				href={hrefFor(business.slug)}
 				highlighted={highlightedKey === businessPinKey(business.slug)}
 				dealings={{
-					title: ordersTitle,
+					title,
 					orders: business.orders,
 					label: `${ordersLabel}: ${business.name}`
 				}}
@@ -478,9 +478,13 @@
 
 			<Tabs.Content value="sales" class="flex flex-col gap-4">
 				{#if hasSales}
-					<!-- Each buyer's orders from this business; the name keeps its capitals. -->
-					{#snippet purchasesFromHere()}
-						Purchases from <span class="normal-case">{name}</span>:
+					<!--
+						Each buyer's orders from this business, with how many in all ("34 purchases
+						from Gathering Together Farm:"); the name keeps its capitals.
+					-->
+					{#snippet purchasesFromHere(count: number)}
+						{count}
+						{count === 1 ? 'purchase' : 'purchases'} from <span class="normal-case">{name}</span>:
 					{/snippet}
 					{#if shownBuyers.length + shownPeopleBuyers.length > 0}
 						{@render traderList(
@@ -501,8 +505,10 @@
 
 			<Tabs.Content value="purchases" class="flex flex-col gap-4">
 				{#if hasPurchases}
-					{#snippet salesToHere()}
-						Sales to <span class="normal-case">{name}</span>:
+					<!-- Each seller's orders from this business: "34 sales to Market of Choice:". -->
+					{#snippet salesToHere(count: number)}
+						{count}
+						{count === 1 ? 'sale' : 'sales'} to <span class="normal-case">{name}</span>:
 					{/snippet}
 					{#if shownSellers.length + shownPeopleSellers.length > 0}
 						{@render traderList(

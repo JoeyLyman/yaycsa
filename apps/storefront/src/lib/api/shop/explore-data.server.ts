@@ -256,6 +256,16 @@ function ordersBetween(sellerSlug: string, buyerSlug: string): ExploreOrder[] {
 }
 
 /**
+ * How many orders a buyer has placed with a seller in all, counted when asked: the number
+ * before a business page's "34 purchases from Gathering Together Farm" (Joe, 2026-12-18).
+ */
+function orderCountBetween(sellerSlug: string, buyerSlug: string): number {
+	return demoOrders.filter(
+		(order) => order.sellerSlug === sellerSlug && order.buyerSlug === buyerSlug
+	).length;
+}
+
+/**
  * A business's latest sales (to anyone) or purchases (from anyone), newest first, each
  * naming the other business: its card's activity rows (Joe, 2026-11-28).
  */
@@ -538,14 +548,16 @@ export function businessDetail(seller: {
 			offers: [],
 			recentSales: [],
 			recentPurchases: [],
-			orders: ordersBetween(seller.slug, buyer.slug)
+			orders: ordersBetween(seller.slug, buyer.slug),
+			orderCount: orderCountBetween(seller.slug, buyer.slug)
 		})),
 		sellers: listed(sellersOf(seller.slug), producerKindOrder, here).map((from) => ({
 			...from,
 			offers: [],
 			recentSales: [],
 			recentPurchases: [],
-			orders: ordersBetween(from.slug, seller.slug)
+			orders: ordersBetween(from.slug, seller.slug),
+			orderCount: orderCountBetween(from.slug, seller.slug)
 		}))
 	};
 }
