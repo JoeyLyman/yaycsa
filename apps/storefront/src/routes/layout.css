@@ -88,6 +88,12 @@
 	--on-site: oklch(0.36 0.1 45);
 	--on-site-foreground: oklch(0.987 0.022 95.277);
 	/*
+		The on-site basket icon before a way's line (Joe, 2026-12-19: each way's icon in its
+		kind's color): the on-site brown, lighter in dark mode, where that brown disappears on
+		the dark cards.
+	*/
+	--on-site-icon: var(--on-site);
+	/*
 		A sheet's header while its content scrolls under it: the title row and a business
 		page's stuck tabs (Joe, 2026-12-16). The sidebar's color made solid: even a few
 		percent see-through let bright buttons and white words read through, and a blur
@@ -154,6 +160,7 @@
 	--link: oklch(0.765 0.177 163.223);
 	--sheet-bar: oklch(0.216 0.006 56.043);
 	--on-site: oklch(0.32 0.065 45);
+	--on-site-icon: oklch(0.6 0.08 50);
 	--delivery: oklch(0.55 0.13 70);
 	--chart-1: oklch(0.845 0.143 164.978);
 	--chart-2: oklch(0.696 0.17 162.48);
@@ -264,6 +271,7 @@
 	--color-delivery-foreground: var(--delivery-foreground);
 	--color-on-site: var(--on-site);
 	--color-on-site-foreground: var(--on-site-foreground);
+	--color-on-site-icon: var(--on-site-icon);
 	--color-sheet-bar: var(--sheet-bar);
 	--color-kind-farm: var(--kind-farm);
 	--color-kind-restaurant: var(--kind-restaurant);

@@ -36,19 +36,31 @@ import {
  * Each kind of way to get an offer: its color and icon (Joe, 2026-12-16), so an offer's
  * card, its sheet and the checkboxes match:
  * - `icon`: a truck for delivery, a pin for pickup, a basket for on-site (come by and buy);
+ * - `iconColor`: the icon's color before a way's line (an offer card's, a way's row on the
+ *   offer's sheet), its kind's (Joe, 2026-12-19: not the text's white in dark mode);
  * - `button`: an offer button's color: gold for delivery (--delivery), the primary amber for
  *   pickup, brown for on-site (--on-site);
  * - `box`: a checkbox's or radio button's edge, and its fill when ticked, in the same color.
  */
-export const offerBoxLooks: Record<OfferBox, { icon: Component; button: string; box: string }> = {
+export const offerBoxLooks: Record<
+	OfferBox,
+	{ icon: Component; iconColor: string; button: string; box: string }
+> = {
 	'order-delivery': {
 		icon: TruckIcon,
+		iconColor: 'text-delivery',
 		button: 'bg-delivery text-delivery-foreground hover:bg-delivery/80',
 		box: 'border-delivery data-checked:border-delivery data-checked:bg-delivery data-checked:text-delivery-foreground dark:data-checked:bg-delivery'
 	},
-	'order-pickup': { icon: MapPinIcon, button: '', box: 'border-primary/70' },
+	'order-pickup': {
+		icon: MapPinIcon,
+		iconColor: 'text-primary',
+		button: '',
+		box: 'border-primary/70'
+	},
 	'on-site': {
 		icon: BasketIcon,
+		iconColor: 'text-on-site-icon',
 		button: 'bg-on-site text-on-site-foreground hover:bg-on-site/80',
 		box: 'border-on-site/70 data-checked:border-on-site data-checked:bg-on-site data-checked:text-on-site-foreground dark:data-checked:bg-on-site'
 	}

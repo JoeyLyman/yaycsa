@@ -99,9 +99,12 @@
 	{#each boxes as box (box)}
 		{@const Icon = offerBoxLooks[box].icon}
 		{@const summary = waySummary(box, optionsIn(offer, box))}
-		<!-- Days, months, towns and areas keep their capitals; the first words don't. -->
+		<!--
+			Days, months, towns and areas keep their capitals; the first words don't. The icon is
+			in its kind's color (Joe, 2026-12-19).
+		-->
 		<p data-way={box} class="flex items-start gap-1 text-sidebar-foreground/85">
-			<Icon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<Icon class={['mt-0.5 size-4 shrink-0', offerBoxLooks[box].iconColor]} aria-hidden="true" />
 			<span>
 				{summary.lead}
 				{#if summary.details}<span class="normal-case">{summary.details}</span>{/if}

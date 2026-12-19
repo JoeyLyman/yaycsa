@@ -459,6 +459,12 @@ test.describe('Explore list and sheets, wide', () => {
 		expect(await buttonColor(csa)).toBe(await themeColor('--primary'));
 		await expect(stand.getByRole('button')).toHaveText('See on-site menu');
 		expect(await buttonColor(stand)).toBe(await themeColor('--on-site'));
+		// Each way's icon is in its kind's color too, not the text's (Joe, 2026-12-19).
+		const iconColor = (card: typeof wholesale, way: string) =>
+			card.locator(`[data-way="${way}"] svg`).evaluate((icon) => getComputedStyle(icon).color);
+		expect(await iconColor(wholesale, 'order-delivery')).toBe(await themeColor('--delivery'));
+		expect(await iconColor(wholesale, 'order-pickup')).toBe(await themeColor('--primary'));
+		expect(await iconColor(stand, 'on-site')).toBe(await themeColor('--on-site-icon'));
 
 		// The tab's checkboxes: an offer shows while any way it can be had is ticked. Without
 		// "order delivery" the fresh sheet stays (it can be picked up); without "order pickup"

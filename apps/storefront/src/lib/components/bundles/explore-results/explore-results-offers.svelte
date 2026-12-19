@@ -32,13 +32,14 @@
 
 	/**
 	 * An offer's lines under its name: each kind of way to get it that it has, with its icon
-	 * and how many, delivery first.
+	 * and how many, delivery first. Each icon in its kind's color, as on the business page
+	 * (Joe, 2026-12-19; explore-sheets-filters' offerBoxLooks): gold, the primary amber, brown.
 	 */
 	function waysOf(offer: ExploreOffer) {
 		return [
-			{ word: 'Delivery', count: offer.delivery, icon: TruckIcon },
-			{ word: 'Pickup', count: offer.pickup, icon: MapPinIcon },
-			{ word: 'On-site menu', count: offer.onSite, icon: BasketIcon }
+			{ word: 'Delivery', count: offer.delivery, icon: TruckIcon, color: 'text-delivery' },
+			{ word: 'Pickup', count: offer.pickup, icon: MapPinIcon, color: 'text-primary' },
+			{ word: 'On-site menu', count: offer.onSite, icon: BasketIcon, color: 'text-on-site-icon' }
 		].filter((way) => way.count > 0);
 	}
 </script>
@@ -55,7 +56,7 @@
 						</p>
 						{#each waysOf(offer) as way (way.word)}
 							<p class="flex items-center gap-1 whitespace-nowrap text-sidebar-foreground/85">
-								<way.icon class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+								<way.icon class={['size-3 shrink-0', way.color]} aria-hidden="true" />
 								{way.word}
 								{way.count}
 							</p>

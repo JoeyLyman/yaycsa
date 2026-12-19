@@ -31,8 +31,11 @@
 		onopenplace: (key: string) => void;
 	} = $props();
 
-	/** Its kind's icon: a truck, a pin or a basket. */
-	const Icon = $derived(offerBoxLooks[optionBoxOf(option)].icon);
+	/**
+	 * Its kind's icon (a truck, a pin or a basket) and the icon's color, its kind's: gold, the
+	 * primary amber or brown (Joe, 2026-12-19).
+	 */
+	const look = $derived(offerBoxLooks[optionBoxOf(option)]);
 
 	/**
 	 * When: a delivery's days and window, or a pickup's days, hours and season. '' when the
@@ -59,7 +62,7 @@
 
 <div data-slot="explore-sheets-offer-option" class="flex min-w-0 flex-col gap-0.5">
 	<p class="flex items-start gap-1 font-semibold text-sidebar-foreground normal-case">
-		<Icon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+		<look.icon class={['mt-0.5 size-4 shrink-0', look.iconColor]} aria-hidden="true" />
 		{option.name}
 	</p>
 	{#if when}
