@@ -16,7 +16,8 @@
 	them; tapping the handle switches between middle and full.
 
 	A layer with another one on top of it (`covered`) hides once that one has slid over it,
-	so see-through sheets don't show each other.
+	so see-through sheets don't show each other. Wide, every layer also hides while the panel
+	is shut (once it has slid shut).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -25,6 +26,7 @@
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
+	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
 	import { SheetDrag, SNAP_DISTANCE } from './side-panel-sheet-drag.svelte.ts';
 
 	let {
@@ -116,6 +118,13 @@
 	 * accessibility (`inert`), never for layout, which is all CSS. False on the server.
 	 */
 	const isMobile = new IsMobile();
+
+	/**
+	 * The shell's panel state. Wide, a layer hides while the panel is shut (once it has slid
+	 * shut), like the list under it, so when the panel opens for a new layer the ones under
+	 * it don't show before it slides over them (Joe, 2026-12-18).
+	 */
+	const panelState = usePanel();
 
 	/**
 	 * True while the content is scrolled down from its top. The title row then takes the
@@ -230,7 +239,8 @@
 				? 'max-md:motion-safe:transition-[translate,visibility] max-md:motion-safe:duration-300'
 				: 'motion-safe:transition-[visibility] motion-safe:duration-300',
 			'md:border-e md:shadow-[4px_0_16px_rgb(0_0_0/0.12)] md:motion-safe:transition-[visibility] md:motion-safe:duration-300',
-			covered && 'invisible'
+			covered && 'invisible',
+			!panelState.open && 'md:invisible'
 		]}
 	>
 		<!--

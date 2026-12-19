@@ -34,9 +34,10 @@
 	            Explore's list): SidePanelLayer components. Wide: each covers the panel, the
 	            same size. Narrow: each is its own bottom sheet over this one. Pass `covered`
 	            while any are open, so the panel under them hides once they've slid in.
-	            Opening one while the panel is closed: the page calls panelState.showLayer(),
-	            so the panel opens with only the layer showing, and layersClosed() when the
-	            last one closes, so the panel closes again (Joe, 2026-12-18).
+	            Opening one while the panel is closed: the page calls panelState.showLayer()
+	            once it's in the stack, so the panel opens with only that layer showing, and
+	            layersClosed() when the last one closes, so the panel closes again (Joe,
+	            2026-12-18).
 	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
 	            With a background, it comes after the background, so keep it out of the
 	            flow (e.g. a screen-reader-only heading) or position it over the background.

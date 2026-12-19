@@ -486,11 +486,13 @@
 	}
 
 	/**
+	 * When a sheet opens (a card, a pin, a suggestion, or Forward), open the wide panel for
+	 * it: if the panel was shut, for the sheets only, the list staying hidden (Joe,
+	 * 2026-12-18). Only once the sheet is in the stack, so the sheets under it, hidden while
+	 * the panel was shut, never show before it slides over them.
 	 * When sheets close, put the map back where it was before the lowest one opened, unless
-	 * the person moved the map while it was open. When the last one closes, a wide panel
-	 * that only opened for the sheets (a business opened from a pin while it was closed, Joe
-	 * 2026-12-18) closes again. A sheet that comes back with Forward opens the panel for it,
-	 * as opening it did.
+	 * the person moved the map while it was open. When the last one closes, a panel that only
+	 * opened for the sheets closes again.
 	 */
 	$effect(() => {
 		const current = layers;
@@ -520,7 +522,8 @@
 	 * When a sheet opens (and its pins are known), or a business's page switches tabs (Joe,
 	 * 2026-12-18), fit its pins into the part of the map you see, with the sheet's own pin
 	 * (the business or place, the bigger one) in the middle, zoomed out as far as its
-	 * farthest pin needs (Joe, 2026-12-01).
+	 * farthest pin needs (Joe, 2026-12-01). After a tick: the map measures what covers it, and
+	 * a panel opening for this sheet (the effect above) only covers it once that's drawn.
 	 */
 	$effect(() => {
 		if (!topLayer || !sheetPins || !mapArea) return;
@@ -531,7 +534,8 @@
 		const own = sheetPins.pins.features.find((pin) => pin.properties.emphasis);
 		const middle = own?.geometry.coordinates as [number, number] | undefined;
 		const options = { coverBottom: sheetCover(), maxZoom: 13 };
-		untrack(() =>
+		// Run outside the effect (a promise callback), so what the fit reads isn't tracked.
+		void tick().then(() =>
 			middle ? mapView?.fitAround(middle, points, options) : mapView?.fitPoints(points, options)
 		);
 	});
@@ -581,7 +585,7 @@
 			...layers,
 			{ kind: 'business', id: slug, viewBefore: mapView?.currentCamera() }
 		];
-		panelState.showLayer();
+		// The panel opens for it once it's in the stack (the effect watching `layers`).
 		// businessHref() is resolve()d (plus the query); the lint rule only sees resolve() inline.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(businessHref(slug), {
@@ -600,7 +604,6 @@
 			...layers,
 			{ kind: 'location', id: key, viewBefore: mapView?.currentCamera() }
 		];
-		panelState.showLayer();
 		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });
@@ -617,7 +620,6 @@
 			...layers,
 			{ kind: 'offer', id: offerSheetId(slug, key), viewBefore: mapView?.currentCamera() }
 		];
-		panelState.showLayer();
 		// The page showing now, with its own query: not a new page, so resolve() doesn't apply.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(hereHref(), { shallow: true, state: { exploreLayers: next } });
