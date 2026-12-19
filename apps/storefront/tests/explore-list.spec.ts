@@ -278,6 +278,10 @@ test.describe('Explore list and sheets, wide', () => {
 				kinds.includes(kind)
 			)
 		);
+		// Each line but the first has more room over it than the cards have between them
+		// (Joe, 2026-12-19).
+		await expect(salesLines.first()).toHaveCSS('margin-top', '0px');
+		await expect(salesLines.nth(1)).toHaveCSS('margin-top', '16px');
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
 		// Each card's title says how many orders there are between the two in all (Joe,
 		// 2026-12-18), at least as many as its row of latest ones, as this farm's sales to the
@@ -738,6 +742,14 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(ways.first()).toContainText('Wednesdays 8am – 12pm');
 		await expect(ways.first()).toContainText('order by Mon 5pm');
 		await expect(ways.first()).toContainText('to Portland · $150 minimum · free delivery');
+		// Its kind's icon sits in the row's top right corner (Joe, 2026-12-19).
+		const firstRow = (await ways.first().boundingBox())!;
+		const firstIcon = (await ways
+			.first()
+			.locator('[data-slot="explore-sheets-offer-option"] svg')
+			.boundingBox())!;
+		expect(firstRow.x + firstRow.width - (firstIcon.x + firstIcon.width)).toBeLessThan(16);
+		expect(firstIcon.y - firstRow.y).toBeLessThan(20);
 		// Pointed at, a row grows a little like the cards, a delivery's too, though it has no
 		// pin to light up (Joe, 2026-12-18).
 		await ways.first().hover();

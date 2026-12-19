@@ -1,8 +1,9 @@
 <!--
 	One way to get an offer, as the lines of its row on the offer's sheet (Joe, 2026-12-16:
 	each way has its own days and order deadline), top to bottom:
-	- its name as the seller wrote it, after its kind's icon (a truck for a delivery, a pin for
-	  a pickup, a basket for an on-site place): "Portland delivery (Wed)";
+	- its name as the seller wrote it ("Portland delivery (Wed)"), with its kind's icon in the
+	  row's top right corner (a truck for a delivery, a pin for a pickup, a basket for an
+	  on-site place; Joe 2026-12-19, it was before the name);
 	- when: "Wednesdays 8am – 12pm", "Saturdays 9am – 3pm · Jun 13 – Nov 21 ’26", or for an
 	  on-site place "open Tue – Sat 10am – 5pm";
 	- its order deadline: "order by Mon 5pm" (none on-site: nothing is ordered ahead);
@@ -60,10 +61,13 @@
 	const money = $derived(option.kind === 'delivery' ? deliveryMoneyText(option) : '');
 </script>
 
-<div data-slot="explore-sheets-offer-option" class="flex min-w-0 flex-col gap-0.5">
-	<p class="flex items-start gap-1 font-semibold text-sidebar-foreground normal-case">
+<!-- It fills its row, so the icon at the end of the name sits in the row's top right corner. -->
+<div data-slot="explore-sheets-offer-option" class="flex min-w-0 flex-1 flex-col gap-0.5">
+	<p
+		class="flex items-start justify-between gap-2 font-semibold text-sidebar-foreground normal-case"
+	>
+		<span>{option.name}</span>
 		<look.icon class={['mt-0.5 size-4 shrink-0', look.iconColor]} aria-hidden="true" />
-		{option.name}
 	</p>
 	{#if when}
 		<p class="text-sidebar-foreground/85">
