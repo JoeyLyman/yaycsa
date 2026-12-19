@@ -10,15 +10,20 @@
  *   from, Joe 2026-12-16; short names, 2026-12-18).
  * Every tab shows all its boxes, even one that would count 0: that one shows 0, unticked and
  * disabled (Joe, 2026-12-18).
- * The map's pins follow the first three tabs' (Joe, 2026-12-14): what's unticked loses its pins
- * as well as its cards. So the Explore layout keeps one BusinessSheetFilters per business: the sheet ticks
- * it, and the pins (explore-sheets-pins.ts) read it.
+ * The map's pins follow the tab showing (Joe, 2026-12-18; explore-sheets-pins.ts) and the
+ * first three tabs' boxes (Joe, 2026-12-14): what's unticked loses its pins as well as its
+ * cards. So the Explore layout keeps one BusinessSheetFilters per business, with its tab and
+ * its boxes: the sheet sets them, and the pins read them.
  */
 import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
 import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
 import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 import type { Component } from 'svelte';
-import type { ExploreOfferOption, GroupKind } from '#lib/api/shop/explore-types.ts';
+import type {
+	ExploreBusinessDetail,
+	ExploreOfferOption,
+	GroupKind
+} from '#lib/api/shop/explore-types.ts';
 import {
 	offerBoxesOf,
 	offerBoxOrder,
@@ -124,8 +129,34 @@ export const photoBoxes: readonly { value: PhotoBox; label: string }[] = [
 	{ value: 'wholesale-reviews', label: 'Wholesale reviews' }
 ];
 
-/** One business page's ticked boxes. */
+/** A business page's tabs, and its About (picked from the More menu, shown like a tab). */
+export type SheetTab = 'offers' | 'sales' | 'purchases' | 'photos' | 'about';
+
+/**
+ * The tab a business page opens on: the first with something in it (Offers, then Sales, then
+ * Purchases), so a restaurant that only buys opens on Purchases. Offers when none has.
+ */
+export function firstTab(detail: ExploreBusinessDetail): SheetTab {
+	if (detail.offers.length > 0) return 'offers';
+	if (detail.buyers.length + detail.peopleBuyers.length > 0) return 'sales';
+	if (detail.sellers.length + detail.peopleSellers.length > 0) return 'purchases';
+	return 'offers';
+}
+
+/** One business page's tab and ticked boxes. */
 export class BusinessSheetFilters {
+	/**
+	 * The tab the person picked (or About, from the More menu), or null until they pick one:
+	 * the page then shows its first tab with something in it (`shownTab`). Kept with the
+	 * boxes, so the map's pins can follow it and reopening the business keeps it.
+	 */
+	chosenTab = $state<SheetTab | null>(null);
+
+	/** The tab showing: the one picked, or else the first with something in it. */
+	shownTab(detail: ExploreBusinessDetail): SheetTab {
+		return this.chosenTab ?? firstTab(detail);
+	}
+
 	/** The Offers tab's ticked boxes: all three to start. */
 	offers = $state<OfferBox[]>([...offerBoxOrder]);
 

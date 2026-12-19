@@ -7,13 +7,16 @@
 	- its kinds and town ("Farm · Restaurant · Store · Philomath, OR"), then its website;
 	- its tabs, the page's navigation (Joe, 2026-12-16): Offers, Sales, Purchases, Photos, and
 	  a "…" menu (About, Directions, Website, Share). Capitalized, each its own card, the one
-	  showing in amber (blocks/primary-tabs). It opens on the first with something in it;
+	  showing in amber (blocks/primary-tabs). It opens on the first with something in it. The
+	  map's pins follow the tab showing (Joe, 2026-12-18: Offers its pickup places, Sales its
+	  buyers, Purchases its sellers, each with the business itself; Photos and About all of
+	  them), and the map fits them each time the tab changes;
 	- under the tabs, the showing tab's row of checkboxes, each with its count ("order pickup
 	  2", Joe 2026-12-16: the counts moved here from the tabs), every box always there, one
 	  that counts 0 unticked and disabled (Joe, 2026-12-18), then a divider. The tabs, the
-	  checkboxes and the divider stick to the top together
-	  while the sheet scrolls. All ticked to start, each tab its own (`filters`), and the
-	  map's pins follow the Offers, Sales and Purchases ones:
+	  checkboxes and the divider stick to the top together while the sheet scrolls. All
+	  ticked to start, each tab its own (`filters`, which holds the tab too), and the map's
+	  pins follow the Offers, Sales and Purchases ones:
 	  - Offers: "order delivery", "order pickup", "on-site menu" (counting the offers that
 	    can be had that way; one that can be had several ways counts under each), over its
 	    offers as cards (ExploreSheetsOfferCard), one per offer however many ways it can be
@@ -22,9 +25,9 @@
 	  - Sales: "farms", "restaurants", "stores", "distributors", "people" (counting orders),
 	    over every business that buys from it, by kind, as its full card (each opens its
 	    sheet) with "34 purchases from Gathering Together Farm:" (how many in all, Joe
-	    2026-12-18) and its latest of those orders inside it, then
-	    the people who bought from it, as review cards (ExploreSheetsPersonCard, no pins). A
-	    line over each group: "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
+	    2026-12-18) and its latest of those orders inside it, then the people who bought from
+	    it, as review cards (ExploreSheetsPersonCard, no pins). A line over each group:
+	    "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
 	  - Purchases: every business it buys from, and the people it bought from, the same way
 	    ("12 sales to Market of Choice:");
 	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
@@ -67,7 +70,8 @@
 		offerBoxes,
 		photoBoxes,
 		type BusinessSheetFilters,
-		type PhotoBox
+		type PhotoBox,
+		type SheetTab
 	} from './explore-sheets-filters.svelte.ts';
 	import ExploreSheetsOfferCard from './explore-sheets-offer-card.svelte';
 	import { offerBoxesOf, offersOf } from './explore-sheets-offers.ts';
@@ -91,8 +95,8 @@
 		/** The business; undefined while it loads, null if there's no such business. */
 		detail: ExploreBusinessDetail | null | undefined;
 		/**
-		 * The checkboxes under its tabs: the page ticks them, and the map's pins (drawn by the
-		 * page that owns this) follow them.
+		 * Its tab and the checkboxes under its tabs: the page sets them, and the map's pins
+		 * (drawn by the page that owns this) follow them.
 		 */
 		filters: BusinessSheetFilters;
 		/** The pin pointed at on the map (e.g. "business:coquine"): its card lights up. */
@@ -106,9 +110,6 @@
 		/** The mouse moved onto a card (its pin's key) or off it (null). */
 		onhover?: (key: string | null) => void;
 	} = $props();
-
-	/** The sheet's tabs, and its About (picked from the More menu, shown like a tab). */
-	type SheetTab = 'offers' | 'sales' | 'purchases' | 'photos' | 'about';
 
 	/** Its cover photo (its first photo), or undefined when it has none (no cover then). */
 	const cover = $derived(detail?.photos[0]);
@@ -188,18 +189,11 @@
 	}
 
 	/**
-	 * The tab it opens on: the first with something in it (Offers, then Sales, then
+	 * The tab showing: the one picked (kept in `filters`, so the map's pins follow it, Joe
+	 * 2026-12-18), or else the first with something in it (Offers, then Sales, then
 	 * Purchases), so a restaurant that only buys opens on Purchases.
 	 */
-	const firstTab: SheetTab = $derived(
-		hasOffers ? 'offers' : hasSales ? 'sales' : hasPurchases ? 'purchases' : 'offers'
-	);
-
-	/** The tab the person picked (or About, from the More menu), or null until they pick one. */
-	let chosenTab = $state<SheetTab | null>(null);
-
-	/** The tab showing: the one picked, or else the first with something in it. */
-	const tab = $derived(chosenTab ?? firstTab);
+	const tab: SheetTab = $derived(detail ? filters.shownTab(detail) : 'offers');
 
 	/**
 	 * Every photo on the page by where it comes from, for the Photos tab (Joe, 2026-12-16):
@@ -385,7 +379,11 @@
 			{/if}
 		</div>
 
-		<Tabs.Root value={tab} onValueChange={(value) => (chosenTab = value as SheetTab)} class="gap-4">
+		<Tabs.Root
+			value={tab}
+			onValueChange={(value) => (filters.chosenTab = value as SheetTab)}
+			class="gap-4"
+		>
 			<!--
 				The page's header under its name: the tabs, then the checkboxes of the tab showing,
 				then a divider, full width, that sets the header apart from the list scrolling under
@@ -425,7 +423,7 @@
 						website={detail.website}
 						shareHref={hrefFor(detail.slug)}
 						aboutShowing={tab === 'about'}
-						onabout={() => (chosenTab = 'about')}
+						onabout={() => (filters.chosenTab = 'about')}
 					/>
 				</div>
 				<!--

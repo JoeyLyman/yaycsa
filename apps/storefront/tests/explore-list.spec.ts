@@ -329,8 +329,8 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(page).toHaveURL(/\/@gathering-together-farm$/);
 		await expect(sheets(page)).toHaveCount(1);
 		await expect(sheets(page).first()).toHaveAttribute('aria-label', 'Gathering Together Farm');
-		// Only the business and its activity are on the map now.
-		await expect.poll(() => pinCount(page)).toBeGreaterThan(10);
+		// Only the business and its Offers tab's places are on the map now.
+		await expect.poll(() => pinCount(page)).toBeGreaterThan(1);
 
 		// A buyer's card (Sales tab) opens it on top; the farm's sheet stays underneath.
 		await sheets(page).last().getByRole('tab', { name: 'Sales' }).click();
@@ -604,6 +604,32 @@ test.describe('Explore list and sheets, wide', () => {
 		await sheet.getByRole('checkbox', { name: 'Restaurants' }).click();
 		await expect(sheet.locator('[data-slug="coquine"]')).toBeVisible();
 		await expect.poll(() => pinCount(page)).toBe(allPins);
+	});
+
+	test("a business page's map shows the pins of the tab showing", async ({ page }) => {
+		await open(page, '/@gathering-together-farm');
+		const sheet = sheets(page).last();
+		/** Show a tab, and how many pins are on the map once it shows. */
+		async function pinsOn(name: string) {
+			const tab = sheet.getByRole('tab', { name });
+			await tab.click();
+			await expect(tab).toHaveAttribute('aria-selected', 'true');
+			return pinCount(page);
+		}
+		// Photos have no places of their own, so the map shows all of the farm's activity.
+		const allPins = await pinsOn('Photos');
+		expect(allPins).toBeGreaterThan(10);
+		// The others show the farm and only their own (Joe, 2026-12-18): Offers the places its
+		// offers can be picked up or bought on-site at, Sales its buyers, Purchases its sellers.
+		const offers = await pinsOn('Offers');
+		const sales = await pinsOn('Sales');
+		const purchases = await pinsOn('Purchases');
+		for (const count of [offers, sales, purchases]) {
+			expect(count).toBeGreaterThan(1);
+			expect(count).toBeLessThan(allPins);
+		}
+		// Together (the farm once) they're everything Photos shows.
+		expect(offers + sales + purchases - 2).toBeGreaterThanOrEqual(allPins);
 	});
 
 	test("an offer's card opens its sheet, where one way to get it is picked", async ({ page }) => {

@@ -22,7 +22,9 @@
 	market's or an offer's sheet doesn't change the address yet.
 	While a sheet is open, the map shows only its pins (the business bigger with a ring, its
 	activity by kind, markets and pickup spots in stone gray), with its own pin in the middle,
-	zoomed out to show the rest. Closing it (its ✕, Back, or a click on its own pin) puts the
+	zoomed out to show the rest. A business's activity is its page's tab's (Joe, 2026-12-18:
+	Offers its pickup places, Sales its buyers, Purchases its sellers), fitted again each time
+	the tab changes. Closing it (its ✕, Back, or a click on its own pin) puts the
 	map back, unless the person moved the map themselves while it was open.
 
 	Search (?q=…, in the address so it can be shared, reloaded and undone with Back):
@@ -385,8 +387,8 @@
 	/**
 	 * The top sheet's pins (the business or place, and its activity) and the points to fit,
 	 * or null while it loads or when only the list shows. A business's pins follow its page's
-	 * checkboxes (Joe, 2026-12-14); ticking them changes the pins but doesn't move the map
-	 * (it only fits once, when the sheet opens).
+	 * tab (Joe, 2026-12-18) and checkboxes (Joe, 2026-12-14). Switching tabs fits the map to
+	 * the new tab's pins; ticking boxes changes the pins but doesn't move the map.
 	 */
 	const sheetPins = $derived.by(() => {
 		if (!topLayer) return null;
@@ -417,10 +419,22 @@
 	let previousLayers: Layer[] = [];
 
 	/**
-	 * Which sheet the map was last fitted to ("2:business:coquine": its depth and id), so each
-	 * opening fits once, and Back to a sheet puts the map back instead of fitting again.
+	 * Which sheet the map was last fitted to (its fitKey, e.g. "2:business:coquine:sales"), so
+	 * each opening (and each tab of a business) fits once, and Back to a sheet puts the map
+	 * back instead of fitting again.
 	 */
 	let fittedFor = '';
+
+	/**
+	 * What the map is fitted to for a sheet at this depth in the stack: its depth and id, and
+	 * for a business, once loaded, the tab showing on its page ("2:business:coquine:sales"),
+	 * so switching tabs fits the map to that tab's pins (Joe, 2026-12-18).
+	 */
+	function fitKey(layer: Layer, depth: number) {
+		const detail = layer.kind === 'business' ? businessDetails[layer.id] : null;
+		const tab = detail ? `:${filtersFor(layer.id).shownTab(detail)}` : '';
+		return `${depth}:${layer.kind}:${layer.id}${tab}`;
+	}
 
 	/**
 	 * A place picked from the search, waiting to be flown to once the list is back (picking
@@ -484,7 +498,7 @@
 		const movedByUser = userMovedUnder > current.length;
 		userMovedUnder = Math.min(userMovedUnder, current.length);
 		// Back to a sheet that was already fitted: keep the view it had, don't fit again.
-		fittedFor = nowOnTop ? `${current.length}:${nowOnTop.kind}:${nowOnTop.id}` : '';
+		fittedFor = nowOnTop ? untrack(() => fitKey(nowOnTop, current.length)) : '';
 		untrack(() => {
 			if (pendingPlace) {
 				flyToPlace(pendingPlace);
@@ -496,13 +510,14 @@
 	});
 
 	/**
-	 * When a sheet opens (and its pins are known), fit them into the part of the map you see,
-	 * with the sheet's own pin (the business or place, the bigger one) in the middle, zoomed
-	 * out as far as its farthest pin needs (Joe, 2026-12-01).
+	 * When a sheet opens (and its pins are known), or a business's page switches tabs (Joe,
+	 * 2026-12-18), fit its pins into the part of the map you see, with the sheet's own pin
+	 * (the business or place, the bigger one) in the middle, zoomed out as far as its
+	 * farthest pin needs (Joe, 2026-12-01).
 	 */
 	$effect(() => {
 		if (!topLayer || !sheetPins || !mapArea) return;
-		const id = `${layers.length}:${topLayer.kind}:${topLayer.id}`;
+		const id = fitKey(topLayer, layers.length);
 		if (id === fittedFor) return;
 		fittedFor = id;
 		const points = sheetPins.points;

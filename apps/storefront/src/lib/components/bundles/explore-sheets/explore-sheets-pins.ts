@@ -5,7 +5,7 @@
  *
  * The list's pins are every business on the map. An open sheet's pins (design/explore.md,
  * "Opening a business") are the business (or place) itself, bigger with a ring, and its
- * activity, every other pin gone.
+ * activity (a business's for the tab showing on its page), every other pin gone.
  */
 import BowlFoodIcon from 'phosphor-svelte/lib/BowlFoodIcon';
 import GrainsIcon from 'phosphor-svelte/lib/GrainsIcon';
@@ -165,17 +165,25 @@ function collector() {
 }
 
 /**
- * A business's pins: itself, its offers' pickup spots and on-site places, the businesses that
- * buy from it and the ones it buys from. Fitting all of them shows its whole activity (Joe,
- * 2026-11-26). With its page's checkboxes (`filters`), only what's ticked (Joe, 2026-12-14):
- * unticking "order pickup" or "on-site menu" drops those places (each by its own kind, even
- * when its offer's card stays for another kind), an unticked kind of buyer or seller drops
- * those businesses.
+ * A business's pins: itself, and the pins of the tab showing on its page (Joe, 2026-12-18):
+ * - Offers: its offers' pickup spots and on-site places;
+ * - Sales: the businesses that buy from it;
+ * - Purchases: the businesses it buys from;
+ * - Photos and About: all of those (photos have no place of their own yet), its whole
+ *   activity (Joe, 2026-11-26).
+ * Only what's ticked in each tab's checkboxes (Joe, 2026-12-14): unticking "order pickup" or
+ * "on-site menu" drops those places (each by its own kind, even when its offer's card stays
+ * for another kind), an unticked kind of buyer or seller drops those businesses. Without
+ * `filters`, all of its pins.
  */
 export function businessPins(
 	detail: ExploreBusinessDetail,
 	filters?: BusinessSheetFilters
 ): SheetPins {
+	/** The tab showing; Photos (all of its pins) without filters. */
+	const tab = filters ? filters.shownTab(detail) : 'photos';
+	/** True when the tab showing has nothing of its own to pin: all of its pins show. */
+	const everything = tab === 'photos' || tab === 'about';
 	const pins = collector();
 	pins.add(detail.point, {
 		key: businessPinKey(detail.slug),
@@ -183,7 +191,9 @@ export function businessPins(
 		emphasis: true,
 		...businessPinLook(detail.businessKinds)
 	});
-	for (const option of detail.offers.flatMap((offer) => offer.options)) {
+	const options =
+		tab === 'offers' || everything ? detail.offers.flatMap((offer) => offer.options) : [];
+	for (const option of options) {
 		if (option.kind !== 'pickup' || (filters && !filters.showsOption(option))) continue;
 		pins.add(option.place.point, {
 			key: locationPinKey(option.place.key),
@@ -192,8 +202,12 @@ export function businessPins(
 		});
 	}
 	const traders = [
-		...detail.buyers.filter((buyer) => !filters || filters.showsBuyer(buyer)),
-		...detail.sellers.filter((seller) => !filters || filters.showsSeller(seller))
+		...(tab === 'sales' || everything ? detail.buyers : []).filter(
+			(buyer) => !filters || filters.showsBuyer(buyer)
+		),
+		...(tab === 'purchases' || everything ? detail.sellers : []).filter(
+			(seller) => !filters || filters.showsSeller(seller)
+		)
 	];
 	for (const trader of traders) {
 		pins.add(trader.point, {
@@ -210,8 +224,8 @@ export function businessPins(
  * be picked up or bought on-site at, and the business. The map moves to fit those places.
  * The way picked on its sheet (`chosenKey`, see optionKey), when it's at a place, is bigger
  * with a ring. An offer that's only delivered has no place of its own, so the business's
- * pins stay (as its page's checkboxes leave them) and the map stays where it is (no points
- * to fit).
+ * pins stay (as its page's tab and checkboxes leave them) and the map stays where it is (no
+ * points to fit).
  */
 export function offerPins(
 	detail: ExploreBusinessDetail,
