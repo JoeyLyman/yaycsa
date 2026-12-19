@@ -24,12 +24,12 @@
 	    kinds is ticked;
 	  - Sales: "farms", "restaurants", "stores", "distributors", "people" (counting orders),
 	    over every business that buys from it, by kind, as its full card (each opens its
-	    sheet) with "34 purchases from Gathering Together Farm:" (how many in all, Joe
-	    2026-12-18) and its latest of those orders inside it, then the people who bought from
-	    it, as review cards (ExploreSheetsPersonCard, no pins). A line over each group:
-	    "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
+	    sheet) with "6 sales to Del Alma:" (how many in all, Joe 2026-12-18; worded as this
+	    business's sales, 2026-12-19) and its latest of those orders inside it, then the people
+	    who bought from it, as review cards (ExploreSheetsPersonCard, no pins). A line over
+	    each group: "Restaurants" on the left, "95 sales · ★ 4.7" on the right;
 	  - Purchases: every business it buys from, and the people it bought from, the same way
-	    ("12 sales to Market of Choice:");
+	    ("3 purchases from Anchor Ranch Farm:");
 	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
 	  where they come from, each with its count (Joe, 2026-12-16; short names 2026-12-18):
 	  "business", "offers", "reviews" (people's), "wholesale reviews" (other businesses'
@@ -299,8 +299,8 @@
 	A Sales or Purchases list: each business's card, by kind (farms, restaurants, stores,
 	distributors), under its group's line, with, inside it in place of its own Sales and
 	Purchases rows, the orders between the two, titled with how many there are in all, e.g.
-	"34 purchases from Gathering Together Farm:" (Joe, 2026-11-28; the count 2026-12-18;
-	`ordersTitle` writes it, given the count). No Offers or ratings on these cards (Joe,
+	"6 sales to Del Alma:" (Joe, 2026-11-28; the count 2026-12-18; `ordersTitle` writes it,
+	given the card's business). No Offers or ratings on these cards (Joe,
 	2026-11-30): only the orders between the two. Then the people, as review cards under their
 	own line (Joe, 2026-12-16). `one` / `many` name the orders in the group lines ("sale" /
 	"sales"); `personOne` / `personMany` name a person's on their card ("purchase").
@@ -311,13 +311,13 @@
 	groups: ExploreKindGroup[],
 	words: { one: string; many: string; personOne: string; personMany: string },
 	ordersLabel: string,
-	ordersTitle: Snippet<[number]>
+	ordersTitle: Snippet<[ExploreTrader]>
 )}
 	{#each grouped(businesses, groups) as group (group.kind)}
 		{@render groupLine(group.kind, groupNumbers(group.line, words.one, words.many))}
 		{#each group.businesses as business (business.slug)}
-			<!-- This card's title, with its own count. -->
-			{#snippet title()}{@render ordersTitle(business.orderCount)}{/snippet}
+			<!-- This card's title, with its own count and name. -->
+			{#snippet title()}{@render ordersTitle(business)}{/snippet}
 			<ExploreResultsCard
 				{business}
 				href={hrefFor(business.slug)}
@@ -477,12 +477,14 @@
 			<Tabs.Content value="sales" class="flex flex-col gap-4">
 				{#if hasSales}
 					<!--
-						Each buyer's orders from this business, with how many in all ("34 purchases
-						from Gathering Together Farm:"); the name keeps its capitals.
+						Each buyer's orders from this business, said as this business's sales, with
+						how many in all and the buyer's name ("6 sales to Del Alma:", Joe 2026-12-19:
+						a Sales tab talks of sales); the name keeps its capitals.
 					-->
-					{#snippet purchasesFromHere(count: number)}
-						{count}
-						{count === 1 ? 'purchase' : 'purchases'} from <span class="normal-case">{name}</span>:
+					{#snippet salesTo(buyer: ExploreTrader)}
+						{buyer.orderCount}
+						{buyer.orderCount === 1 ? 'sale' : 'sales'} to
+						<span class="normal-case">{buyer.name}</span>:
 					{/snippet}
 					{#if shownBuyers.length + shownPeopleBuyers.length > 0}
 						{@render traderList(
@@ -491,7 +493,7 @@
 							detail.salesGroups,
 							{ one: 'sale', many: 'sales', personOne: 'purchase', personMany: 'purchases' },
 							'Recent orders',
-							purchasesFromHere
+							salesTo
 						)}
 					{:else}
 						{@render nothingYet('Nothing to show with these boxes unticked.')}
@@ -503,10 +505,14 @@
 
 			<Tabs.Content value="purchases" class="flex flex-col gap-4">
 				{#if hasPurchases}
-					<!-- Each seller's orders from this business: "34 sales to Market of Choice:". -->
-					{#snippet salesToHere(count: number)}
-						{count}
-						{count === 1 ? 'sale' : 'sales'} to <span class="normal-case">{name}</span>:
+					<!--
+						This business's orders from each seller, said as its purchases: "3 purchases
+						from Anchor Ranch Farm:" (Joe, 2026-12-19).
+					-->
+					{#snippet purchasesFrom(seller: ExploreTrader)}
+						{seller.orderCount}
+						{seller.orderCount === 1 ? 'purchase' : 'purchases'} from
+						<span class="normal-case">{seller.name}</span>:
 					{/snippet}
 					{#if shownSellers.length + shownPeopleSellers.length > 0}
 						{@render traderList(
@@ -515,7 +521,7 @@
 							detail.purchaseGroups,
 							{ one: 'purchase', many: 'purchases', personOne: 'sale', personMany: 'sales' },
 							'Recent purchases',
-							salesToHere
+							purchasesFrom
 						)}
 					{:else}
 						{@render nothingYet('Nothing to show with these boxes unticked.')}

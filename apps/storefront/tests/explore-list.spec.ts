@@ -280,13 +280,12 @@ test.describe('Explore list and sheets, wide', () => {
 		);
 		await expect(sales.locator('[data-slug="coquine"]')).toContainText('Coquine');
 		// Each card's title says how many orders there are between the two in all (Joe,
-		// 2026-12-18), at least as many as its row of latest ones.
+		// 2026-12-18), at least as many as its row of latest ones, as this farm's sales to the
+		// card's business (2026-12-19).
 		const coquineTitle = sales
 			.locator('[data-slug="coquine"] [data-slot="explore-results-dealings"] > p')
 			.first();
-		await expect(coquineTitle).toHaveText(
-			/^\s*\d+\s+purchases?\s+from\s+Gathering Together Farm:\s*$/
-		);
+		await expect(coquineTitle).toHaveText(/^\s*\d+\s+sales?\s+to\s+Coquine:\s*$/);
 		const coquineCount = Number((await coquineTitle.textContent())?.match(/\d+/)?.[0]);
 		const coquineRecent = await sales
 			.getByRole('list', { name: 'Recent orders: Coquine' })
@@ -307,8 +306,10 @@ test.describe('Explore list and sheets, wide', () => {
 			purchases.locator('[data-slot="explore-sheets-group-line"]').filter({ hasText: 'Farms' })
 		).toHaveText(/^\s*Farms\s*\d+ purchases( · ★ \d\.\d)?\s*$/);
 		await expect(
-			purchases.getByText(/^\s*\d+\s+sales?\s+to\s+Market of Choice:\s*$/).first()
-		).toBeVisible();
+			purchases
+				.locator('[data-slug="gathering-together-farm"] [data-slot="explore-results-dealings"] > p')
+				.first()
+		).toHaveText(/^\s*\d+\s+purchases?\s+from\s+Gathering Together Farm:\s*$/);
 		await expect(purchases.locator('[data-slug="gathering-together-farm"]')).toBeVisible();
 		// Cards in these lists show only the orders between the two: no Offers, no ratings.
 		await expect(
