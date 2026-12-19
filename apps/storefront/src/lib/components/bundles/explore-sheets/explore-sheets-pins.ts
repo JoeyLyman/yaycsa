@@ -27,8 +27,8 @@ import { optionKey, type SheetOffer } from './explore-sheets-offers.ts';
 
 /**
  * Explore's pin colors, as theme CSS variables (layout.css), for MapView's `pinTones`
- * (Joe, 2026-12-01): emerald for farms, amber for restaurants, indigo for stores, sky for
- * distributors (Joe, 2026-12-18), stone gray for markets and pickup spots. They're the kinds'
+ * (Joe, 2026-12-01): emerald for farms, amber for restaurants, indigo for stores, rose for
+ * distributors (Joe, 2026-12-19), stone gray for markets and pickup spots. They're the kinds'
  * colors (--kind-…), the same ones the icon before each kind's word uses (Joe, 2026-12-16).
  */
 export const explorePinTones = {

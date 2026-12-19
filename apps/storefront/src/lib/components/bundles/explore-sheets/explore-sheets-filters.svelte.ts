@@ -75,7 +75,7 @@ export const offerBoxes: readonly { value: OfferBox; label: string; class: strin
  * or sold to it, with their reviews). Each box is in its kind's color (`class`: its edge, and
  * its fill when ticked), the same as that kind's pins, icons and the dot by its group below
  * (Joe, 2026-12-16; layout.css, --kind-…): emerald farms, amber restaurants, indigo stores,
- * sky distributors (Joe, 2026-12-18). People have no pins, so theirs is the places' stone
+ * rose distributors (Joe, 2026-12-19). People have no pins, so theirs is the places' stone
  * gray, like their dot.
  */
 export const groupBoxes: readonly { value: GroupKind; label: string; class: string }[] = [
