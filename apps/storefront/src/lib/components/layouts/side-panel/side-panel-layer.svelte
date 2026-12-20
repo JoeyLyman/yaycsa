@@ -1,11 +1,13 @@
 <!--
 	SidePanelLayer: a sheet stacked on top of SidePanel's panel, like Apple Maps' place cards
 	(e.g. a business opened from Explore's list). Render it in SidePanel's `layers` slot;
-	several can stack, the newest on top. Its ✕ (top right) calls `onclose`; the page decides
-	what closing means (usually going back one step in the history).
+	several can stack, the newest on top. Its ✕ (top right) and Escape (on the top layer,
+	unless a menu or dialog took it) call `onclose`; the page decides what closing means
+	(usually going back one step in the history).
 
-	Wide (md and up): the same size and place as the panel, sliding in over it from the left
-	(from behind the primary sidebar). It opens and closes with the panel.
+	Wide (md and up): slides in from the screen's left edge, over the primary sidebar and the
+	panel, as wide as both together (SidePanel's --layer-width, 41rem), whether they're open
+	or not (Joe, 2026-12-19).
 
 	Narrow: its own bottom sheet over the Explore sheet, with three heights:
 	- peek: the handle row (its title and ✕), above the floating nav;
@@ -16,8 +18,7 @@
 	them; tapping the handle switches between middle and full.
 
 	A layer with another one on top of it (`covered`) hides once that one has slid over it,
-	so see-through sheets don't show each other. Wide, every layer also hides while the panel
-	is shut (once it has slid shut).
+	so see-through sheets don't show each other.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -26,7 +27,6 @@
 	import { Button } from '#lib/components/bits-shadcn/button/index.ts';
 	import { PaneHeader } from '#lib/components/bits/pane-header/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
-	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
 	import { SheetDrag, SNAP_DISTANCE } from './side-panel-sheet-drag.svelte.ts';
 
 	let {
@@ -120,11 +120,15 @@
 	const isMobile = new IsMobile();
 
 	/**
-	 * The shell's panel state. Wide, a layer hides while the panel is shut (once it has slid
-	 * shut), like the list under it, so when the panel opens for a new layer the ones under
-	 * it don't show before it slides over them (Joe, 2026-12-18).
+	 * Escape closes the top layer (Joe, 2026-12-19), wherever the focus is (e.g. on the map
+	 * after clicking a pin). Not when something else already took it: an open menu or dialog
+	 * (bits-ui marks its Escape handled), or the search box clearing what was typed.
 	 */
-	const panelState = usePanel();
+	function windowKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.defaultPrevented || covered) return;
+		event.preventDefault();
+		onclose();
+	}
 
 	/**
 	 * True while the content is scrolled down from its top. The title row then takes the
@@ -213,12 +217,14 @@
 	</Button>
 {/snippet}
 
+<svelte:window onkeydown={windowKeydown} />
+
 <!--
-	The box: the panel's box on a wide screen (right-aligned in SidePanel's wrapper, so it's
-	clipped and moves with it). On a narrow one, the whole screen under the status bar,
-	anchored to the bottom of SidePanel's wrapper and reaching up past it over the top bar, so
-	the sheet can cover the search bar at full height. It lets clicks through to the map where
-	the sheet isn't (pointer-events-none).
+	The box: SidePanel's layers box on a wide screen (the screen's left edge, --layer-width
+	wide). On a narrow one, the whole screen under the status bar, anchored to the bottom of
+	SidePanel's layers box and reaching up past it over the top bar, so the sheet can cover the
+	search bar at full height. It lets clicks through to the map where the sheet isn't
+	(pointer-events-none); the sheet inside catches them.
 -->
 <section
 	aria-label={title}
@@ -226,21 +232,20 @@
 	data-height={height}
 	data-covered={covered || undefined}
 	transition:slide
-	class="absolute inset-0 max-md:pointer-events-none max-md:top-auto max-md:h-(--layer-height) md:left-auto md:w-(--panel-width)"
+	class="pointer-events-none absolute inset-0 max-md:top-auto max-md:h-(--layer-height)"
 	style:--layer-middle-height="50svh"
 	style:--layer-height="calc(100svh - env(safe-area-inset-top))"
 >
 	<div
 		style:--layer-offset={offset}
 		class={[
-			'flex h-full flex-col bg-sidebar text-sidebar-foreground backdrop-blur-xl',
-			'max-md:pointer-events-auto max-md:translate-y-(--layer-offset) max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.12)] max-md:ease-out',
+			'pointer-events-auto flex h-full flex-col bg-sidebar text-sidebar-foreground backdrop-blur-xl',
+			'max-md:translate-y-(--layer-offset) max-md:rounded-t-3xl max-md:border-t max-md:shadow-[0_-4px_16px_rgb(0_0_0/0.12)] max-md:ease-out',
 			drag.distance === null
 				? 'max-md:motion-safe:transition-[translate,visibility] max-md:motion-safe:duration-300'
 				: 'motion-safe:transition-[visibility] motion-safe:duration-300',
 			'md:border-e md:shadow-[4px_0_16px_rgb(0_0_0/0.12)] md:motion-safe:transition-[visibility] md:motion-safe:duration-300',
-			covered && 'invisible',
-			!panelState.open && 'md:invisible'
+			covered && 'invisible'
 		]}
 	>
 		<!--
