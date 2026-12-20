@@ -43,17 +43,17 @@ Before implementing any feature, scan `apps/docs/library/yaycsa/features/` and `
 
 ## Git Workflow
 
-Claude works on feature branches. Joe owns `main`.
+Claude works on one long-lived `dev` branch. Joe owns `main`. Joe is the only person writing code for now, so there are **no feature branches** (Joe, 2026-12-20): every chunk of work goes on `dev`, and Joe merges `dev` into `main` when he's ready.
 
 **Claude may do this without asking:**
 
-- Create a branch off `main` for each chunk of work: `feat/…`, `fix/…`, `chore/…`, `docs/…`.
-- If the working tree already has uncommitted changes that aren't Claude's, ask Joe before branching, so his in-progress work doesn't get swept into Claude's commits.
-- Stage and commit on that branch in small, logical commits with clear messages, so Joe can review commit by commit and roll back any single step.
+- Commit on `dev`. If the checkout is on another branch, switch to `dev` first (ask Joe if the working tree has uncommitted changes that aren't Claude's, so his in-progress work doesn't get swept into Claude's commits).
+- Don't create new branches unless Joe asks for one.
+- Stage and commit in small, logical commits with clear messages, so Joe can review commit by commit and roll back any single step.
 
 **Claude may do this only when Joe asks in the current chat** (both always trigger a permission prompt):
 
-- Push the feature branch (`git push -u origin <branch>`).
+- Push `dev` (`git push -u origin dev`).
 - Open a PR with `gh pr create`.
 
 **Joe only:**
