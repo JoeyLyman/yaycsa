@@ -43,22 +43,23 @@ Before implementing any feature, scan `apps/docs/library/yaycsa/features/` and `
 
 ## Git Workflow
 
-Claude works on one long-lived `dev` branch. Joe owns `main`. Joe is the only person writing code for now, so there are **no feature branches** (Joe, 2026-12-20): every chunk of work goes on `dev`, and Joe merges `dev` into `main` when he's ready.
+Claude works on one long-lived `dev` branch. Joe owns `main`. Joe is the only person writing code for now, so there are **no feature branches** (Joe, 2026-12-20): every chunk of work goes on `dev`, and `dev` is merged into `main` locally when Joe says so.
 
 **Claude may do this without asking:**
 
 - Commit on `dev`. If the checkout is on another branch, switch to `dev` first (ask Joe if the working tree has uncommitted changes that aren't Claude's, so his in-progress work doesn't get swept into Claude's commits).
 - Don't create new branches unless Joe asks for one.
 - Stage and commit in small, logical commits with clear messages, so Joe can review commit by commit and roll back any single step.
+- Bring `main` into `dev` (`git merge main` on `dev`), e.g. after Joe commits docs on `main`, so `dev` stays the full picture.
 
-**Claude may do this only when Joe asks in the current chat** (both always trigger a permission prompt):
+**Claude may do this only when Joe asks in the current chat:**
 
-- Push `dev` (`git push -u origin dev`).
-- Open a PR with `gh pr create`.
+- Merge `dev` into `main`, locally (Joe, 2026-12-20). First merge `main` into `dev` and run the full test suite on `dev`, then on `main` run `git merge --ff-only dev`, so `main` lands exactly on `dev` with no extra merge commit. The hook allows `git merge dev` on `main` and no other merge there.
 
 **Joe only:**
 
-- Merging into `main` (locally or on GitHub), committing directly on `main`, pushing `main`.
+- **Pushing anything to GitHub** (Joe, 2026-12-20): `git push` of any branch, and `gh pr create`. The hook and `settings.local.json` deny both.
+- Committing directly on `main`, and merging anything but `dev` into it.
 - Anything that rewrites history or throws away work: force-push, rebase, reset to another commit, `commit --amend`, deleting branches or tags, `git clean -f`, discarding uncommitted changes (`checkout -- …`, `restore`), dropping stashes.
 - Commits in the `apps/docs` submodule. Claude edits docs and leaves them uncommitted.
 
