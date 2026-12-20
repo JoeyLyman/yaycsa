@@ -7,12 +7,13 @@
 	- its kinds and town ("Farm · Restaurant · Store · Philomath, OR"), then its website;
 	- its tabs, the page's navigation (Joe, 2026-12-16): Offers, Sales, Purchases, Photos, and
 	  a "…" menu (About, Directions, Website, Share). Capitalized, each its own card, the one
-	  showing in amber (blocks/primary-tabs). It opens on the first with something in it. The
+	  showing in amber (blocks/primary-tabs), each with its total under its word ("Sales" over
+	  "135", Joe 2026-12-20). It opens on the first with something in it. The
 	  map's pins follow the tab showing (Joe, 2026-12-18: Offers its pickup places, Sales its
 	  buyers, Purchases its sellers, each with the business itself; Photos and About all of
 	  them), and the map fits them each time the tab changes;
-	- under the tabs, the showing tab's row of checkboxes, each with its count ("order pickup
-	  2", Joe 2026-12-16: the counts moved here from the tabs), every box always there, one
+	- under the tabs, the showing tab's row of checkboxes after an "all" box (Joe, 2026-12-20),
+	  each with its count ("order pickup 2", Joe 2026-12-16), every box always there, one
 	  that counts 0 unticked and disabled (Joe, 2026-12-18), then a divider. The tabs, the
 	  checkboxes and the divider stick to the top together while the sheet scrolls. All
 	  ticked to start, each tab its own (`filters`, which holds the tab too), and the map's
@@ -33,7 +34,8 @@
 	- Photos: all its photos in a grid (ExploreSheetsBusinessPhotos), under checkboxes for
 	  where they come from, each with its count (Joe, 2026-12-16; short names 2026-12-18):
 	  "business", "offers", "reviews" (people's), "wholesale reviews" (other businesses'
-	  reviews of it). A photo that comes from several shows once;
+	  reviews of it). Each photo belongs to one of these (Joe, 2026-12-20), so unticking one
+	  takes its photos away;
 	- About (from More): what it is, its address and website (ExploreSheetsBusinessAbout).
 	Every business can both sell and buy; a tab with nothing yet says so. Ideas for later
 	(calendar) are in design/explore.md, "Business page ideas".
@@ -220,6 +222,26 @@
 	/** The Photos tab's checkboxes, each with how many photos come from there ("offers 4"). */
 	const photoBoxesHere = $derived(counted(photoBoxes, (box) => photoSources[box.value].length));
 
+	/** The orders in a business's Sales or Purchases groups, together: what their boxes add up to. */
+	function ordersIn(groups: ExploreKindGroup[]) {
+		return groups.reduce((sum, group) => sum + group.orders, 0);
+	}
+
+	/**
+	 * How many each tab holds, under its word (Joe, 2026-12-20), whatever is ticked: its boxes'
+	 * counts added up, except where that would count something twice:
+	 * - Offers: its offers (an offer that can be had several ways counts once here, though its
+	 *   boxes count it under each way);
+	 * - Sales and Purchases: their orders, the boxes' counts added up ("135 sales");
+	 * - Photos: its photos, each once.
+	 */
+	const tabCounts = $derived({
+		offers: offers.length,
+		sales: detail ? ordersIn(detail.salesGroups) : 0,
+		purchases: detail ? ordersIn(detail.purchaseGroups) : 0,
+		photos: new Set(Object.values(photoSources).flat()).size
+	});
+
 	/** True when it has a photo from anywhere: the Photos tab has something. */
 	const hasPhotos = $derived(photoBoxesHere.some((box) => box.count > 0));
 
@@ -404,7 +426,8 @@
 				it (Joe, 2026-12-16).
 				- The tabs are the page's navigation, so they catch the eye: tall, in the heading
 				  font, capitalized, each its own card, the one showing in amber, with "…" (the More
-				  menu) beside them looking like one. Words only: the counts are in the checkboxes.
+				  menu) beside them looking like one. Each says how many it holds under its word
+				  (tabCounts, Joe 2026-12-20), and its checkboxes split that up.
 				- The checkboxes sit 12px under the tabs, and the divider 12px under them (10px
 				  gaps plus the row's own 2px).
 				- The whole header sticks under the sheet's title row while the page scrolls, with
@@ -426,10 +449,12 @@
 			>
 				<div class="flex gap-1.5">
 					<PrimaryTabsList class="min-w-0 flex-1">
-						<PrimaryTabsTrigger value="offers">Offers</PrimaryTabsTrigger>
-						<PrimaryTabsTrigger value="sales">Sales</PrimaryTabsTrigger>
-						<PrimaryTabsTrigger value="purchases">Purchases</PrimaryTabsTrigger>
-						<PrimaryTabsTrigger value="photos">Photos</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="offers" count={tabCounts.offers}>Offers</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="sales" count={tabCounts.sales}>Sales</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="purchases" count={tabCounts.purchases}>
+							Purchases
+						</PrimaryTabsTrigger>
+						<PrimaryTabsTrigger value="photos" count={tabCounts.photos}>Photos</PrimaryTabsTrigger>
 					</PrimaryTabsList>
 					<ExploreSheetsBusinessMore
 						{name}

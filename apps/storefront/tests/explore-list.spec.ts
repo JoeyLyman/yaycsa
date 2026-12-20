@@ -189,22 +189,35 @@ test.describe('Explore list and sheets, wide', () => {
 	}) => {
 		await open(page, '/@gathering-together-farm');
 		const sheet = sheets(page).last();
-		// The tabs are words, capitalized (their counts are in each tab's checkboxes), with a
-		// More menu beside them: three dots, the word only for screen readers.
-		await expect(sheet.getByRole('tab')).toHaveText(['Offers', 'Sales', 'Purchases', 'Photos']);
+		// The tabs are words, capitalized, each with its total under it (Joe, 2026-12-20: its
+		// boxes' counts added up; Offers counts each offer once), with a More menu beside them:
+		// three dots, the word only for screen readers.
+		await expect(sheet.getByRole('tab')).toHaveText([
+			/^\s*Offers\s*3\s*$/,
+			/^\s*Sales\s*\d+\s*$/,
+			/^\s*Purchases\s*\d+\s*$/,
+			/^\s*Photos\s*\d+\s*$/
+		]);
+		const salesCount = Number(
+			await sheet
+				.getByRole('tab', { name: 'Sales' })
+				.locator('[data-slot="primary-tabs-count"]')
+				.textContent()
+		);
 		const more = sheet.getByRole('button', { name: 'More' });
 		await expect(more).toBeVisible();
 		await expect(more.locator('svg')).toBeVisible();
 		await expect(more.getByText('More')).toHaveClass(/sr-only/);
-		// The checkboxes: delivery first, then pickup, then on-site, each counting its offers,
-		// its count one more space after its word.
+		// The checkboxes: "All" (Joe, 2026-12-20), then delivery, pickup, on-site, each counting
+		// its offers, its count one more space after its word.
 		const boxes = sheet.locator('[data-slot="checkbox-row"] label');
 		await expect(boxes).toHaveText([
+			/^\s*All\s*$/,
 			/^\s*Order delivery\s*1\s*$/,
 			/^\s*Order pickup\s*2\s*$/,
 			/^\s*On-site menu\s*1\s*$/
 		]);
-		await expect(boxes.first().locator('span span')).toHaveClass(/ms-1/);
+		await expect(boxes.nth(1).locator('span span')).toHaveClass(/ms-1/);
 		// It opens on the Offers tab: one card per offer.
 		await expect(sheet.getByRole('tab', { name: 'Offers' })).toHaveAttribute(
 			'aria-selected',
@@ -215,8 +228,13 @@ test.describe('Explore list and sheets, wide', () => {
 			'CSA share',
 			'Farm stand and market booths'
 		]);
-		// Each buyer has a row of its latest orders: a day, then what was in it.
+		// The Sales tab's total is its boxes' counts added up.
 		await sheet.getByRole('tab', { name: 'Sales' }).click();
+		const saleBoxCounts = await sheet
+			.locator('[data-slot="checkbox-row"] label span span')
+			.allTextContents();
+		expect(saleBoxCounts.reduce((sum, count) => sum + Number(count), 0)).toBe(salesCount);
+		// Each buyer has a row of its latest orders: a day, then what was in it.
 		const orders = sheet.getByRole('list', { name: 'Recent orders: Coquine' });
 		await expect(orders.getByRole('listitem').first()).toHaveText(
 			/^\s*[A-Z][a-z]{2} \d{1,2}\s*’\d{2}(\s*\d+ (lb|ct|dz|gal) [a-z ]+)+$/
@@ -584,6 +602,7 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(restaurants).toBeDisabled();
 		await expect(restaurants).not.toBeChecked();
 		await expect(sheet.locator('[data-slot="checkbox-row"] label')).toHaveText([
+			/^\s*All\s*$/,
 			/^\s*Farms\s*0\s*$/,
 			/^\s*Restaurants\s*0\s*$/,
 			/^\s*Stores\s*0\s*$/,
@@ -615,6 +634,7 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(photos.first()).toBeVisible();
 		const photoBoxes = sheet.locator('[data-slot="checkbox-row"] label');
 		await expect(photoBoxes).toHaveText([
+			/^\s*All\s*$/,
 			/^\s*Business\s*\d+\s*$/,
 			/^\s*Offers\s*0\s*$/,
 			/^\s*Reviews\s*\d+\s*$/,
@@ -624,21 +644,41 @@ test.describe('Explore list and sheets, wide', () => {
 		const photoBox = (name: RegExp) => sheet.getByRole('checkbox', { name });
 		await expect(photoBox(/^offers/i)).toBeDisabled();
 		await expect(photoBox(/^offers/i)).not.toBeChecked();
+		// Each photo belongs to one box (Joe, 2026-12-20): the boxes add up to every photo, and
+		// to the tab's count.
 		const everyPhoto = await photos.count();
+		const boxCount = async (index: number) =>
+			Number((await photoBoxes.nth(index).textContent())?.match(/(\d+)\s*$/)?.[1] ?? Number.NaN);
+		const counts = [await boxCount(1), await boxCount(2), await boxCount(3), await boxCount(4)];
+		expect(counts.reduce((sum, count) => sum + count, 0)).toBe(everyPhoto);
+		await expect(
+			sheet.getByRole('tab', { name: 'Photos' }).locator('[data-slot="primary-tabs-count"]')
+		).toHaveText(String(everyPhoto));
+		// Unticking "business" takes its own photos away.
 		await photoBox(/^business/i).click();
+		await expect(photos).toHaveCount(everyPhoto - counts[0]);
 		await photoBox(/^reviews/i).click();
 		// Only the ones other businesses added are left: as many as their box counts.
-		const wholesaleCount = Number(
-			(await photoBoxes.nth(3).textContent())?.match(/(\d+)\s*$/)?.[1] ?? Number.NaN
-		);
-		await expect(photos).toHaveCount(wholesaleCount);
-		expect(wholesaleCount).toBeLessThan(everyPhoto);
+		await expect(photos).toHaveCount(counts[3]);
+		expect(counts[3]).toBeLessThan(everyPhoto);
 		await photoBox(/^wholesale reviews/i).click();
 		await expect(photos).toHaveCount(0);
 		await expect(sheet.getByRole('tabpanel')).toContainText(
 			'Nothing to show with these boxes unticked.'
 		);
+		// "All" (Joe, 2026-12-20): empty with none ticked; a click ticks every box that can be
+		// ticked (not the disabled "offers"), and another unticks them all.
+		const all = sheet.getByRole('checkbox', { name: 'All', exact: true });
+		await expect(all).toHaveAttribute('aria-checked', 'false');
 		await photoBox(/^business/i).click();
+		await expect(all).toHaveAttribute('aria-checked', 'mixed');
+		await all.click();
+		await expect(all).toHaveAttribute('aria-checked', 'true');
+		await expect(photos).toHaveCount(everyPhoto);
+		await expect(photoBox(/^offers/i)).not.toBeChecked();
+		await all.click();
+		await expect(photos).toHaveCount(0);
+		await all.click();
 		await expect(photos.first()).toBeVisible();
 
 		// More ▾ → About: what it is, its address and website, with More shown as the tab.

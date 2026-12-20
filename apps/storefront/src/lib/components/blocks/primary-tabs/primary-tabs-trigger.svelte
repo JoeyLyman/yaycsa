@@ -11,6 +11,8 @@
 	2026-12-16: a little smaller and less bold than the first 16 / 18px bold, which looked
 	cramped in its card). Each tab is as wide as its word plus an equal share of the room left
 	(flex-auto), so a long word ("Purchases") gets the same space around it as a short one.
+	With a `count`, the count sits under the word, smaller and dimmer, at every width (Joe,
+	2026-12-20: "Offers" over "3"), inside the same 48px.
 	Use inside PrimaryTabsList.
 -->
 <script lang="ts">
@@ -18,7 +20,15 @@
 	import * as Tabs from '#lib/components/bits-shadcn/tabs/index.ts';
 	import { cn } from '#lib/components/utils.ts';
 
-	let { class: className, children, ...rest }: ComponentProps<typeof Tabs.Trigger> = $props();
+	let {
+		class: className,
+		count,
+		children,
+		...rest
+	}: ComponentProps<typeof Tabs.Trigger> & {
+		/** How many things the tab holds, shown under its word; none shown when undefined. */
+		count?: number;
+	} = $props();
 </script>
 
 <Tabs.Trigger
@@ -32,5 +42,18 @@
 	)}
 	{...rest}
 >
-	{@render children?.()}
+	{#if count === undefined}
+		{@render children?.()}
+	{:else}
+		<!-- The word, then its count under it in the body font, 12px, with even-width digits. -->
+		<span class="flex flex-col items-center leading-tight">
+			<span>{@render children?.()}</span>
+			<span
+				data-slot="primary-tabs-count"
+				class="font-sans text-xs font-medium text-muted-foreground tabular-nums"
+			>
+				{count}
+			</span>
+		</span>
+	{/if}
 </Tabs.Trigger>
