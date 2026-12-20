@@ -19,6 +19,7 @@ import BasketIcon from 'phosphor-svelte/lib/BasketIcon';
 import MapPinIcon from 'phosphor-svelte/lib/MapPinIcon';
 import TruckIcon from 'phosphor-svelte/lib/TruckIcon';
 import type { Component } from 'svelte';
+import { kindBoxClass } from '#lib/components/bundles/explore-filters/index.ts';
 import type {
 	ExploreBusinessDetail,
 	ExploreOfferOption,
@@ -91,30 +92,10 @@ export const offerBoxes: readonly { value: OfferBox; label: string; class: strin
  * gray, like their dot.
  */
 export const groupBoxes: readonly { value: GroupKind; label: string; class: string }[] = [
-	{
-		value: 'farm',
-		label: 'Farms',
-		class:
-			'border-kind-farm data-checked:border-kind-farm data-checked:bg-kind-farm dark:data-checked:bg-kind-farm'
-	},
-	{
-		value: 'restaurant',
-		label: 'Restaurants',
-		class:
-			'border-kind-restaurant data-checked:border-kind-restaurant data-checked:bg-kind-restaurant dark:data-checked:bg-kind-restaurant'
-	},
-	{
-		value: 'store',
-		label: 'Stores',
-		class:
-			'border-kind-store data-checked:border-kind-store data-checked:bg-kind-store dark:data-checked:bg-kind-store'
-	},
-	{
-		value: 'distributor',
-		label: 'Distributors',
-		class:
-			'border-kind-distributor data-checked:border-kind-distributor data-checked:bg-kind-distributor dark:data-checked:bg-kind-distributor'
-	},
+	{ value: 'farm', label: 'Farms', class: kindBoxClass.farm },
+	{ value: 'restaurant', label: 'Restaurants', class: kindBoxClass.restaurant },
+	{ value: 'store', label: 'Stores', class: kindBoxClass.store },
+	{ value: 'distributor', label: 'Distributors', class: kindBoxClass.distributor },
 	{
 		value: 'person',
 		label: 'People',

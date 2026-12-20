@@ -21,6 +21,7 @@
 	import { CheckboxAll } from '#lib/components/blocks/checkbox-all/index.ts';
 	import {
 		exploreKinds,
+		kindBoxClass,
 		queryWithShownKinds,
 		shownKinds,
 		type ExploreKind
@@ -67,9 +68,15 @@
 	}
 </script>
 
-<!-- One kind's checkbox, ticked while that kind is shown. -->
-{#snippet box(kind: ExploreKind)}
-	<Checkbox bind:checked={() => shown.includes(kind), (show) => setShown(kind, show)} />
+<!--
+	One kind's checkbox, ticked while that kind is shown, in its kind's color like its pins
+	(Joe, 2026-12-20). The "All" box keeps the theme's amber.
+-->
+{#snippet box(kind: (typeof exploreKinds)[number])}
+	<Checkbox
+		class={kindBoxClass[kind.businessKind]}
+		bind:checked={() => shown.includes(kind.value), (show) => setShown(kind.value, show)}
+	/>
 {/snippet}
 
 <!-- The "All" box: ticked when every kind shows, a dash when some do. -->
@@ -99,7 +106,7 @@
 						attribute being there at all (same fix as SidebarNav's links).
 					-->
 					<label {...props} data-active={undefined}>
-						{@render box(kind.value)}
+						{@render box(kind)}
 						<span>{kind.label}</span>
 					</label>
 				{/snippet}
@@ -116,7 +123,7 @@
 		</label>
 		{#each exploreKinds as kind (kind.value)}
 			<label class="flex items-center gap-2">
-				{@render box(kind.value)}
+				{@render box(kind)}
 				<span>{kind.label}</span>
 			</label>
 		{/each}

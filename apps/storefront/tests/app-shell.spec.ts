@@ -259,6 +259,11 @@ test.describe('app shell, wide', () => {
 		for (const name of ['All', 'Farms', 'Stores', 'Restaurants', 'Distributors']) {
 			await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
 		}
+		// Each kind's box is in its kind's color, like its pins (Joe, 2026-12-20).
+		await expect(page.getByRole('checkbox', { name: 'Farms' })).toHaveClass(/bg-kind-farm/);
+		await expect(page.getByRole('checkbox', { name: 'Distributors' })).toHaveClass(
+			/bg-kind-distributor/
+		);
 
 		await chevron(page).click();
 		await expect(filters).toHaveCount(0);

@@ -1,6 +1,7 @@
 export { default as ExploreFilters } from './explore-filters.svelte';
 export {
 	exploreKinds,
+	kindBoxClass,
 	readableQuery,
 	shownBusinessKinds,
 	shownKinds,
