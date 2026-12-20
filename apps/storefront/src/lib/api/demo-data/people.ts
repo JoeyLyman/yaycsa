@@ -6,9 +6,11 @@
  *   stands, markets and CSA pickups; restaurants; stores), each reviewing it as a seller;
  * - sellers: 1 or 2 foragers and gardeners for each restaurant, each reviewing it as a buyer.
  * The words are plain and general, so they say nothing untrue about the real businesses.
- * Photos are the business's own. People never get a pin: a person's home stays private.
+ * Photos come from the business's website photos, from a share no offer and not the
+ * business itself has (photos.ts). People never get a pin: a person's home stays private.
  */
 import { demoBusinesses } from './businesses.ts';
+import { demoReviewPhotoPool } from './photos.ts';
 import type { DemoBusiness, DemoPersonReview } from './types.ts';
 
 const firstNames = [
@@ -105,8 +107,10 @@ function review(
 	const hash = hashOf(`${business.slug}:${side}:${seed}`);
 	/** A number for one part of the review (each its own salt), from 0 to `count` - 1. */
 	const pick = (salt: number, count: number) => stir(hash, salt) % Math.max(1, count);
-	const photoCount = business.photos.length > 0 ? pick(1, 3) : 0;
-	const firstPhoto = pick(2, business.photos.length);
+	// Their photos come from the business's website photos left for reviews (photos.ts).
+	const pool = demoReviewPhotoPool(business.slug);
+	const photoCount = pool.length > 0 ? pick(1, 3) : 0;
+	const firstPhoto = pick(2, pool.length);
 	// Days back from 2026-12-10, up to about 10 weeks, at an afternoon hour (UTC).
 	const reviewedAt = new Date(Date.UTC(2026, 11, 10 - pick(3, 70), 20)).toISOString();
 	return {
@@ -122,7 +126,7 @@ function review(
 			...new Set(
 				Array.from(
 					{ length: photoCount },
-					(_, index) => business.photos[(firstPhoto + index) % business.photos.length] ?? ''
+					(_, index) => pool[(firstPhoto + index) % pool.length] ?? ''
 				).filter(Boolean)
 			)
 		],

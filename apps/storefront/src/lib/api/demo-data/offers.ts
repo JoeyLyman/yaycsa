@@ -1,26 +1,29 @@
 import { demoBusinesses } from './businesses.ts';
 import type { DemoOffer } from './types.ts';
 
-/** How many of the business's own photos each made-up offer carries. */
+/** How many photos each made-up offer carries, at most. */
 const PHOTOS_PER_OFFER = 2;
 
-/** How many offers each seller has so far, while the list below is built (see `offer`). */
-const offersSoFar = new Map<string, number>();
+/** How many photos each seller's offers have taken so far, while the list below is built. */
+const photosTakenSoFar = new Map<string, number>();
 
 /**
  * Shorthand for an offer and the ways to get it (the seller's fulfillment options, by name,
- * fulfillment-options.ts). Its photos are made up: a couple of the business's own, starting
- * further along for each next offer of the same seller (`nth`, counted here).
+ * fulfillment-options.ts). Its photos are made up: until offers have their own, each takes up
+ * to two of the photos found on the business's website, from the end of its list. A photo
+ * belongs to one place only, the business or one offer (Joe, 2026-12-20), so the business
+ * keeps the rest (photos.ts): offers take at most a third, never its cover (the first). A
+ * seller with few photos leaves its later offers without any.
  */
 function offer(sellerSlug: string, name: string, optionNames: string[]): DemoOffer {
-	const nth = offersSoFar.get(sellerSlug) ?? 0;
-	offersSoFar.set(sellerSlug, nth + 1);
-	const own = demoBusinesses.find((business) => business.slug === sellerSlug)?.photos ?? [];
-	const photos = Array.from(
-		{ length: Math.min(PHOTOS_PER_OFFER, own.length) },
-		(_, index) => own[(1 + nth * PHOTOS_PER_OFFER + index) % own.length] ?? ''
-	).filter(Boolean);
-	return { sellerSlug, name, optionNames, photos: [...new Set(photos)] };
+	const all = demoBusinesses.find((business) => business.slug === sellerSlug)?.photos ?? [];
+	const taken = photosTakenSoFar.get(sellerSlug) ?? 0;
+	const mayTake = Math.floor(all.length / 3);
+	const count = Math.max(0, Math.min(PHOTOS_PER_OFFER, mayTake - taken));
+	photosTakenSoFar.set(sellerSlug, taken + count);
+	// From the end: the last `taken` photos are earlier offers'; this one takes the next ones in.
+	const photos = all.slice(all.length - taken - count, all.length - taken);
+	return { sellerSlug, name, optionNames, photos };
 }
 
 const gtf = 'gathering-together-farm';

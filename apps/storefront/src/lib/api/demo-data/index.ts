@@ -7,6 +7,7 @@ export { demoBusinesses } from './businesses.ts';
 export { demoFulfillmentOptions } from './fulfillment-options.ts';
 export { demoLocations } from './locations.ts';
 export { demoOffers } from './offers.ts';
+export { demoOwnPhotos, demoReviewPhotoPool } from './photos.ts';
 export { demoOrders } from './orders.ts';
 export { demoPeopleReviews } from './people.ts';
 export { demoSales } from './sales.ts';

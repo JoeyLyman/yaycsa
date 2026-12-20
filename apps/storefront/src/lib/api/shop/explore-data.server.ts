@@ -13,6 +13,7 @@ import {
 	demoFulfillmentOptions,
 	demoLocations,
 	demoOffers,
+	demoOwnPhotos,
 	demoOrders,
 	demoPeopleReviews,
 	demoGroupRating,
@@ -313,7 +314,7 @@ export function cardExtras(
 		buyerRating: standIns?.buyerRating ?? null,
 		salesCount: standIns?.salesCount ?? 0,
 		averagePercentToYaycsa: standIns?.averagePercentToYaycsa ?? null,
-		photos: businessBySlug.get(slug)?.photos ?? [],
+		photos: demoOwnPhotos(slug),
 		sells,
 		buys: sellers.length > 0 ? ordersByKind(slug, 'purchases') : null,
 		offers,
@@ -399,7 +400,7 @@ function placeRef(location: DemoLocation): ExplorePlaceRef {
 function placePhotos(location: DemoLocation): string[] {
 	if (location.photos?.length) return location.photos;
 	if (!ownPlaceKinds.has(location.locationKind)) return [];
-	return businessBySlug.get(location.createdBySlug)?.photos ?? [];
+	return demoOwnPhotos(location.createdBySlug);
 }
 
 /** How many sellers have a pickup at a place. */
