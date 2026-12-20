@@ -254,15 +254,16 @@ test.describe('app shell, wide', () => {
 	}) => {
 		await open(page, '/');
 		const filters = page.locator('[data-sidebar="menu-sub"]').getByRole('checkbox');
-		await expect(filters).toHaveCount(4);
-		for (const name of ['Farms', 'Stores', 'Restaurants', 'Distributors']) {
-			await expect(page.getByRole('checkbox', { name })).toBeChecked();
+		// "All" first (Joe, 2026-12-20), then each kind.
+		await expect(filters).toHaveCount(5);
+		for (const name of ['All', 'Farms', 'Stores', 'Restaurants', 'Distributors']) {
+			await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
 		}
 
 		await chevron(page).click();
 		await expect(filters).toHaveCount(0);
 		await chevron(page).click();
-		await expect(filters).toHaveCount(4);
+		await expect(filters).toHaveCount(5);
 
 		// Collapsed to icons, the sidebar has no room for them.
 		await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
@@ -287,6 +288,21 @@ test.describe('app shell, wide', () => {
 		await expect(page.getByRole('checkbox', { name: 'Farms' })).not.toBeChecked();
 		await page.getByRole('checkbox', { name: 'Farms' }).click();
 		await expect(page).toHaveURL(/\/\?q=leeks$/);
+	});
+
+	test('"All" unticks every kind, so one more click shows just farms', async ({ page }) => {
+		await open(page, '/');
+		const all = page.getByRole('checkbox', { name: 'All', exact: true });
+		await all.click();
+		await expect(page).toHaveURL(/\/\?show=$/);
+		await expect(all).toHaveAttribute('aria-checked', 'false');
+		await page.getByRole('checkbox', { name: 'Farms' }).click();
+		await expect(page).toHaveURL(/\/\?show=farms$/);
+		// Some shown: a dash. Clicking it then shows them all again, and `show` goes.
+		await expect(all).toHaveAttribute('aria-checked', 'mixed');
+		await all.click();
+		await expect(page).toHaveURL(/\/$/);
+		await expect(page.getByRole('checkbox', { name: 'Stores' })).toBeChecked();
 	});
 
 	test('a new search keeps the filters', async ({ page }) => {

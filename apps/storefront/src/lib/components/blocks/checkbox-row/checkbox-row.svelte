@@ -9,12 +9,16 @@
 	A disabled box (e.g. one that counts 0, Joe 2026-12-18) still shows, dimmed and unticked,
 	so the row keeps the same boxes whatever there is to show.
 
+	The row starts with an "all" box (CheckboxAll, Joe 2026-12-20): ticked when every box that
+	can be ticked is, a dash when some are; clicking it unticks them all or ticks them all.
+
 	E.g. a business page's tabs (Joe, 2026-12-01/16): "order pickup", "order delivery" and
 	"on-site menu" over its offers (each box in its offers' color, via the option's `class`),
 	"farms", "restaurants", "stores", "distributors", "people" over its sales and purchases.
 -->
 <script lang="ts" generics="Value extends string">
 	import { Checkbox } from '#lib/components/bits-shadcn/checkbox/index.ts';
+	import { CheckboxAll } from '#lib/components/blocks/checkbox-all/index.ts';
 	import { cn } from '#lib/components/utils.ts';
 
 	let {
@@ -54,6 +58,26 @@
 			...checked.filter((other) => !values.includes(other))
 		];
 	}
+
+	/** The boxes that can be ticked (not disabled): the ones the "all" box ticks and counts. */
+	const enabled = $derived(options.filter((option) => !option.disabled));
+
+	/** How many of the boxes that can be ticked are ticked now, for the "all" box. */
+	const tickedCount = $derived(enabled.filter((option) => checked.includes(option.value)).length);
+
+	/**
+	 * The "all" box was clicked: tick every box that can be ticked (true) or untick them all
+	 * (false). Disabled boxes and values without a box here stay as they are.
+	 */
+	function setAll(on: boolean) {
+		const values = options.map((option) => option.value);
+		checked = [
+			...options
+				.filter((option) => (option.disabled ? checked.includes(option.value) : on))
+				.map((option) => option.value),
+			...checked.filter((other) => !values.includes(other))
+		];
+	}
 </script>
 
 <fieldset data-slot="checkbox-row" class="min-w-0">
@@ -64,6 +88,10 @@
 			className
 		)}
 	>
+		<label class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+			<CheckboxAll ticked={tickedCount} of={enabled.length} onchange={setAll} />
+			<span class="peer-disabled:opacity-50">All</span>
+		</label>
 		{#each options as option (option.value)}
 			<label
 				class={[

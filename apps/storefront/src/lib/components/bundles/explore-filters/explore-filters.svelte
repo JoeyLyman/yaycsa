@@ -1,6 +1,8 @@
 <!--
 	ExploreFilters: which kinds of business Explore shows (Farms, Stores, Restaurants,
-	Distributors), as checkboxes. All are on to start. More filters come later.
+	Distributors), as checkboxes, after an "All" box (CheckboxAll, Joe 2026-12-20) that unticks
+	them all when all are ticked and otherwise ticks them all. All are on to start. More
+	filters come later.
 
 	Two places, one choice (Joe, 2026-11-22):
 	- placement "sidebar" (the default): the Explore tab's `panelMenu`. SidebarNav shows it
@@ -16,6 +18,7 @@
 	import { page } from '$app/state';
 	import { Checkbox } from '#lib/components/bits-shadcn/checkbox/index.ts';
 	import * as Sidebar from '#lib/components/bits-shadcn/sidebar/index.ts';
+	import { CheckboxAll } from '#lib/components/blocks/checkbox-all/index.ts';
 	import {
 		exploreKinds,
 		queryWithShownKinds,
@@ -43,7 +46,16 @@
 	 * It stays on the page showing now: the list ("/") or a business's page ("/@slug").
 	 */
 	function setShown(kind: ExploreKind, show: boolean) {
-		const next = show ? [...shown, kind] : shown.filter((other) => other !== kind);
+		showOnly(show ? [...shown, kind] : shown.filter((other) => other !== kind));
+	}
+
+	/** The "All" box: show every kind (true) or none (false). */
+	function setAll(show: boolean) {
+		showOnly(show ? exploreKinds.map((kind) => kind.value) : []);
+	}
+
+	/** Show just these kinds, changing the address in place (see setShown). */
+	function showOnly(next: ExploreKind[]) {
 		const query = queryWithShownKinds(page.url, next);
 		// The page showing now (already resolved, base path included), with the new filters.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -60,7 +72,23 @@
 	<Checkbox bind:checked={() => shown.includes(kind), (show) => setShown(kind, show)} />
 {/snippet}
 
+<!-- The "All" box: ticked when every kind shows, a dash when some do. -->
+{#snippet allBox()}
+	<CheckboxAll ticked={shown.length} of={exploreKinds.length} onchange={setAll} />
+{/snippet}
+
 {#if placement === 'sidebar'}
+	<Sidebar.MenuSubItem>
+		<Sidebar.MenuSubButton>
+			{#snippet child({ props })}
+				<!-- Like the kinds' rows below (see there for data-active). -->
+				<label {...props} data-active={undefined}>
+					{@render allBox()}
+					<span>All</span>
+				</label>
+			{/snippet}
+		</Sidebar.MenuSubButton>
+	</Sidebar.MenuSubItem>
 	{#each exploreKinds as kind (kind.value)}
 		<Sidebar.MenuSubItem>
 			<Sidebar.MenuSubButton>
@@ -82,6 +110,10 @@
 	<!-- A row that wraps on a narrow phone; each label ticks its box. -->
 	<fieldset data-slot="explore-filters" class="flex flex-wrap gap-x-5 gap-y-3">
 		<legend class="sr-only">Show</legend>
+		<label class="flex items-center gap-2">
+			{@render allBox()}
+			<span>All</span>
+		</label>
 		{#each exploreKinds as kind (kind.value)}
 			<label class="flex items-center gap-2">
 				{@render box(kind.value)}
