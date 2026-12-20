@@ -44,8 +44,12 @@
 		children: Snippet;
 	} = $props();
 
-	/** The secondary panel's open/closed state, shared with the nav and the pages' SidePanels. */
-	setPanel(new PanelState());
+	/**
+	 * The secondary panel's open/closed state, shared with the nav and the pages' SidePanels.
+	 * Its `sheetsOpen` also tells the sidebar to hide under a page's sheets (wide).
+	 */
+	const panelState = new PanelState();
+	setPanel(panelState);
 </script>
 
 <!--
@@ -63,8 +67,21 @@
 	<!--
 		backdrop-blur: the sidebar is a little see-through (the theme's --sidebar), and slides
 		over a page's background (Explore's map), which shows through it blurred.
+
+		Wide, while a page's sheets are open (panelState.sheetsOpen): they lie over the sidebar
+		(Joe, 2026-12-19), so it hides, once they've slid over it (visibility waits out the
+		200ms transition), and shows again at once when the last one goes. Hidden, it's out of
+		the tab order too. It keeps its expanded or collapsed state. The transition list repeats
+		shadcn's own (left, right, width) and adds visibility.
 	-->
-	<Sidebar.Root collapsible="icon" class="backdrop-blur-xl">
+	<Sidebar.Root
+		collapsible="icon"
+		data-sheets-open={panelState.sheetsOpen || undefined}
+		class={[
+			'backdrop-blur-xl md:transition-[left,right,width,visibility]',
+			panelState.sheetsOpen && 'md:invisible'
+		]}
+	>
 		<!-- PaneHeader brings its own padding, so the shadcn header's p-2 is dropped. -->
 		<Sidebar.Header class="p-0">
 			<PaneHeader titleClass="group-data-[collapsible=icon]:hidden">

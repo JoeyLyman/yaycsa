@@ -353,48 +353,58 @@ test.describe('Explore list and sheets, wide', () => {
 		await expect(cards(page).first()).toBeVisible();
 	});
 
-	test('with the panel closed, a business opens alone, and closing it closes the panel', async ({
+	test('a sheet lies over the sidebar and the panel, 41rem from the left edge; Escape closes it', async ({
 		page
 	}) => {
 		await open(page);
 		const panel = page.locator('[data-slot="side-panel"]');
-		// Open a business and close it, for a step in the history to come forward to.
+		const sidebar = page.locator('[data-slot="sidebar-container"]');
+		/** The sheet's left edge and width once it has slid in, in px. */
+		const sheetBox = async () => {
+			const box = await sheets(page).first().boundingBox();
+			return box ? { x: Math.round(box.x), width: Math.round(box.width) } : null;
+		};
+		// 41rem = the sidebar's 13rem + the panel's 28rem (Joe, 2026-12-19).
+		const wide = { x: 0, width: 41 * 16 };
+
 		await page.locator('[data-slug="gathering-together-farm"]').click();
 		await expect(sheets(page)).toHaveCount(1);
-		await closeButton(page, 'Gathering Together Farm').click();
+		await expect.poll(sheetBox).toEqual(wide);
+		// The sidebar and the list hide under it, once it has slid over them.
+		await expect(sidebar).toHaveCSS('visibility', 'hidden');
+		await expect(panel.locator('aside')).toHaveCSS('visibility', 'hidden');
+		await expect(panel).toHaveAttribute('data-state', 'open');
+
+		// Escape closes it (the focus is still on the card under it), and both show again.
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(/\/$/);
 		await expect(sheets(page)).toHaveCount(0);
-		// Close the panel from the nav (its current tab).
+		await expect(sidebar).toHaveCSS('visibility', 'visible');
+		await expect(cards(page).first()).toBeVisible();
+
+		// With the panel closed, a sheet still opens at the same place and size, and the panel
+		// stays closed under it and after it (Forward opens it the way a pin does).
 		await page.getByRole('link', { name: 'Explore', exact: true }).click();
 		await expect(panel).toHaveAttribute('data-state', 'closed');
-		// Shut, the list hides (once it has slid away).
-		await expect(panel.locator('aside')).toHaveCSS('visibility', 'hidden');
-		// From now on, note any frame where the list under the sheets shows.
-		await page.evaluate(() => {
-			const watch = window as unknown as { listShowed: boolean };
-			watch.listShowed = false;
-			const list = document.querySelector('[data-slot="side-panel"] aside')!;
-			const check = () => {
-				if (getComputedStyle(list).visibility === 'visible') watch.listShowed = true;
-				requestAnimationFrame(check);
-			};
-			check();
-		});
-		const listShowed = () =>
-			page.evaluate(() => (window as unknown as { listShowed: boolean }).listShowed);
-		// The business comes back (Forward opens it the way a pin does): the panel opens for its
-		// sheet alone, the list never sliding out under it (Joe, 2026-12-18).
 		await page.goForward();
 		await expect(sheets(page)).toHaveCount(1);
-		await expect(panel).toHaveAttribute('data-state', 'open');
-		await expect(sheets(page).first()).toBeInViewport();
-		await page.waitForTimeout(500);
-		expect(await listShowed()).toBe(false);
-		// Closing it closes the panel again, still without the list showing.
+		await expect.poll(sheetBox).toEqual(wide);
+		await expect(panel).toHaveAttribute('data-state', 'closed');
 		await closeButton(page, 'Gathering Together Farm').click();
 		await expect(sheets(page)).toHaveCount(0);
 		await expect(panel).toHaveAttribute('data-state', 'closed');
-		await page.waitForTimeout(500);
-		expect(await listShowed()).toBe(false);
+		await expect(sidebar).toHaveCSS('visibility', 'visible');
+	});
+
+	test('Escape in a menu on a sheet closes the menu, not the sheet', async ({ page }) => {
+		await open(page, '/@gathering-together-farm');
+		await expect(sheets(page)).toHaveCount(1);
+		await sheets(page).last().getByRole('button', { name: 'More' }).click();
+		const menu = page.getByRole('menu');
+		await expect(menu).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(sheets(page)).toHaveCount(1);
 	});
 
 	test("a market's sheet opens on top without changing the address; Back closes it", async ({

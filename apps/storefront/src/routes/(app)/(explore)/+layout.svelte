@@ -13,10 +13,10 @@
 	  card.
 
 	Opening a business (a card, a pin, a search suggestion) goes to /@slug and slides its
-	sheet over the list (SidePanelLayer): over the panel on a wide screen, a new bottom sheet
-	on a narrow one. On a wide screen with the panel closed, the sheet slides in alone and the
-	list stays hidden under it; closing the last sheet closes the panel again (Joe,
-	2026-12-18). Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
+	sheet over the list (SidePanelLayer): on a wide screen, in from the screen's left edge,
+	over the sidebar and the panel, 41rem wide, the panel staying open or closed under it
+	(Joe, 2026-12-19); a new bottom sheet on a narrow one. ✕, Back and Escape close it.
+	Inside it, a buyer, a seller or a pickup spot opens its own sheet on top,
 	and so does each of its offers (Joe, 2026-12-01: its card or its "order for …" button; the
 	map moves to the places it can be picked up at, and picking one of its ways there centers
 	the map on that place, Joe 2026-12-16), so sheets stack; ✕ or Back closes them one at a
@@ -113,7 +113,6 @@
 	} from '#lib/components/bundles/explore-sheets/index.ts';
 	import { Spinner } from '#lib/components/bits/spinner/index.ts';
 	import { IsMobile } from '#lib/components/hooks/is-mobile.svelte.ts';
-	import { usePanel } from '#lib/components/layouts/app-shell/index.ts';
 	import { FullScreenOverlay } from '#lib/components/layouts/full-screen-overlay/index.ts';
 	import { SidePanel, SidePanelLayer } from '#lib/components/layouts/side-panel/index.ts';
 
@@ -151,9 +150,6 @@
 	 * and after every move. Undefined until then (and always on the server).
 	 */
 	let mapArea = $state.raw<MapViewArea>();
-
-	/** The shell's panel state: a sheet opening on a wide screen opens the panel too. */
-	const panelState = usePanel();
 
 	/**
 	 * True below the md breakpoint: search has its own full-screen screen, and an open sheet
@@ -488,19 +484,14 @@
 	}
 
 	/**
-	 * When a sheet opens (a card, a pin, a suggestion, or Forward), open the wide panel for
-	 * it: if the panel was shut, for the sheets only, the list staying hidden (Joe,
-	 * 2026-12-18). Only once the sheet is in the stack, so the sheets under it, hidden while
-	 * the panel was shut, never show before it slides over them.
 	 * When sheets close, put the map back where it was before the lowest one opened, unless
-	 * the person moved the map while it was open. When the last one closes, a panel that only
-	 * opened for the sheets closes again.
+	 * the person moved the map while it was open. (Opening one leaves the wide panel as it
+	 * is: sheets lie over it and the sidebar, Joe 2026-12-19.)
 	 */
 	$effect(() => {
 		const current = layers;
 		const before = previousLayers;
 		previousLayers = current;
-		if (current.length > before.length) untrack(() => panelState.showLayer());
 		if (current.length >= before.length) return;
 		const closed = before[current.length];
 		const nowOnTop = current.at(-1);
@@ -510,7 +501,6 @@
 		// Back to a sheet that was already fitted: keep the view it had, don't fit again.
 		fittedFor = nowOnTop ? untrack(() => fitKey(nowOnTop, current.length)) : '';
 		untrack(() => {
-			if (current.length === 0) panelState.layersClosed();
 			if (pendingPlace) {
 				flyToPlace(pendingPlace);
 				pendingPlace = null;
@@ -525,7 +515,8 @@
 	 * 2026-12-18), fit its pins into the part of the map you see, with the sheet's own pin
 	 * (the business or place, the bigger one) in the middle, zoomed out as far as its
 	 * farthest pin needs (Joe, 2026-12-01). After a tick: the map measures what covers it, and
-	 * a panel opening for this sheet (the effect above) only covers it once that's drawn.
+	 * a sheet that has just opened (wide, it covers more of the map's left side than the
+	 * sidebars did) only counts once that's drawn.
 	 */
 	$effect(() => {
 		if (!topLayer || !sheetPins || !mapArea) return;

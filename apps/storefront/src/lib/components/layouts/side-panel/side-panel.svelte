@@ -31,13 +31,12 @@
 	            close. Narrow: behind the top bar, the sheet and the nav. It's told how much
 	            of it those cover (--background-inset-top / -bottom / -left).
 	- layers:   optional sheets stacked on top of the panel (e.g. a business opened from
-	            Explore's list): SidePanelLayer components. Wide: each covers the panel, the
-	            same size. Narrow: each is its own bottom sheet over this one. Pass `covered`
-	            while any are open, so the panel under them hides once they've slid in.
-	            Opening one while the panel is closed: the page calls panelState.showLayer()
-	            once it's in the stack, so the panel opens with only that layer showing, and
-	            layersClosed() when the last one closes, so the panel closes again (Joe,
-	            2026-12-18).
+	            Explore's list): SidePanelLayer components. Wide: each slides in from the
+	            screen's left edge, over the primary sidebar and the panel, as wide as both
+	            together (--layer-width, 41rem), whether they're open or not (Joe,
+	            2026-12-19). The panel keeps its open or closed state under them. Narrow: each
+	            is its own bottom sheet over this one. Pass `covered` while any are open, so
+	            the panel (and, wide, the primary sidebar) under them hides once they've slid in.
 	- children: the page content: beside the panel (wide) or behind the sheet (narrow).
 	            With a background, it comes after the background, so keep it out of the
 	            flow (e.g. a screen-reader-only heading) or position it over the background.
@@ -65,7 +64,8 @@
 		title: string;
 		/**
 		 * True while a layer (`layers`) is open on top of the panel. The panel then hides
-		 * (once the layer has slid over it), so a see-through layer doesn't show it through.
+		 * (once the layer has slid over it), so a see-through layer doesn't show it through, and
+		 * so does the primary sidebar on a wide screen (AppShell, through panelState.sheetsOpen).
 		 */
 		covered?: boolean;
 		panel: Snippet;
@@ -97,16 +97,30 @@
 		}
 	});
 
+	/**
+	 * Tell the shell while layers are open, so the primary sidebar hides under them (wide).
+	 * Cleared again when this page goes, so a page without sheets shows the sidebar.
+	 */
+	$effect(() => {
+		panelState.sheetsOpen = covered;
+		return () => {
+			panelState.sheetsOpen = false;
+		};
+	});
+
 	/** The shell's primary sidebar (shadcn): `state` is "expanded" or "collapsed" to icons. */
 	const sidebar = useSidebar();
 
 	/**
-	 * Wide screens: how much of the screen's left side the sidebars cover, as a CSS length:
-	 * the primary sidebar (full or icon width) plus this panel while it's open. The
-	 * background uses it to know what part of it you can see.
+	 * Wide screens: how much of the screen's left side is covered, as a CSS length: while
+	 * layers are open, their width (they lie over the sidebars); otherwise the primary
+	 * sidebar (full or icon width) plus this panel while it's open. The background uses it to
+	 * know what part of it you can see.
 	 */
 	const coveredLeft = $derived(
-		`calc(${sidebar.state === 'collapsed' ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)'} + ${panelState.open ? 'var(--panel-width)' : '0px'})`
+		covered
+			? 'var(--layer-width)'
+			: `calc(${sidebar.state === 'collapsed' ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)'} + ${panelState.open ? 'var(--panel-width)' : '0px'})`
 	);
 
 	/**
@@ -148,6 +162,8 @@
 <!--
 	Sizes, as CSS variables:
 	- panel-width: the wide panel's width (the first version's 26rem, made a bit wider).
+	- layer-width: a wide layer's width: the primary sidebar's full width plus the panel's
+	  (13rem + 28rem = 41rem), so with both open the map shows as much as before it opened.
 	- top-bar-height: room at the top of a narrow screen for the page's top bar (16px top
 	  padding, or 8px below the notch, whichever is lower, + 40px bar + 16px gap), or just
 	  the padding if there's no top bar. The expanded sheet starts below it, so the gap under
@@ -161,6 +177,7 @@
 <div
 	class="flex min-h-svh"
 	style:--panel-width="28rem"
+	style:--layer-width="calc(var(--sidebar-width) + var(--panel-width))"
 	style:--top-bar-height={topBar
 		? 'calc(max(1rem, calc(env(safe-area-inset-top) + 0.5rem)) + 3.5rem)'
 		: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))'}
@@ -183,13 +200,10 @@
 		Wide: this wrapper's width animates between 0 and the panel width, clipping the panel,
 		which is pinned to the wrapper's right edge: so the panel's right edge appears first
 		and it seems to slide out from behind the primary sidebar. When closed it's `inert`.
-		Layers sit in the same box, on top of the panel, so they open and close with it.
 
 		Narrow: this wrapper is fixed to the bottom of the screen at the expanded sheet's height,
 		and lets clicks through to the map (pointer-events-none). The sheet inside it (the
-		aside) is moved down by sheetOffset, and each layer is its own sheet in the same box.
-		The wrapper itself must not move: a moved (transformed) box would also drag along the
-		layers' own positioning. The floating nav (z-50) stays on top.
+		aside) is moved down by sheetOffset. The floating nav (z-50) stays on top.
 
 		Wide, z-5: above the page's background (e.g. the map), below the primary sidebar (z-10).
 
@@ -214,10 +228,7 @@
 			Covered by a layer: hidden, but only once the layer has slid over it (visibility
 			waits out the 300ms transition), and shown again at once when the layer goes.
 
-			Wide, also hidden while the panel is closed (once it has slid shut) and while it's
-			open only for its layers (panelState.layersOnly, Joe 2026-12-18): a business opened
-			from a pin while the panel is closed slides in alone, without the list sliding out
-			under it first, and the list doesn't flash as the panel closes with the last layer.
+			Wide, also hidden while the panel is closed (once it has slid shut).
 		-->
 		<aside
 			aria-label={title}
@@ -229,7 +240,7 @@
 					: 'motion-safe:transition-[visibility] motion-safe:duration-300',
 				'md:motion-safe:transition-[visibility] md:motion-safe:duration-300',
 				covered && 'invisible',
-				(!panelState.open || panelState.layersOnly) && 'md:invisible'
+				!panelState.open && 'md:invisible'
 			]}
 		>
 			<!--
@@ -287,11 +298,27 @@
 				{@render panel()}
 			</div>
 		</aside>
-
-		{#if layers}
-			{@render layers()}
-		{/if}
 	</div>
+
+	<!--
+		The layers' box. It lets clicks through (pointer-events-none) where no layer is; each
+		layer catches its own.
+
+		Narrow: the same box as the panel's wrapper (fixed to the bottom at the expanded sheet's
+		height, z-40), and after it, so each layer is its own bottom sheet over the panel's. The
+		box must not move: a moved (transformed) box would drag along the layers' positioning.
+
+		Wide: the screen's left edge, full height, --layer-width wide, z-20: over the primary
+		sidebar (z-10) and the panel (z-5), whatever they're doing (Joe, 2026-12-19).
+	-->
+	{#if layers}
+		<div
+			data-slot="side-panel-layers"
+			class="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-(--sheet-height) md:top-0 md:right-auto md:z-20 md:h-svh md:w-(--layer-width)"
+		>
+			{@render layers()}
+		</div>
+	{/if}
 
 	<div class={['min-w-0 flex-1', topBar && 'max-md:pt-(--top-bar-height)']}>
 		<!--
